@@ -1,20 +1,78 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mi Página</title>
+<div class="login-page">
 
-    <!-- Conexión con CSS -->
-    <link rel="stylesheet" href="styles.css">
-</head>
-<body>
+  <div class="login-card">
 
-    <div class="container">
-        <h1>Hola Mundo</h1>
-        <p>Mi página conectada con CSS.</p>
-        <button>Haz clic aquí</button>
+    <div class="top-bar"></div>
+
+    <div class="card-body">
+
+      <div class="login-brand">
+
+        <img
+          src="imagenes/logo_ONEMASS.png"
+          alt="Logo"
+          class="login-logo">
+
+        <div class="login-brand-text">
+          <strong>Tienda Mass</strong>
+          <span>Sistema de Gestión Empresarial</span>
+        </div>
+
+      </div>
+
+      <form (ngSubmit)="onSubmit()">
+
+        <h1>Bienvenido</h1>
+
+        <p class="subtitle">
+          Inicia sesión para continuar
+        </p>
+
+        <div class="field">
+          <label>Usuario / Correo</label>
+
+          <input
+            type="text"
+            [(ngModel)]="usuario"
+            name="usuario"
+            placeholder="usuario@mass.pe">
+        </div>
+
+        <div class="field">
+
+          <label>Contraseña</label>
+
+          <input
+            [type]="mostrarPassword() ? 'text' : 'password'"
+            [(ngModel)]="password"
+            name="password"
+            placeholder="Ingrese su contraseña">
+
+        </div>
+
+        <label class="remember">
+
+          <input
+            type="checkbox"
+            [(ngModel)]="recordarme"
+            name="recordarme">
+
+          Recordarme
+
+        </label>
+
+        <button
+          class="btn-submit"
+          type="submit">
+
+          Ingresar
+
+        </button>
+
+      </form>
+
     </div>
 
-</body>
-</html>
+  </div>
+
+</div>
