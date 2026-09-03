@@ -17,7 +17,7 @@
         <div class="field">
           <label for="usuario">Usuario / correo</label>
           <div class="input-wrap">
-            <span class="input-icon">👤</span>
+            <span class="input-icon"></span>
             <input
               id="usuario"
               name="usuario"
@@ -32,7 +32,7 @@
         <div class="field">
           <label for="password">Contraseña</label>
           <div class="input-wrap">
-            <span class="input-icon">🔒</span>
+            <span class="input-icon"></span>
             <input
               id="password"
               name="password"
@@ -61,7 +61,7 @@
           <div class="error-box">{{ errorMsg() }}</div>
         }
 
-        <button type="submit" class="btn-submit" [disabled]="cargando()">
+        <button type="submit" class="btn-submit" [disabled]="cargando()" routerLink="/dashboard">
           {{ cargando() ? 'Ingresando...' : 'Ingresar' }}
         </button>
 

@@ -46,12 +46,12 @@ body {
 }
 
 .app-header__logo {
-  height: 32px;
+  height: 40px;
   width: auto;
 }
 
 .app-header__title {
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--color-identidad02);
   letter-spacing: 0.2px;
@@ -65,14 +65,16 @@ body {
 
 .app-header__icon-btn {
   position: relative;
-  background: none;
+  background: #fce303;
   border: none;
-  font-size: 18px;
-  color: var(--texto-secundario);
+  font-size: 25px;
+  color:var(--texto-primario);
   cursor: pointer;
   padding: 4px;
   display: flex;
   align-items: center;
+  border-radius: 10px;
+
 }
 
 .app-header__icon-btn:hover {
@@ -88,8 +90,8 @@ body {
   top: -4px;
   right: -6px;
   background: var(--peligro);
-  color: #fff;
-  font-size: 10px;
+  color: #a70a0a;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1;
   min-width: 16px;
