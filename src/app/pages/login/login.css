@@ -1,0 +1,293 @@
+:root {
+  --color-identidad01: #FFC400;
+  --color-identidad02: #403B96;
+
+  --fondo01: #F5F6FA;
+  --fondo02: #FFFFFF;
+
+  --texto-primario: #252525;
+  --texto-secundario: #6B7280;
+
+  --exito: #2E7D32;
+  --advertencia: #F59E0B;
+  --peligro: #D32F2F;
+  --info: #2563EB;
+
+  --borde: #D8D5E8;
+}
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:'Segoe UI',sans-serif;
+}
+
+.login-page{
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:30px;
+
+  background-color:var(--fondo01);
+
+  background-image:
+  linear-gradient(rgba(64,59,150,.04) 1px, transparent 1px),
+  linear-gradient(90deg, rgba(64,59,150,.04) 1px, transparent 1px);
+
+  background-size:46px 46px;
+}
+
+.login-card{
+  width:100%;
+  max-width:520px;
+
+  background:var(--fondo02);
+
+  border-radius:22px;
+
+  overflow:hidden;
+
+  position:relative;
+
+  box-shadow:
+  0 15px 35px rgba(0,0,0,.08);
+}
+
+.top-bar{
+  position:absolute;
+  left:0;
+  top:0;
+
+  width:8px;
+  height:100%;
+
+  background:linear-gradient(
+    to bottom,
+    #FFC400 0%,
+    #403B96 100%
+  );
+
+  box-shadow:
+  2px 0 10px rgba(64,59,150,.25);
+}
+
+.card-body{
+  padding:42px 38px 36px 48px;
+}
+
+.login-brand{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin-bottom:42px;
+}
+
+.login-logo{
+  width:52px;
+  height:52px;
+  object-fit:contain;
+}
+
+.login-brand-text{
+  display:flex;
+  flex-direction:column;
+}
+
+.login-brand-text strong{
+  font-size:30px;
+  font-weight:700;
+  color:var(--texto-primario);
+  line-height:1;
+}
+
+.login-brand-text span{
+  font-size:15px;
+  color:var(--texto-secundario);
+}
+.login-form h1{
+  font-size:24px;
+  font-weight:700;
+  color:var(--texto-primario);
+  margin-bottom:28px;
+}
+
+.field{
+  margin-bottom:22px;
+}
+
+.field label{
+  display:block;
+  margin-bottom:8px;
+
+  font-size:14px;
+  font-weight:600;
+
+  color:var(--texto-primario);
+}
+
+.input-wrap{
+  height:58px;
+  display:flex;
+  align-items:center;
+
+  background:#ffffff;
+
+  border:2px solid #CFC8E8;
+
+  border-radius:12px;
+
+  padding:0 14px;
+
+  transition:.25s;
+
+  box-shadow:
+  0 2px 8px rgba(64,59,150,.06);
+}
+
+.input-wrap:focus-within{
+  border-color:var(--color-identidad02);
+
+  box-shadow:
+  0 0 0 4px rgba(64,59,150,.15),
+  0 4px 12px rgba(64,59,150,.12);
+}
+
+.input-icon{
+  margin-right:10px;
+  font-size:16px;
+  color:#7b67b0;
+}
+
+.input-wrap input{
+  flex:1;
+
+  border:none;
+  outline:none;
+
+  background:transparent;
+
+  font-size:15px;
+  color:var(--texto-primario);
+}
+
+.input-wrap input::placeholder{
+  color:#9ca3af;
+}
+
+.toggle-password{
+  border:none;
+  background:none;
+
+  color:var(--texto-primario);
+
+  font-weight:600;
+  font-size:13px;
+
+  cursor:pointer;
+}
+
+.toggle-password:hover{
+  color:var(--color-identidad02);
+}
+
+.remember{
+  display:flex;
+  align-items:center;
+  gap:8px;
+
+  margin-top:8px;
+  margin-bottom:24px;
+
+  font-size:14px;
+
+  color:var(--texto-primario);
+}
+
+.remember input{
+  width:16px;
+  height:16px;
+
+  accent-color:var(--color-identidad02);
+}
+
+.error-box{
+  background:#FEE2E2;
+
+  color:var(--peligro);
+
+  border-left:4px solid var(--peligro);
+
+  padding:12px;
+
+  border-radius:8px;
+
+  margin-bottom:18px;
+}
+
+.btn-submit{
+  width:100%;
+  height:56px;
+
+  border:none;
+
+  border-radius:12px;
+
+  background:rgb(255, 166, 0);
+
+  color:#ffffff;
+
+  font-size:18px;
+  font-weight:700;
+
+  cursor:pointer;
+
+  transition:.25s;
+
+  box-shadow:
+  0 8px 18px rgba(51, 44, 187, 0.25);
+}
+
+.btn-submit:hover:not(:disabled){
+  background:#342f7c;
+  transform:translateY(-2px);
+}
+
+.btn-submit:disabled{
+  opacity:.7;
+  cursor:not-allowed;
+}
+
+.forgot{
+  display:block;
+
+  text-align:center;
+
+  margin-top:22px;
+
+  text-decoration:none;
+
+  color:var(--texto-primario);
+
+  font-size:14px;
+  font-weight:600;
+}
+
+.forgot:hover{
+  color:var(--color-identidad02);
+}
+
+.login-footer{
+  margin-top:34px;
+
+  padding-top:18px;
+
+  border-top:1px solid #ececec;
+
+  text-align:center;
+
+  color:var(--texto-secundario);
+
+  font-size:12px;
+}
