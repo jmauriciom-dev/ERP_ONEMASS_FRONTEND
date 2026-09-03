@@ -1,22 +1,25 @@
-:root{
-  /* Identidad Mass */
-    --color-identidad01: #FFC400;
-    --color-identidad02: #403B96;
+body {
+  font-family: Arial, sans-serif;
+  background-color: #f5f5f5;
+  margin: 0;
+  padding: 0;
+}
 
-    /* Fondos */
-    --fondo01: #F5F6FA;
-    --fondo02: #FFFFFF;
+.container {
+  width: 80%;
+  margin: auto;
+  text-align: center;
+}
 
-    /* Textos */
-    --texto-primario: #252525;
-    --texto-secundario: #6B7280;
+button {
+  background-color: #007bff;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 5px;
+  cursor: pointer;
+}
 
-    /* Estados */
-    --exito: #2E7D32;
-    --advertencia: #F59E0B;
-    --peligro: #D32F2F;
-    --info: #2563EB;
-
-    /* Bordes */
-    --borde: #E5E7EB;
+button:hover {
+  background-color: #0056b3;
 }
