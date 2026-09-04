@@ -6,7 +6,7 @@
       <div class="login-brand">
         <img src="imagenes/logo_ONEMASS.png" alt="Tienda Mass" class="login-logo" />
         <div class="login-brand-text">
-          <strong>Tienda Mass</strong>
+          <strong>Tiendas Mass</strong>
           <span>Sistema de Gestión Empresarial</span>
         </div>
       </div>
@@ -61,7 +61,7 @@
           <div class="error-box">{{ errorMsg() }}</div>
         }
 
-        <button type="submit" class="btn-submit" [disabled]="cargando()" routerLink="/dashboard">
+        <button type="submit" class="btn-submit" [disabled]="cargando()">
           {{ cargando() ? 'Ingresando...' : 'Ingresar' }}
         </button>
 
