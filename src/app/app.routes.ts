@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
-import { Login } from './pages/login/login';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'login', pathMatch: 'full' },
-  { path: 'login', component: Login },
+  { path: '', loadComponent: () => import('./modules/auth/pages/login/login').then(m => m.Login) },
+  { path: 'dashboard', loadComponent: () => import('./layout/pages/dashboard/dashboard').then(m => m.Dashboard) }
 ];
