@@ -1,9 +1,7 @@
 import { Routes } from '@angular/router';
-import { Login } from './pages/login/login';
-import { Dashboard } from './pages/dashboard/dashboard';
 
 export const routes: Routes = [
-  {path:'', component: Login},
-  {path:'dashboard', component: Dashboard}
-  
+  {path:'', loadComponent:()=> import('./modules/auth/pages/login/login').then(m => m.Login)},
+  {path:'dashboard', loadComponent: ()=> import('./layout/pages/dashboard/dashboard').then(m => m.Dashboard)}
+
 ];
