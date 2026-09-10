@@ -1,25 +1,3 @@
-:root{
-  /* Identidad Mass */
-  --color-identidad01: #FFC400;
-  --color-identidad02: #403B96;
-
-  /* Fondos */
-  --fondo01: #F5F6FA;
-  --fondo02: #FFFFFF;
-
-  /* Textos */
-  --texto-primario: #252525;
-  --texto-secundario: #6B7280;
-
-  /* Estados */
-  --exito: #2E7D32;
-  --advertencia: #F59E0B;
-  --peligro: #D32F2F;
-  --info: #2563EB;
-
-  /* Bordes */
-  --borde: #E5E7EB;
-}
 
 * { box-sizing: border-box; }
 
@@ -53,7 +31,7 @@ body {
 .app-header__title {
   font-size: 24px;
   font-weight: 700;
-  color: var(--color-identidad02);
+  color: #000000;
   letter-spacing: 0.2px;
 }
 

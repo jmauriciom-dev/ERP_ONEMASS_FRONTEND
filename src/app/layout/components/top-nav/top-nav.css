@@ -1,4 +1,14 @@
+
 .top-nav{
   display: flex;
   flex-direction: row;
+  background-color: var(--color-identidad02);
+  width: 100%;
+  height: 50px;
+
+}
+
+#logo{
+  height: 30px;
+  width: auto;
 }

@@ -1,20 +1,4 @@
-:root {
-  --color-identidad01: #FFC400;
-  --color-identidad02: #403B96;
 
-  --fondo01: #F5F6FA;
-  --fondo02: #FFFFFF;
-
-  --texto-primario: #252525;
-  --texto-secundario: #6B7280;
-
-  --exito: #2E7D32;
-  --advertencia: #F59E0B;
-  --peligro: #D32F2F;
-  --info: #2563EB;
-
-  --borde: #D8D5E8;
-}
 
 *{
   margin:0;
