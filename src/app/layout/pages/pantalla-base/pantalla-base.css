@@ -1,0 +1,33 @@
+.pendiente {
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--color-identidad01);
+  border-radius: 8px;
+  padding: 24px;
+}
+
+.ruta {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--texto-secundario);
+}
+
+h2 {
+  margin: 0 0 12px;
+  color: var(--color-identidad02);
+}
+
+.codigo {
+  display: inline-block;
+  background: var(--color-identidad02);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+.aviso {
+  margin: 16px 0 0;
+  color: var(--texto-secundario);
+}

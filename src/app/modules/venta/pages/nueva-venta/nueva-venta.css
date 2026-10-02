@@ -1,0 +1,370 @@
+/* ===== Título ===== */
+.titulo {
+  margin-bottom: 20px;
+}
+
+.miga {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--texto-secundario);
+}
+
+.titulo-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+h2 {
+  margin: 0;
+  color: var(--color-identidad02);
+  font-size: 24px;
+}
+
+.codigo {
+  background: var(--color-identidad02);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+/* ===== Distribución: carrito a la izquierda, cobro a la derecha ===== */
+.pos {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.izquierda {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ===== Buscador ===== */
+.buscador-caja {
+  position: relative;
+}
+
+.buscador {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 15px;
+  padding: 12px 16px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--fondo02);
+  color: var(--texto-primario);
+  outline: none;
+}
+
+.buscador:focus {
+  border-color: var(--color-identidad02);
+  box-shadow: 0 0 0 3px rgba(64, 59, 150, 0.15);
+}
+
+.resultados {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-top: 3px solid var(--color-identidad01);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.resultado {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--borde);
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--texto-primario);
+}
+
+.resultado:last-child {
+  border-bottom: none;
+}
+
+.resultado:hover {
+  background: var(--fondo01);
+}
+
+.resultado-codigo {
+  color: var(--texto-secundario);
+  font-size: 12px;
+}
+
+.resultado-precio {
+  font-weight: 600;
+  color: var(--color-identidad02);
+}
+
+/* ===== Tabla del carrito ===== */
+.tabla-caja {
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+thead th {
+  text-align: left;
+  background: var(--fondo01);
+  color: var(--texto-secundario);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--borde);
+  color: var(--texto-primario);
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.derecha,
+thead th.derecha {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.centro,
+thead th.centro {
+  text-align: center;
+}
+
+.vacio {
+  text-align: center;
+  color: var(--texto-secundario);
+  padding: 40px 16px;
+}
+
+/* ===== Cantidad (− 2 +) ===== */
+.cantidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cantidad button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--borde);
+  background: var(--fondo02);
+  border-radius: 6px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--color-identidad02);
+}
+
+.cantidad button:hover {
+  background: var(--fondo01);
+  border-color: var(--color-identidad02);
+}
+
+.cantidad span {
+  min-width: 20px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.quitar {
+  border: none;
+  background: transparent;
+  color: var(--peligro);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* ===== Panel de cobro ===== */
+.cobro {
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-top: 3px solid var(--color-identidad01);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.cobro h3 {
+  margin: 0 0 16px;
+  color: var(--color-identidad02);
+  font-size: 18px;
+}
+
+.cobro h4 {
+  margin: 20px 0 10px;
+  font-size: 13px;
+  color: var(--texto-secundario);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.linea {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 14px;
+  color: var(--texto-primario);
+}
+
+.linea.total {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--borde);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-identidad02);
+}
+
+/* ===== Medios de pago ===== */
+.medios {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.medios button {
+  padding: 10px 6px;
+  border: 1px solid var(--borde);
+  background: var(--fondo02);
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--texto-primario);
+}
+
+.medios button:hover {
+  border-color: var(--color-identidad02);
+}
+
+.medios button.activo {
+  background: var(--color-identidad02);
+  border-color: var(--color-identidad02);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ===== Campo "Paga con" ===== */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--texto-secundario);
+}
+
+.campo input {
+  font-family: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  outline: none;
+}
+
+.campo input:focus {
+  border-color: var(--color-identidad02);
+  box-shadow: 0 0 0 3px rgba(64, 59, 150, 0.15);
+}
+
+/* ===== Mensajes ===== */
+.mensaje {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mensaje.error {
+  background: #FDECEC;
+  color: var(--peligro);
+}
+
+.mensaje.ok {
+  background: #E8F5E9;
+  color: var(--exito);
+}
+
+.mensaje.exito {
+  background: #E8F5E9;
+  color: var(--exito);
+  line-height: 1.4;
+}
+
+/* ===== Botones ===== */
+.btn-cobrar {
+  width: 100%;
+  margin-top: 16px;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-identidad01);
+  color: var(--texto-primario);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-cobrar:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.btn-cobrar:disabled {
+  background: var(--borde);
+  color: var(--texto-secundario);
+  cursor: not-allowed;
+}
+
+.btn-limpiar {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  color: var(--texto-secundario);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btn-limpiar:hover {
+  color: var(--peligro);
+}

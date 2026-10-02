@@ -1,0 +1,133 @@
+/* ===== Título ===== */
+.titulo {
+  margin-bottom: 20px;
+}
+
+.miga {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--texto-secundario);
+}
+
+.titulo-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+h2 {
+  margin: 0;
+  color: var(--color-identidad02);
+  font-size: 24px;
+}
+
+.codigo {
+  background: var(--color-identidad02);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+/* ===== Tarjetas de resumen ===== */
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-top: 3px solid var(--color-identidad01);
+  border-radius: 8px;
+  padding: 16px 20px;
+}
+
+.tarjeta-label {
+  font-size: 13px;
+  color: var(--texto-secundario);
+}
+
+.tarjeta-valor {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--texto-primario);
+}
+
+/* ===== Tabla ===== */
+.tabla-caja {
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+thead th {
+  text-align: left;
+  background: var(--fondo01);
+  color: var(--texto-secundario);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--borde);
+  color: var(--texto-primario);
+  white-space: nowrap;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover {
+  background: var(--fondo01);
+}
+
+.derecha,
+thead th.derecha {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Estados (etiquetas de color) ===== */
+.estado {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.estado.aceptado {
+  background: #E8F5E9;
+  color: var(--exito);
+}
+
+.estado.pendiente {
+  background: #FFF4DB;
+  color: #B45309;
+}
+
+.estado.anulado {
+  background: #FDECEC;
+  color: var(--peligro);
+}

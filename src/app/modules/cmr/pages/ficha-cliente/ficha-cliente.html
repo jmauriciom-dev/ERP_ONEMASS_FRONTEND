@@ -1,0 +1,131 @@
+<div class="titulo">
+  <p class="miga">Clientes y CRM › Ficha del cliente</p>
+  <div class="titulo-fila">
+    <h2>Ficha del cliente</h2>
+    <span class="codigo">Proceso MP02.P01</span>
+  </div>
+</div>
+
+<!-- Buscador -->
+<div class="buscador-caja">
+  <input
+    type="text"
+    class="buscador"
+    placeholder="Buscar cliente por nombre, DNI o RUC..."
+    [ngModel]="busqueda()"
+    (ngModelChange)="busqueda.set($event)"
+  />
+  @if (resultados().length > 0) {
+    <div class="resultados">
+      @for (c of resultados(); track c.documento) {
+        <button type="button" class="resultado" (click)="elegir(c)">
+          <span>{{ c.nombre }}</span>
+          <span class="gris">{{ c.documento }}</span>
+        </button>
+      }
+    </div>
+  }
+</div>
+
+@if (seleccionado(); as c) {
+  <!-- Cabecera del cliente -->
+  <div class="cabecera">
+    <div class="avatar">{{ iniciales() }}</div>
+    <div class="cab-info">
+      <h3>{{ c.nombre }}</h3>
+      <p>{{ c.documento }} · Cliente desde {{ c.cliente_desde }}</p>
+      <p>{{ c.telefono }} · {{ c.correo }}</p>
+      <p>{{ c.direccion }}</p>
+    </div>
+    <div class="cab-tags">
+      <span class="tag seg">{{ c.segmento }}</span>
+      <span class="tag" [class.si]="c.acepta_promos">
+        {{ c.acepta_promos ? 'Acepta promociones' : 'No acepta promociones' }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Tarjetas -->
+  <div class="tarjetas">
+    <div class="tarjeta">
+      <span class="tarjeta-label">Compras acumuladas</span>
+      <span class="tarjeta-valor">S/ {{ totalCompras() | number:'1.2-2' }}</span>
+    </div>
+    <div class="tarjeta">
+      <span class="tarjeta-label">Comprobantes</span>
+      <span class="tarjeta-valor">{{ c.compras.length }}</span>
+    </div>
+    <div class="tarjeta">
+      <span class="tarjeta-label">Ticket promedio</span>
+      <span class="tarjeta-valor">S/ {{ ticketPromedio() | number:'1.2-2' }}</span>
+    </div>
+    <div class="tarjeta">
+      <span class="tarjeta-label">Puntos Mass · Nivel {{ nivel() }}</span>
+      <span class="tarjeta-valor">{{ c.puntos | number }}</span>
+    </div>
+  </div>
+
+  <!-- Historial de compras -->
+  <h4 class="seccion">Últimas compras</h4>
+  <div class="tabla-caja">
+    <table>
+      <thead>
+        <tr>
+          <th>Comprobante</th>
+          <th>Fecha</th>
+          <th>Tienda</th>
+          <th>Medio de pago</th>
+          <th class="derecha">Total</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (x of c.compras; track x.comprobante) {
+          <tr>
+            <td>{{ x.comprobante }}</td>
+            <td>{{ x.fecha }}</td>
+            <td>{{ x.tienda }}</td>
+            <td>{{ x.medioPago }}</td>
+            <td class="derecha">S/ {{ x.total | number:'1.2-2' }}</td>
+            <td>
+              <span class="estado" [class.aceptado]="x.estado === 'Aceptado'" [class.pendiente]="x.estado === 'Devuelto parcial'">
+                {{ x.estado }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Reclamos -->
+  <h4 class="seccion">Reclamos</h4>
+  <div class="tabla-caja">
+    <table>
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Fecha</th>
+          <th>Motivo</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of c.reclamos; track r.codigo) {
+          <tr>
+            <td>{{ r.codigo }}</td>
+            <td>{{ r.fecha }}</td>
+            <td>{{ r.motivo }}</td>
+            <td>
+              <span class="estado" [class.aceptado]="r.estado === 'Resuelto'" [class.pendiente]="r.estado === 'En atención'">
+                {{ r.estado }}
+              </span>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="vacio">Este cliente no tiene reclamos registrados.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

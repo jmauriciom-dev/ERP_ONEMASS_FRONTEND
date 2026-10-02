@@ -1,9 +1,26 @@
 <div class="top-nav">
-  <!--Primer div para el inicio-->
-  <div>
+  <!-- Botón de inicio -->
+  <a class="inicio" routerLink="/">
     <img src="imagenes/home.png" alt="Inicio" id="logo">
-    <h1>Incio</h1>
-  </div>
-  <!--Segundo div para el Modulo-->
-  <div></div>
+    <h1>Inicio</h1>
+  </a>
+
+  <!-- Grupos de la app actual (solo si estamos dentro de una app) -->
+  @if (appActual(); as app) {
+    <nav class="grupos">
+      <span class="app-nombre">{{ app.nombre }}</span>
+
+      @for (grupo of app.grupos; track grupo.nombre) {
+        <div class="grupo">
+          <button type="button" class="grupo-btn">{{ grupo.nombre }} ▾</button>
+
+          <div class="desplegable">
+            @for (op of grupo.opciones; track op.ruta) {
+              <a [routerLink]="op.ruta">{{ op.nombre }}</a>
+            }
+          </div>
+        </div>
+      }
+    </nav>
+  }
 </div>

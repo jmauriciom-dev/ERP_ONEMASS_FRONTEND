@@ -1,0 +1,107 @@
+<div class="titulo">
+  <p class="miga">Caja › Cierre de caja</p>
+  <div class="titulo-fila">
+    <h2>Cierre de caja</h2>
+    <span class="codigo">Proceso MP02.P04</span>
+  </div>
+</div>
+
+<!-- Datos de la caja -->
+<div class="datos">
+  <div><span>Tienda</span><strong>{{ tienda }}</strong></div>
+  <div><span>Caja</span><strong>{{ caja }}</strong></div>
+  <div><span>Cajero</span><strong>{{ cajero }}</strong></div>
+  <div><span>Fecha</span><strong>{{ fecha }}</strong></div>
+</div>
+
+<div class="cierre">
+  <!-- Izquierda: lo que registró el sistema -->
+  <div class="tabla-caja">
+    <table>
+      <thead>
+        <tr>
+          <th>Medio de pago</th>
+          <th class="derecha">Comprobantes</th>
+          <th class="derecha">Monto esperado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (m of esperado; track m.medio) {
+          <tr>
+            <td>{{ m.medio }}</td>
+            <td class="derecha">{{ m.tickets }}</td>
+            <td class="derecha">S/ {{ m.monto | number:'1.2-2' }}</td>
+          </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2">Total ventas del día</td>
+          <td class="derecha">S/ {{ totalVentas | number:'1.2-2' }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <!-- Derecha: arqueo de efectivo -->
+  <aside class="arqueo">
+    <h3>Arqueo de efectivo</h3>
+
+    <div class="linea">
+      <span>Fondo inicial</span>
+      <span>S/ {{ fondoInicial | number:'1.2-2' }}</span>
+    </div>
+    <div class="linea">
+      <span>Ventas en efectivo</span>
+      <span>S/ {{ efectivoVentas | number:'1.2-2' }}</span>
+    </div>
+    <div class="linea total">
+      <span>Efectivo esperado</span>
+      <span>S/ {{ efectivoEsperado | number:'1.2-2' }}</span>
+    </div>
+
+    <label class="campo">
+      <span>Efectivo contado (S/)</span>
+      <input
+        type="number"
+        min="0"
+        step="0.10"
+        placeholder="0.00"
+        [disabled]="cerrada()"
+        [ngModel]="efectivoContado()"
+        (ngModelChange)="efectivoContado.set($event === '' ? null : $event)"
+      />
+    </label>
+
+    @switch (estado()) {
+      @case ('cuadra') {
+        <div class="mensaje ok">La caja cuadra. Sin diferencia.</div>
+      }
+      @case ('faltante') {
+        <div class="mensaje error">
+          Diferencia de caja: faltan S/ {{ -diferencia() | number:'1.2-2' }}. Se requiere justificación.
+        </div>
+      }
+      @case ('sobrante') {
+        <div class="mensaje aviso">
+          Diferencia de caja: sobran S/ {{ diferencia() | number:'1.2-2' }}. Se requiere justificación.
+        </div>
+      }
+    }
+
+    @if (cerrada()) {
+      <div class="mensaje exito">
+        Caja cerrada. Se generó el reporte de cierre y quedó listo para contabilizar.
+      </div>
+      <button type="button" class="btn-cerrar" (click)="reabrir()">Nuevo cierre</button>
+    } @else {
+      <button
+        type="button"
+        class="btn-cerrar"
+        [disabled]="estado() === 'vacio'"
+        (click)="cerrarCaja()">
+        Cerrar caja
+      </button>
+    }
+  </aside>
+</div>
