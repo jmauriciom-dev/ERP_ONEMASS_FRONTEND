@@ -1,0 +1,81 @@
+<div class="titulo">
+  <p class="miga">Seguimiento › Consulta de ventas</p>
+  <div class="titulo-fila">
+    <h2>Consulta de ventas</h2>
+    <span class="codigo">Proceso MP02.P08</span>
+  </div>
+</div>
+
+<input
+  type="text"
+  class="buscador"
+  placeholder="Buscar por comprobante o cliente (ej. B001-000233, andina)..."
+  [ngModel]="busqueda()"
+  (ngModelChange)="busqueda.set($event)"
+/>
+
+<div class="layout">
+  <!-- Lista -->
+  <div class="tabla-caja">
+    <table>
+      <thead>
+        <tr>
+          <th>Comprobante</th>
+          <th>Cliente</th>
+          <th class="derecha">Total</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (v of lista(); track v.comprobante) {
+          <tr [class.sel]="seleccionada() === v" (click)="elegir(v)">
+            <td>{{ v.comprobante }}</td>
+            <td>{{ v.cliente }}</td>
+            <td class="derecha">S/ {{ v.total | number:'1.2-2' }}</td>
+            <td>
+              <span class="estado"
+                [class.completa]="estadoVenta(v) === 'Completa'"
+                [class.proceso]="estadoVenta(v) === 'En proceso'"
+                [class.observada]="estadoVenta(v) === 'Observada'">
+                {{ estadoVenta(v) }}
+              </span>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="vacio">No se encontraron ventas con ese dato.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Seguimiento -->
+  @if (seleccionada(); as v) {
+    <aside class="panel">
+      <h3>{{ v.comprobante }}</h3>
+      <p class="sub">{{ v.cliente }} · {{ v.fecha }}</p>
+      <p class="sub">{{ v.tienda }} · {{ v.cajero }} · {{ v.medioPago }}</p>
+
+      <h4>Seguimiento de la venta</h4>
+      <ol class="linea-tiempo">
+        @for (p of v.pasos; track p.nombre) {
+          <li [class.ok]="p.estado === 'ok'" [class.pendiente]="p.estado === 'pendiente'" [class.alerta]="p.estado === 'alerta'">
+            <span class="punto"></span>
+            <div>
+              <strong>{{ p.nombre }}</strong>
+              <small>{{ p.detalle }}</small>
+            </div>
+          </li>
+        }
+      </ol>
+
+      @if (v.contabilizada) {
+        <h4>Asiento de venta</h4>
+        <div class="asiento">
+          <div class="fila"><span>Debe · Caja y bancos</span><span>S/ {{ v.total | number:'1.2-2' }}</span></div>
+          <div class="fila"><span>Haber · Ventas</span><span>S/ {{ subtotal() | number:'1.2-2' }}</span></div>
+          <div class="fila"><span>Haber · IGV por pagar</span><span>S/ {{ igv() | number:'1.2-2' }}</span></div>
+        </div>
+      }
+    </aside>
+  }
+</div>

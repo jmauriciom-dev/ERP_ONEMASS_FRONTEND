@@ -20,3 +20,10 @@
   /* Bordes */
   --borde: #E5E7EB;
 }
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+  background-color: var(--fondo01);
+  color: var(--texto-primario);
+}
