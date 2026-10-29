@@ -24,6 +24,51 @@ export interface AppMenu {
 
 export const MENU: AppMenu[] = [
   {
+    nombre: 'Compras y Abastecimiento',
+    ruta: '/compras',
+    grupos: [
+      {
+        nombre: 'Solicitudes',
+        opciones: [
+          { nombre: 'Bandeja de solicitudes', ruta: '/compras/solicitudes/bandeja' },
+          { nombre: 'Nueva solicitud', ruta: '/compras/solicitudes/nueva' },
+          { nombre: 'Autorización', ruta: '/compras/solicitudes/autorizacion' },
+        ],
+      },
+      {
+        nombre: 'Cotizaciones',
+        opciones: [
+          { nombre: 'Consolidación', ruta: '/compras/cotizaciones/consolidacion' },
+          { nombre: 'Registro', ruta: '/compras/cotizaciones/registro' },
+          { nombre: 'Cuadro comparativo', ruta: '/compras/cotizaciones/comparativo' },
+        ],
+      },
+      {
+        nombre: 'Órdenes de compra',
+        opciones: [{ nombre: 'Emitir orden', ruta: '/compras/ordenes/emision' }],
+      },
+    ],
+  },
+  {
+    nombre: 'Inventarios y Logística',
+    ruta: '/inventarios',
+    grupos: [
+      {
+        nombre: 'Distribución',
+        opciones: [
+          { nombre: 'Panel de distribución', ruta: '/inventarios/distribucion' },
+          { nombre: 'Pedidos de reposición', ruta: '/inventarios/distribucion/reposicion' },
+          { nombre: 'Validación de stock', ruta: '/inventarios/distribucion/stock' },
+          { nombre: 'Hoja de picking', ruta: '/inventarios/distribucion/picking' },
+          { nombre: 'Packing y verificación', ruta: '/inventarios/distribucion/packing' },
+          { nombre: 'Despacho y transporte', ruta: '/inventarios/distribucion/despacho' },
+          { nombre: 'Guía de remisión', ruta: '/inventarios/distribucion/guia-remision' },
+          { nombre: 'Recepción en tienda', ruta: '/inventarios/distribucion/recepcion' },
+        ],
+      },
+    ],
+  },
+  {
     nombre: 'Ventas',
     ruta: '/ventas',
     grupos: [
@@ -108,4 +153,3 @@ export const MENU: AppMenu[] = [
     ],
   },
 ];
-
