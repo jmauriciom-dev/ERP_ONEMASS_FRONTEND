@@ -1,1 +1,78 @@
-<p>autorizacion-solicitudes works!</p>
+<div class="titulo">
+  <p class="miga">Compras › Solicitudes › Autorización de solicitudes</p>
+  <div class="titulo-fila">
+    <h2>Autorización de solicitudes</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Autorizar solicitud · decisión «¿Solicitud aprobada?»</p>
+</div>
+
+<div class="layout-lista">
+  <!-- Lista -->
+  <div class="tarjeta">
+    <h3>Por autorizar</h3>
+    @for (s of pendientes; track s.codigo) {
+      <button type="button" class="check" [class.activo]="codigoSel() === s.codigo" (click)="seleccionar(s.codigo)">
+        <span class="dato">
+          <strong>{{ s.codigo }}</strong>
+          <small>{{ s.area }} · {{ s.items.length }} ítems</small>
+        </span>
+        @if (decisiones()[s.codigo]; as d) {
+          <span class="badge" [class.aprobada]="d === 'Aprobada'" [class.rechazada]="d === 'Rechazada'">{{ d }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <!-- Detalle y decisión -->
+  <div class="form">
+    @if (sel(); as s) {
+      <h3>Solicitud {{ s.codigo }}</h3>
+      <div class="datos">
+        <div><span>Área solicitante</span><strong>{{ s.area }}</strong></div>
+        <div><span>Solicitado por</span><strong>{{ s.solicitante }}</strong></div>
+        <div><span>Fecha</span><strong>{{ s.fecha }}</strong></div>
+      </div>
+
+      <table class="tabla">
+        <thead>
+          <tr><th>Descripción</th><th>Unidad</th><th class="num">Cantidad</th></tr>
+        </thead>
+        <tbody>
+          @for (i of s.items; track i.descripcion) {
+            <tr>
+              <td>{{ i.descripcion }}</td>
+              <td>{{ i.unidad }}</td>
+              <td class="num">{{ i.cantidad }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @if (decisiones()[s.codigo]; as d) {
+        @if (d === 'Aprobada') {
+          <div class="mensaje exito">
+            Solicitud aprobada. Pasa a Consolidar solicitudes.
+            <a routerLink="/compras/cotizaciones/consolidacion">Ir a consolidación</a>
+          </div>
+        } @else {
+          <div class="mensaje error">
+            Solicitud rechazada: «{{ rechazos()[s.codigo] }}». Se devuelve al área para corregirla.
+          </div>
+        }
+      } @else {
+        <h3 class="sub">¿Solicitud aprobada?</h3>
+        <label class="campo">
+          <span>Motivo (obligatorio si rechazas, mínimo 10 caracteres)</span>
+          <textarea rows="3" placeholder="Indica por qué se rechaza..." [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea>
+        </label>
+        <div class="acciones">
+          <button type="button" class="btn-primario" (click)="aprobar()">Aprobar</button>
+          <button type="button" class="btn-peligro" [disabled]="!puedeRechazar()" (click)="rechazar()">Rechazar</button>
+        </div>
+      }
+    } @else {
+      <p class="vacio">Selecciona una solicitud de la lista para revisarla.</p>
+    }
+  </div>
+</div>

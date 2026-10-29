@@ -1,0 +1,62 @@
+<div class="titulo">
+  <p class="miga">Compras › Solicitudes › Bandeja de solicitudes</p>
+  <div class="titulo-fila">
+    <h2>Bandeja de solicitudes</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 1 · Punto de entrada:</strong> estado de cada solicitud de pedido y acceso a la siguiente actividad.</p>
+</div>
+
+<div class="barra">
+  <div class="filtros">
+    @for (e of estados; track e) {
+      <button type="button" [class.activo]="filtro() === e" (click)="filtro.set(e)">
+        {{ e }} <span>{{ cantidad(e) }}</span>
+      </button>
+    }
+  </div>
+  <a class="btn-primario" routerLink="/compras/solicitudes/nueva">Nueva solicitud</a>
+</div>
+
+<div class="tarjeta">
+  <table class="tabla">
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Fecha</th>
+        <th>Área solicitante</th>
+        <th>Tipo</th>
+        <th class="num">Ítems</th>
+        <th>Estado</th>
+        <th>Acción</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (f of filas(); track f.codigo) {
+        <tr>
+          <td><strong>{{ f.codigo }}</strong></td>
+          <td>{{ f.fecha }}</td>
+          <td>{{ f.area }}</td>
+          <td>{{ f.tipo }}</td>
+          <td class="num">{{ f.items }}</td>
+          <td><span [class]="'badge ' + claseEstado(f.estado)">{{ f.estado }}</span></td>
+          <td>
+            @if (f.estado === 'Pendiente de autorización') {
+              <a class="accion" routerLink="/compras/solicitudes/autorizacion">Autorizar</a>
+            } @else if (f.estado === 'Rechazada') {
+              <a class="accion" routerLink="/compras/solicitudes/nueva" [queryParams]="{ corregir: f.codigo }">Corregir</a>
+            } @else if (f.estado === 'Aprobada') {
+              <a class="accion" routerLink="/compras/cotizaciones/consolidacion">Consolidar</a>
+            } @else if (f.estado === 'En cotización') {
+              <a class="accion" routerLink="/compras/cotizaciones/comparativo">Ver cuadro</a>
+            } @else {
+              <a class="accion" routerLink="/compras/ordenes/emision">Ver orden</a>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="7" class="vacio">No hay solicitudes con este estado.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
