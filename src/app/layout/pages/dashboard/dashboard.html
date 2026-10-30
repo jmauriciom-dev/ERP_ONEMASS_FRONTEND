@@ -21,9 +21,7 @@
       (click)="seleccionarModulo(modulo)">
 
       <span class="modulo__caja">
-        <a [routerLink]="`/${modulo.id}`">
-          <img class="modulo__imagen" [src]="modulo.imagen" [alt]="modulo.titulo"/>
-        </a>
+        <img class="modulo__imagen" [src]="modulo.imagen" [alt]="modulo.titulo"/>
       </span>
 
       <span class="modulo__titulo">{{ modulo.titulo }}</span>

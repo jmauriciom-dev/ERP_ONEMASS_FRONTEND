@@ -73,6 +73,7 @@ export const routes: Routes = [
     path: 'inventarios',
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
     children: [
+<<<<<<< HEAD
       { path: '', redirectTo: 'recepcion/documental', pathMatch: 'full' },
       { path: 'recepcion', redirectTo: 'recepcion/documental', pathMatch: 'full' },
       {
@@ -80,6 +81,69 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./modules/logistica/pages/recepcion-mercaderia/recepcion-mercaderia').then(
             (m) => m.RecepcionMercaderia,
+=======
+      {
+        path: '',
+        loadComponent: () =>
+          import('./modules/inventario/pages/panel-inventario/panel-inventario').then(
+            (m) => m.PanelInventario,
+          ),
+      },
+      {
+        path: 'distribucion',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/panel-distribucion/panel-distribucion').then(
+            (m) => m.PanelDistribucion,
+          ),
+      },
+      {
+        path: 'distribucion/reposicion',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/pedido-reposicion/pedido-reposicion').then(
+            (m) => m.PedidoReposicion,
+          ),
+      },
+      {
+        path: 'distribucion/stock',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/validacion-stock/validacion-stock').then(
+            (m) => m.ValidacionStock,
+          ),
+      },
+      {
+        path: 'distribucion/picking',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/hoja-picking/hoja-picking').then(
+            (m) => m.HojaPicking,
+          ),
+      },
+      {
+        path: 'distribucion/packing',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/packing-verificacion/packing-verificacion').then(
+            (m) => m.PackingVerificacion,
+          ),
+      },
+      {
+        path: 'distribucion/despacho',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/despacho-transporte/despacho-transporte').then(
+            (m) => m.DespachoTransporte,
+          ),
+      },
+      {
+        path: 'distribucion/guia-remision',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/guia-remision/guia-remision').then(
+            (m) => m.GuiaRemision,
+          ),
+      },
+      {
+        path: 'distribucion/recepcion',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/recepcion-tienda/recepcion-tienda').then(
+            (m) => m.RecepcionTienda,
+>>>>>>> e658b6c4181ba3bc8855a92abd9e0dc0b0ecb111
           ),
       },
     ],
