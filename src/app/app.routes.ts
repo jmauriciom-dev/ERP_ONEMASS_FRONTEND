@@ -145,7 +145,7 @@ export const routes: Routes = [
       {
         path: '',
         loadComponent: () =>
-          import('./modules/venta/pages/panel-venta/panel-venta').then((m) => m.PanelVenta),
+          import('./modules/ventas/pages/panel-venta/panel-venta').then((m) => m.PanelVenta),
       },
 
       {
@@ -162,12 +162,12 @@ export const routes: Routes = [
       {
         path: 'pos/nueva',
         loadComponent: () =>
-          import('./modules/venta/pages/nueva-venta/nueva-venta').then((m) => m.NuevaVenta),
+          import('./modules/ventas/pages/nueva-venta/nueva-venta').then((m) => m.NuevaVenta),
       },
       {
         path: 'pos/dia',
         loadComponent: () =>
-          import('./modules/venta/pages/ventas-dia/ventas-dia').then((m) => m.VentasDia),
+          import('./modules/ventas/pages/ventas-dia/ventas-dia').then((m) => m.VentasDia),
       },
 
       {
@@ -178,13 +178,13 @@ export const routes: Routes = [
       {
         path: 'caja/cierre',
         loadComponent: () =>
-          import('./modules/venta/pages/cierre-caja/cierre-caja').then((m) => m.CierreCaja),
+          import('./modules/ventas/pages/cierre-caja/cierre-caja').then((m) => m.CierreCaja),
       },
 
       {
         path: 'cpe/emitir',
         loadComponent: () =>
-          import('./modules/venta/pages/emitir-cpe/emitir-cpe').then((m) => m.EmitirCpe),
+          import('./modules/ventas/pages/emitir-cpe/emitir-cpe').then((m) => m.EmitirCpe),
       },
       {
         path: 'cpe/estado',
@@ -200,7 +200,7 @@ export const routes: Routes = [
       {
         path: 'devoluciones/nueva',
         loadComponent: () =>
-          import('./modules/venta/pages/nueva-devolucion/nueva-devolucion').then(
+          import('./modules/ventas/pages/nueva-devolucion/nueva-devolucion').then(
             (m) => m.NuevaDevolucion,
           ),
       },
