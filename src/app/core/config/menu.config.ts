@@ -54,6 +54,16 @@ export const MENU: AppMenu[] = [
     ruta: '/inventarios',
     grupos: [
       {
+        nombre: 'Recepción de mercadería',
+        opciones: [
+          { nombre: 'Validación documental', ruta: '/inventarios/recepcion/documental', proceso: 'PO.02.01' },
+          { nombre: 'Conteo físico', ruta: '/inventarios/recepcion/conteo', proceso: 'PO.02.02' },
+          { nombre: 'Calidad y vencimiento', ruta: '/inventarios/recepcion/calidad', proceso: 'PO.02.03' },
+          { nombre: 'Comprobante de pago', ruta: '/inventarios/recepcion/comprobante', proceso: 'PO.02.04' },
+          { nombre: 'Registro y cierre', ruta: '/inventarios/recepcion/cierre', proceso: 'PO.02.05' },
+        ],
+      },
+      {
         nombre: 'Distribución',
         opciones: [
           { nombre: 'Panel de distribución', ruta: '/inventarios/distribucion' },
@@ -118,7 +128,7 @@ export const MENU: AppMenu[] = [
       },
     ],
   },
-    {
+  {
     nombre: 'Atención al Cliente',
     ruta: '/crm',
     grupos: [
@@ -148,22 +158,6 @@ export const MENU: AppMenu[] = [
         opciones: [
           { nombre: 'Segmentos', ruta: '/crm/campanas/segmentos', proceso: 'MP01.P03' },
           { nombre: 'Campañas', ruta: '/crm/campanas/lista', proceso: 'MP01.P03' },
-        ],
-      },
-    ],
-  },
-    {
-    nombre: 'Inventarios y Logística',
-    ruta: '/inventarios',
-    grupos: [
-      {
-        nombre: 'Recepción de mercadería',
-        opciones: [
-          { nombre: 'Validación documental', ruta: '/inventarios/recepcion/documental', proceso: 'PO.02.01' },
-          { nombre: 'Conteo físico', ruta: '/inventarios/recepcion/conteo', proceso: 'PO.02.02' },
-          { nombre: 'Calidad y vencimiento', ruta: '/inventarios/recepcion/calidad', proceso: 'PO.02.03' },
-          { nombre: 'Comprobante de pago', ruta: '/inventarios/recepcion/comprobante', proceso: 'PO.02.04' },
-          { nombre: 'Registro y cierre', ruta: '/inventarios/recepcion/cierre', proceso: 'PO.02.05' },
         ],
       },
     ],
