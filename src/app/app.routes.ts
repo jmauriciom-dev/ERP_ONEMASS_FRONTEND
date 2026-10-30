@@ -234,13 +234,13 @@ export const routes: Routes = [
       {
         path: '',
         loadComponent: () =>
-          import('./modules/cmr/pages/panel-cmr/panel-cmr').then((m) => m.PanelCmr),
+          import('./modules/crm/pages/panel-cmr/panel-cmr').then((m) => m.PanelCmr),
       },
 
       {
         path: 'clientes/ficha',
         loadComponent: () =>
-          import('./modules/cmr/pages/ficha-cliente/ficha-cliente').then((m) => m.FichaCliente),
+          import('./modules/crm/pages/ficha-cliente/ficha-cliente').then((m) => m.FichaCliente),
       },
       {
         path: 'clientes/fidelizacion',
@@ -251,7 +251,7 @@ export const routes: Routes = [
       {
         path: 'reclamos/registrar',
         loadComponent: () =>
-          import('./modules/cmr/pages/registrar-reclamo/registrar-reclamo').then(
+          import('./modules/crm/pages/registrar-reclamo/registrar-reclamo').then(
             (m) => m.RegistrarReclamo,
           ),
       },
@@ -264,7 +264,7 @@ export const routes: Routes = [
       {
         path: 'seguimiento/consulta',
         loadComponent: () =>
-          import('./modules/cmr/pages/consulta-ventas/consulta-ventas').then(
+          import('./modules/crm/pages/consulta-ventas/consulta-ventas').then(
             (m) => m.ConsultaVentas,
           ),
       },
