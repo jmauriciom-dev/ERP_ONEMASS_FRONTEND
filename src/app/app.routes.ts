@@ -69,19 +69,10 @@ export const routes: Routes = [
       },
     ],
   },
-      {
+        {
     path: 'inventarios',
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
     children: [
-<<<<<<< HEAD
-      { path: '', redirectTo: 'recepcion/documental', pathMatch: 'full' },
-      { path: 'recepcion', redirectTo: 'recepcion/documental', pathMatch: 'full' },
-      {
-        path: 'recepcion/:etapa',
-        loadComponent: () =>
-          import('./modules/logistica/pages/recepcion-mercaderia/recepcion-mercaderia').then(
-            (m) => m.RecepcionMercaderia,
-=======
       {
         path: '',
         loadComponent: () =>
@@ -89,6 +80,18 @@ export const routes: Routes = [
             (m) => m.PanelInventario,
           ),
       },
+
+      // PO.02 Recepción y control de mercadería (Jhonatan)
+      { path: 'recepcion', redirectTo: 'recepcion/documental', pathMatch: 'full' },
+      {
+        path: 'recepcion/:etapa',
+        loadComponent: () =>
+          import('./modules/logistica/pages/recepcion-mercaderia/recepcion-mercaderia').then(
+            (m) => m.RecepcionMercaderia,
+          ),
+      },
+
+      // Distribución (compañeros)
       {
         path: 'distribucion',
         loadComponent: () =>
@@ -143,7 +146,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./modules/distribucion/pages/recepcion-tienda/recepcion-tienda').then(
             (m) => m.RecepcionTienda,
->>>>>>> e658b6c4181ba3bc8855a92abd9e0dc0b0ecb111
           ),
       },
     ],
