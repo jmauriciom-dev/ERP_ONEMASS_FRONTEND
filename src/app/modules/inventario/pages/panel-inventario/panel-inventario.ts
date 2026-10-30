@@ -4,7 +4,7 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } 
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 
-@Component({
+@Component({  
   imports: [Header, CommonModule, ReactiveFormsModule, FormsModule],
   selector: 'app-panel-inventario',
   styleUrl: './panel-inventario.css',

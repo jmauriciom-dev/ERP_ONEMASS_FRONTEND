@@ -69,12 +69,86 @@ export const routes: Routes = [
       },
     ],
   },
-  {
+        {
     path: 'inventarios',
-    loadComponent: () =>
-      import('./modules/inventario/pages/panel-inventario/panel-inventario').then(
-        (m) => m.PanelInventario,
-      ),
+    loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./modules/inventario/pages/panel-inventario/panel-inventario').then(
+            (m) => m.PanelInventario,
+          ),
+      },
+
+      // PO.02 Recepción y control de mercadería (Jhonatan)
+      { path: 'recepcion', redirectTo: 'recepcion/documental', pathMatch: 'full' },
+      {
+        path: 'recepcion/:etapa',
+        loadComponent: () =>
+          import('./modules/logistica/pages/recepcion-mercaderia/recepcion-mercaderia').then(
+            (m) => m.RecepcionMercaderia,
+          ),
+      },
+
+      // Distribución (compañeros)
+      {
+        path: 'distribucion',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/panel-distribucion/panel-distribucion').then(
+            (m) => m.PanelDistribucion,
+          ),
+      },
+      {
+        path: 'distribucion/reposicion',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/pedido-reposicion/pedido-reposicion').then(
+            (m) => m.PedidoReposicion,
+          ),
+      },
+      {
+        path: 'distribucion/stock',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/validacion-stock/validacion-stock').then(
+            (m) => m.ValidacionStock,
+          ),
+      },
+      {
+        path: 'distribucion/picking',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/hoja-picking/hoja-picking').then(
+            (m) => m.HojaPicking,
+          ),
+      },
+      {
+        path: 'distribucion/packing',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/packing-verificacion/packing-verificacion').then(
+            (m) => m.PackingVerificacion,
+          ),
+      },
+      {
+        path: 'distribucion/despacho',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/despacho-transporte/despacho-transporte').then(
+            (m) => m.DespachoTransporte,
+          ),
+      },
+      {
+        path: 'distribucion/guia-remision',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/guia-remision/guia-remision').then(
+            (m) => m.GuiaRemision,
+          ),
+      },
+      {
+        path: 'distribucion/recepcion',
+        loadComponent: () =>
+          import('./modules/distribucion/pages/recepcion-tienda/recepcion-tienda').then(
+            (m) => m.RecepcionTienda,
+          ),
+      },
+    ],
   },
   {
     path: 'ventas',
@@ -83,7 +157,7 @@ export const routes: Routes = [
       {
         path: '',
         loadComponent: () =>
-          import('./modules/venta/pages/panel-venta/panel-venta').then((m) => m.PanelVenta),
+          import('./modules/ventas/pages/panel-venta/panel-venta').then((m) => m.PanelVenta),
       },
 
       {
@@ -100,12 +174,12 @@ export const routes: Routes = [
       {
         path: 'pos/nueva',
         loadComponent: () =>
-          import('./modules/venta/pages/nueva-venta/nueva-venta').then((m) => m.NuevaVenta),
+          import('./modules/ventas/pages/nueva-venta/nueva-venta').then((m) => m.NuevaVenta),
       },
       {
         path: 'pos/dia',
         loadComponent: () =>
-          import('./modules/venta/pages/ventas-dia/ventas-dia').then((m) => m.VentasDia),
+          import('./modules/ventas/pages/ventas-dia/ventas-dia').then((m) => m.VentasDia),
       },
 
       {
@@ -116,13 +190,13 @@ export const routes: Routes = [
       {
         path: 'caja/cierre',
         loadComponent: () =>
-          import('./modules/venta/pages/cierre-caja/cierre-caja').then((m) => m.CierreCaja),
+          import('./modules/ventas/pages/cierre-caja/cierre-caja').then((m) => m.CierreCaja),
       },
 
       {
         path: 'cpe/emitir',
         loadComponent: () =>
-          import('./modules/venta/pages/emitir-cpe/emitir-cpe').then((m) => m.EmitirCpe),
+          import('./modules/ventas/pages/emitir-cpe/emitir-cpe').then((m) => m.EmitirCpe),
       },
       {
         path: 'cpe/estado',
@@ -138,7 +212,7 @@ export const routes: Routes = [
       {
         path: 'devoluciones/nueva',
         loadComponent: () =>
-          import('./modules/venta/pages/nueva-devolucion/nueva-devolucion').then(
+          import('./modules/ventas/pages/nueva-devolucion/nueva-devolucion').then(
             (m) => m.NuevaDevolucion,
           ),
       },
@@ -172,13 +246,13 @@ export const routes: Routes = [
       {
         path: '',
         loadComponent: () =>
-          import('./modules/cmr/pages/panel-cmr/panel-cmr').then((m) => m.PanelCmr),
+          import('./modules/crm/pages/panel-cmr/panel-cmr').then((m) => m.PanelCmr),
       },
 
       {
         path: 'clientes/ficha',
         loadComponent: () =>
-          import('./modules/cmr/pages/ficha-cliente/ficha-cliente').then((m) => m.FichaCliente),
+          import('./modules/crm/pages/ficha-cliente/ficha-cliente').then((m) => m.FichaCliente),
       },
       {
         path: 'clientes/fidelizacion',
@@ -189,7 +263,7 @@ export const routes: Routes = [
       {
         path: 'reclamos/registrar',
         loadComponent: () =>
-          import('./modules/cmr/pages/registrar-reclamo/registrar-reclamo').then(
+          import('./modules/crm/pages/registrar-reclamo/registrar-reclamo').then(
             (m) => m.RegistrarReclamo,
           ),
       },
@@ -202,7 +276,7 @@ export const routes: Routes = [
       {
         path: 'seguimiento/consulta',
         loadComponent: () =>
-          import('./modules/cmr/pages/consulta-ventas/consulta-ventas').then(
+          import('./modules/crm/pages/consulta-ventas/consulta-ventas').then(
             (m) => m.ConsultaVentas,
           ),
       },
