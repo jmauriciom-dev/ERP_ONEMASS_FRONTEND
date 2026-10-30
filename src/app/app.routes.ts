@@ -69,12 +69,20 @@ export const routes: Routes = [
       },
     ],
   },
-  {
+      {
     path: 'inventarios',
-    loadComponent: () =>
-      import('./modules/inventario/pages/panel-inventario/panel-inventario').then(
-        (m) => m.PanelInventario,
-      ),
+    loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
+    children: [
+      { path: '', redirectTo: 'recepcion/documental', pathMatch: 'full' },
+      { path: 'recepcion', redirectTo: 'recepcion/documental', pathMatch: 'full' },
+      {
+        path: 'recepcion/:etapa',
+        loadComponent: () =>
+          import('./modules/logistica/pages/recepcion-mercaderia/recepcion-mercaderia').then(
+            (m) => m.RecepcionMercaderia,
+          ),
+      },
+    ],
   },
   {
     path: 'ventas',

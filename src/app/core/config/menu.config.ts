@@ -107,5 +107,21 @@ export const MENU: AppMenu[] = [
       },
     ],
   },
+    {
+    nombre: 'Inventarios y Logística',
+    ruta: '/inventarios',
+    grupos: [
+      {
+        nombre: 'Recepción de mercadería',
+        opciones: [
+          { nombre: 'Validación documental', ruta: '/inventarios/recepcion/documental', proceso: 'PO.02.01' },
+          { nombre: 'Conteo físico', ruta: '/inventarios/recepcion/conteo', proceso: 'PO.02.02' },
+          { nombre: 'Calidad y vencimiento', ruta: '/inventarios/recepcion/calidad', proceso: 'PO.02.03' },
+          { nombre: 'Comprobante de pago', ruta: '/inventarios/recepcion/comprobante', proceso: 'PO.02.04' },
+          { nombre: 'Registro y cierre', ruta: '/inventarios/recepcion/cierre', proceso: 'PO.02.05' },
+        ],
+      },
+    ],
+  },
 ];
 
