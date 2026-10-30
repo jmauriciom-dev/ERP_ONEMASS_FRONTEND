@@ -69,7 +69,7 @@ export const routes: Routes = [
       },
     ],
   },
-  {
+        {
     path: 'inventarios',
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
     children: [
@@ -80,6 +80,18 @@ export const routes: Routes = [
             (m) => m.PanelInventario,
           ),
       },
+
+      // PO.02 Recepción y control de mercadería (Jhonatan)
+      { path: 'recepcion', redirectTo: 'recepcion/documental', pathMatch: 'full' },
+      {
+        path: 'recepcion/:etapa',
+        loadComponent: () =>
+          import('./modules/logistica/pages/recepcion-mercaderia/recepcion-mercaderia').then(
+            (m) => m.RecepcionMercaderia,
+          ),
+      },
+
+      // Distribución (compañeros)
       {
         path: 'distribucion',
         loadComponent: () =>
