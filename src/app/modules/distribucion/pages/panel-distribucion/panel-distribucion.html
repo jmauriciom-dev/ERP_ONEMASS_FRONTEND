@@ -15,7 +15,7 @@
       </button>
     }
   </div>
-  <a class="btn-primario" routerLink="/distribucion/pedidos/nuevo">Nuevo pedido</a>
+  <a class="btn-primario" routerLink="/inventarios/distribucion/pedidos/nuevo">Nuevo pedido</a>
 </div>
 
 <div class="tarjeta">
@@ -40,13 +40,13 @@
           <td><span [class]="'badge ' + claseEstado(f.estado)">{{ f.estado }}</span></td>
           <td>
             @switch (f.estado) {
-              @case ('Registrado') { <a class="accion" routerLink="/distribucion/pedidos/validacion">Validar stock</a> }
+              @case ('Registrado') { <a class="accion" routerLink="/inventarios/distribucion/pedidos/validacion">Validar stock</a> }
               @case ('Compra requerida') { <a class="accion" routerLink="/compras/solicitudes/nueva">Iniciar compra</a> }
-              @case ('En picking') { <a class="accion" routerLink="/distribucion/picking/hoja">Hoja de picking</a> }
-              @case ('En empaque') { <a class="accion" routerLink="/distribucion/picking/packing">Empaque y verificación</a> }
-              @case ('Por despachar') { <a class="accion" routerLink="/distribucion/despacho/guia">Emitir guía</a> }
-              @case ('En ruta') { <a class="accion" routerLink="/distribucion/despacho/transporte">Monitorear ruta</a> }
-              @default { <a class="accion" routerLink="/distribucion/recepcion/tienda">Ver recepción</a> }
+              @case ('En picking') { <a class="accion" routerLink="/inventarios/distribucion/picking/hoja">Hoja de picking</a> }
+              @case ('En empaque') { <a class="accion" routerLink="/inventarios/distribucion/picking/packing">Empaque y verificación</a> }
+              @case ('Por despachar') { <a class="accion" routerLink="/inventarios/distribucion/despacho/guia">Emitir guía</a> }
+              @case ('En ruta') { <a class="accion" routerLink="/inventarios/distribucion/despacho/transporte">Monitorear ruta</a> }
+              @default { <a class="accion" routerLink="/inventarios/distribucion/recepcion/tienda">Ver recepción</a> }
             }
           </td>
         </tr>

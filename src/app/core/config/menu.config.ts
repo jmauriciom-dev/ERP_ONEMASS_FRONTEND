@@ -56,24 +56,68 @@ export const MENU: AppMenu[] = [
       {
         nombre: 'Recepción de mercadería',
         opciones: [
-          { nombre: 'Validación documental', ruta: '/inventarios/recepcion/documental', proceso: 'PO.02.01' },
+          {
+            nombre: 'Validación documental',
+            ruta: '/inventarios/recepcion/documental',
+            proceso: 'PO.02.01',
+          },
           { nombre: 'Conteo físico', ruta: '/inventarios/recepcion/conteo', proceso: 'PO.02.02' },
-          { nombre: 'Calidad y vencimiento', ruta: '/inventarios/recepcion/calidad', proceso: 'PO.02.03' },
-          { nombre: 'Comprobante de pago', ruta: '/inventarios/recepcion/comprobante', proceso: 'PO.02.04' },
-          { nombre: 'Registro y cierre', ruta: '/inventarios/recepcion/cierre', proceso: 'PO.02.05' },
+          {
+            nombre: 'Calidad y vencimiento',
+            ruta: '/inventarios/recepcion/calidad',
+            proceso: 'PO.02.03',
+          },
+          {
+            nombre: 'Comprobante de pago',
+            ruta: '/inventarios/recepcion/comprobante',
+            proceso: 'PO.02.04',
+          },
+          {
+            nombre: 'Registro y cierre',
+            ruta: '/inventarios/recepcion/cierre',
+            proceso: 'PO.02.05',
+          },
         ],
       },
       {
         nombre: 'Distribución',
         opciones: [
-          { nombre: 'Panel de distribución', ruta: '/inventarios/distribucion' },
-          { nombre: 'Pedidos de reposición', ruta: '/inventarios/distribucion/reposicion' },
-          { nombre: 'Validación de stock', ruta: '/inventarios/distribucion/stock' },
-          { nombre: 'Hoja de picking', ruta: '/inventarios/distribucion/picking' },
-          { nombre: 'Packing y verificación', ruta: '/inventarios/distribucion/packing' },
-          { nombre: 'Despacho y transporte', ruta: '/inventarios/distribucion/despacho' },
-          { nombre: 'Guía de remisión', ruta: '/inventarios/distribucion/guia-remision' },
-          { nombre: 'Recepción en tienda', ruta: '/inventarios/distribucion/recepcion' },
+          { nombre: 'Panel de distribución', ruta: '/inventarios/distribucion', proceso: 'PO.01' },
+          {
+            nombre: 'Pedido de reposición',
+            ruta: '/inventarios/distribucion/pedidos/nuevo',
+            proceso: 'PO.01',
+          },
+          {
+            nombre: 'Validación de stock',
+            ruta: '/inventarios/distribucion/pedidos/validacion',
+            proceso: 'PO.01',
+          },
+          {
+            nombre: 'Hoja de picking',
+            ruta: '/inventarios/distribucion/picking/hoja',
+            proceso: 'PO.01',
+          },
+          {
+            nombre: 'Empaque y verificación',
+            ruta: '/inventarios/distribucion/picking/packing',
+            proceso: 'PO.01',
+          },
+          {
+            nombre: 'Guía de remisión',
+            ruta: '/inventarios/distribucion/despacho/guia',
+            proceso: 'PO.01',
+          },
+          {
+            nombre: 'Despacho y transporte',
+            ruta: '/inventarios/distribucion/despacho/transporte',
+            proceso: 'PO.01',
+          },
+          {
+            nombre: 'Recepción en tienda',
+            ruta: '/inventarios/distribucion/recepcion/tienda',
+            proceso: 'PO.01',
+          },
         ],
       },
     ],
@@ -115,7 +159,11 @@ export const MENU: AppMenu[] = [
         nombre: 'Devoluciones',
         opciones: [
           { nombre: 'Nueva devolución', ruta: '/ventas/devoluciones/nueva', proceso: 'MP02.P06' },
-          { nombre: 'Autorizaciones', ruta: '/ventas/devoluciones/autorizaciones', proceso: 'MP02.P06' },
+          {
+            nombre: 'Autorizaciones',
+            ruta: '/ventas/devoluciones/autorizaciones',
+            proceso: 'MP02.P06',
+          },
         ],
       },
       {
@@ -136,7 +184,11 @@ export const MENU: AppMenu[] = [
         nombre: 'Clientes y CRM',
         opciones: [
           { nombre: 'Ficha del cliente', ruta: '/crm/clientes/ficha', proceso: 'MP02.P01' },
-          { nombre: 'Programa de fidelización', ruta: '/crm/clientes/fidelizacion', proceso: 'MP02.P01' },
+          {
+            nombre: 'Programa de fidelización',
+            ruta: '/crm/clientes/fidelizacion',
+            proceso: 'MP02.P01',
+          },
         ],
       },
       {
@@ -150,7 +202,11 @@ export const MENU: AppMenu[] = [
         nombre: 'Seguimiento',
         opciones: [
           { nombre: 'Consulta de ventas', ruta: '/crm/seguimiento/consulta', proceso: 'MP02.P08' },
-          { nombre: 'Historial del cliente', ruta: '/crm/seguimiento/historial', proceso: 'MP02.P08' },
+          {
+            nombre: 'Historial del cliente',
+            ruta: '/crm/seguimiento/historial',
+            proceso: 'MP02.P08',
+          },
         ],
       },
       {

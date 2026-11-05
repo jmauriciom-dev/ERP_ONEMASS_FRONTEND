@@ -65,7 +65,7 @@
     @if (confirmada()) {
       <div class="mensaje exito">
         Pedido {{ pedido }} entregado ({{ hayDiferencias() ? 'con observaciones' : 'conforme' }}). Se genera el ingreso al inventario de la tienda.
-        <a routerLink="/distribucion">Volver a pedidos</a>
+        <a routerLink="/inventarios/distribucion">Volver a pedidos</a>
       </div>
     } @else {
       <button type="button" class="btn-registrar" [disabled]="!puedeConfirmar()" (click)="confirmar()">Confirmar recepción</button>

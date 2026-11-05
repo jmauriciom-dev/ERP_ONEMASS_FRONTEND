@@ -68,7 +68,7 @@
     @if (emitida()) {
       <div class="mensaje exito">
         Guía {{ serie }} emitida. El pedido no puede salir sin guía electrónica.
-        <a routerLink="/distribucion/despacho/transporte">Asignar camión</a>
+        <a routerLink="/inventarios/distribucion/despacho/transporte">Asignar camión</a>
       </div>
     } @else {
       <button type="button" class="btn-registrar" (click)="emitir()">Emitir guía electrónica</button>

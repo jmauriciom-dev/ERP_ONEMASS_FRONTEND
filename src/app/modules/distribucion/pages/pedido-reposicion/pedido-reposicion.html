@@ -101,7 +101,7 @@
     @if (enviado()) {
       <div class="mensaje exito">
         Pedido {{ codigo }} enviado al CEDI. Estado: Registrado.
-        <a routerLink="/distribucion/pedidos/validacion">Validar stock</a>
+        <a routerLink="/inventarios/distribucion/pedidos/validacion">Validar stock</a>
       </div>
       <button type="button" class="btn-registrar" (click)="nuevo()">Nuevo pedido</button>
     } @else {

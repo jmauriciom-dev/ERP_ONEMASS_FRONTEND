@@ -76,7 +76,7 @@
       @if (confirmada()) {
         <div class="mensaje exito">
           Recolección confirmada. El pedido pasa a Empaquetar pedido.
-          <a routerLink="/distribucion/picking/packing">Ir a empaque</a>
+          <a routerLink="/inventarios/distribucion/picking/packing">Ir a empaque</a>
         </div>
       } @else {
         <button type="button" class="btn-registrar" [disabled]="!completo()" (click)="confirmar()">Confirmar recolección</button>
