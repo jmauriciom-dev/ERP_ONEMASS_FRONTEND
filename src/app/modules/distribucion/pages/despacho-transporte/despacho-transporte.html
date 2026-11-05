@@ -1,1 +1,98 @@
-<p>despacho-transporte works!</p>
+<div class="titulo">
+  <p class="miga">Distribución › Despacho › Despacho y transporte</p>
+  <div class="titulo-fila">
+    <h2>Despacho y transporte</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 2 · Actividades:</strong> Asignar camión · Despachar pedido · Monitorear ruta</p>
+</div>
+
+<div class="layout">
+  <div class="apilado">
+    <!-- Asignar camión -->
+    <div class="form">
+      <h3>1. Asignar camión</h3>
+      <p class="vacio">Flota consultada del maestro de transporte (PA.07). Peso del pedido: {{ pesoPedido }} kg.</p>
+      @for (c of camiones; track c.placa) {
+        <button type="button" class="check" [class.activo]="placaSel() === c.placa" [disabled]="!apto(c) || asignado()" (click)="elegir(c)">
+          <strong>{{ c.placa }}</strong>
+          <span>{{ c.tipo }} · {{ c.capacidad }} kg</span>
+          <span class="badge" [class.aprobada]="apto(c)" [class.rechazada]="!apto(c)">{{ motivoNoApto(c) }}</span>
+        </button>
+      }
+
+      <label class="campo">
+        <span>Conductor</span>
+        <select [ngModel]="conductorSel()" (ngModelChange)="conductorSel.set($event)" [disabled]="asignado()">
+          <option value="">Selecciona...</option>
+          @for (d of conductores; track d) {
+            <option [value]="d">{{ d }}</option>
+          }
+        </select>
+      </label>
+
+      @if (asignado()) {
+        <div class="mensaje exito">Camión {{ placaSel() }} asignado con {{ conductorSel() }}. Se completan los datos de transporte de la guía {{ guia }}.</div>
+      } @else {
+        <div class="acciones">
+          <button type="button" class="btn-primario" [disabled]="!puedeAsignar()" (click)="asignar()">Asignar camión</button>
+        </div>
+      }
+    </div>
+
+    <!-- Despachar -->
+    @if (asignado()) {
+      <div class="form">
+        <h3>2. Despachar pedido</h3>
+        @if (despachado()) {
+          <div class="mensaje exito">Pedido {{ pedido }} despachado a las {{ hora(0) }}. Estado: En ruta.</div>
+        } @else {
+          <p class="vacio">Confirma la salida del camión con la mercadería y la guía {{ guia }}.</p>
+          <div class="acciones">
+            <button type="button" class="btn-primario" (click)="despachar()">Confirmar despacho</button>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Monitorear -->
+    @if (despachado()) {
+      <div class="form">
+        <h3>3. Monitorear ruta</h3>
+        <ul class="ruta">
+          @for (p of puntos; track p.texto; let i = $index) {
+            <li [class.hecho]="i < avance()">
+              <span class="punto"></span>
+              <span>{{ p.texto }}</span>
+              <small>{{ i < avance() ? hora(p.min) : 'Estimado ' + hora(p.min) }}</small>
+            </li>
+          }
+        </ul>
+        @if (llego()) {
+          <div class="mensaje exito">
+            El camión llegó a destino. El pedido pasa a Recibir pedido en la tienda.
+            <a routerLink="/distribucion/recepcion/tienda">Ir a recepción</a>
+          </div>
+        } @else {
+          <div class="acciones">
+            <button type="button" class="btn-secundario" (click)="avanzar()">Simular avance GPS</button>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <aside class="panel">
+    <h3>Resumen</h3>
+    <div class="linea"><span>Pedido</span><strong>{{ pedido }}</strong></div>
+    <div class="linea"><span>Destino</span><strong>{{ tienda }}</strong></div>
+    <div class="linea"><span>Guía de remisión</span><strong>{{ guia }}</strong></div>
+    <div class="linea"><span>Camión</span><strong>{{ asignado() ? placaSel() : '—' }}</strong></div>
+    <div class="linea"><span>Conductor</span><strong>{{ asignado() ? conductorSel() : '—' }}</strong></div>
+    <div class="linea">
+      <span>Estado</span>
+      <strong>{{ llego() ? 'Llegó a destino' : despachado() ? 'En ruta' : asignado() ? 'Por despachar' : 'Sin asignar' }}</strong>
+    </div>
+    <p class="nota">La asignación de vehículos usa el maestro de flota; el mantenimiento y la cadena de frío se gestionan en su propio módulo.</p>
+  </aside>
+</div>
