@@ -1,8 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core'; // <-- AGREGADO ChangeDetectorRef
 import { Header } from "../../../../layout/components/header/header";
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, NavigationEnd } from '@angular/router';
 
 @Component({  
   imports: [Header, CommonModule, ReactiveFormsModule, FormsModule],
@@ -21,11 +21,11 @@ export class PanelInventario implements OnInit {
   mermaSeleccionada: string = '';
   observacionesMerma: string = '';
 
-  // Variables para el Dashboard de Auditoría
   skusConDiferencia: number = 0;
   impactoFinancieroTotal: number = 0;
 
-  constructor(private fb: FormBuilder, private router: Router) {
+  // <-- AGREGADO private cdr: ChangeDetectorRef en el constructor
+  constructor(private fb: FormBuilder, private router: Router, private cdr: ChangeDetectorRef) {
     this.ubicacionForm = this.fb.group({
       ordenCompra: ['', Validators.required],
       sku: ['', Validators.required],
@@ -39,6 +39,26 @@ export class PanelInventario implements OnInit {
   ngOnInit(): void {
     this.cargarKardex();
     this.prepararAuditoria();
+
+    this.actualizarPestana(this.router.url);
+
+    this.router.events.subscribe((evento: any) => {
+      if (evento instanceof NavigationEnd) {
+        console.log("Navegación detectada hacia:", evento.urlAfterRedirects); // <-- Para que lo veas en la consola F12
+        this.actualizarPestana(evento.urlAfterRedirects);
+        this.cdr.detectChanges(); // <-- ESTO OBLIGA A ANGULAR A MOSTRAR EL CAMBIO
+      }
+    });
+  }
+
+  actualizarPestana(url: string): void {
+    if (url.includes('kardex')) {
+      this.tabActivo = 2;
+    } else if (url.includes('auditoria')) {
+      this.tabActivo = 3;
+    } else {
+      this.tabActivo = 1; 
+    }
   }
 
   cambiarTab(tab: number): void {
@@ -62,7 +82,7 @@ export class PanelInventario implements OnInit {
       tipo: 'INGRESO',
       sku: datos.sku,
       descripcion: 'Producto Recibido por OC',
-      precio: 0.00, // Ingreso manual sin precio base
+      precio: 0.00,
       zona: datos.zona,
       lote: datos.lote,
       vencimiento: datos.vencimiento,
@@ -90,13 +110,9 @@ export class PanelInventario implements OnInit {
     }
   }
 
-  // --- LÓGICA PARA LIMPIAR EL INPUT DEL SKU ---
   formatearSKU(event: Event): void {
     const input = event.target as HTMLInputElement;
-    // Convierte a mayúsculas y elimina cualquier carácter que NO sea letra (A-Z), número (0-9) o guion (-)
     let valorLimpiado = input.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    
-    // Actualiza el valor en el formulario reactivo y en la vista
     this.ubicacionForm.get('sku')?.setValue(valorLimpiado, { emitEvent: false });
     input.value = valorLimpiado;
   }
@@ -107,13 +123,11 @@ export class PanelInventario implements OnInit {
     }
   }
 
-  // --- LÓGICA PO.03.05 / PO.03.06: AUDITORÍA Y MERMAS ---
-
   prepararAuditoria(): void {
     this.auditoriaItems = this.inventarioKardex.map(item => ({
       sku: item.sku,
       descripcion: item.descripcion,
-      precio: item.precio, // Jalamos el precio para el impacto
+      precio: item.precio,
       stockKardex: item.stockActual,
       conteoFisico: null,
       diferencia: null,
@@ -163,7 +177,6 @@ export class PanelInventario implements OnInit {
   }
 
   volverAAplicaciones(): void {
-    // Aquí colocamos la ruta del dashboard principal
     this.router.navigate(['/dashboard']); 
   }
 
@@ -176,30 +189,23 @@ export class PanelInventario implements OnInit {
     const fechaG = new Date();
     const fechaFormateada = fechaG.toLocaleDateString('es-PE');
     
-    // Cabecera del documento contable
     let csvContent = "data:text/csv;charset=utf-8,";
     csvContent += "ACTA CONTABLE DE AUDITORIA Y MERMAS - TIENDAS MASS\n";
     csvContent += `Fecha de Cierre:,${fechaFormateada}\n`;
     csvContent += `SKUs con Faltantes:,${this.skusConDiferencia}\n`;
     csvContent += `Impacto Financiero Total:,S/ ${Math.abs(this.impactoFinancieroTotal).toFixed(2)}\n\n`;
-    
-    // Cabecera de la tabla
     csvContent += "SKU,DESCRIPCION,PRECIO UNIT.,STOCK SISTEMA,CONTEO FISICO,DIFERENCIA,PERDIDA (S/)\n";
 
-    // Recorrido de los items auditados
     this.auditoriaItems.forEach(item => {
       const conteo = (item.conteoFisico !== null && item.conteoFisico !== '') ? item.conteoFisico : 'Pendiente';
       const diferencia = item.diferencia !== null ? item.diferencia : '0';
       const impacto = item.impacto ? Math.abs(item.impacto).toFixed(2) : '0.00';
-      
-      // Evitamos problemas con las comas en las descripciones
       const descLimpia = item.descripcion.replace(/,/g, ''); 
       
       const fila = `${item.sku},${descLimpia},${item.precio},${item.stockKardex},${conteo},${diferencia},${impacto}`;
       csvContent += fila + "\n";
     });
 
-    // Creación y descarga del archivo
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);

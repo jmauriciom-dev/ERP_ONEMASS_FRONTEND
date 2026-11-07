@@ -1,6 +1,3 @@
-<<<<<<< HEAD
-        <app-header></app-header>
-
         <div class="contenedor-erp">
             <div class="titulo" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
         <div>
@@ -13,26 +10,10 @@
         </div>
         
         <!-- NUEVO BOTÓN DE RETORNO -->
-        <button class="btn-secundario" (click)="volverAAplicaciones()" style="display: flex; align-items: center; gap: 8px;">
+        <button class="btn btn-outline-success" (click)="volverAAplicaciones()" style="display: flex; align-items: center; gap: 8px;">
         <span style="font-size: 18px;">←</span> Volver a Aplicaciones
         </button>
     </div>
-
-        <div class="tipos" style="margin-bottom: 24px; grid-template-columns: repeat(3, 1fr);">
-            <button [class.activo]="tabActivo === 1" (click)="cambiarTab(1)">
-            1. Clasificación y Ubicación
-            <small>Rol: Colaborador de Tienda</small>
-            </button>
-            <button [class.activo]="tabActivo === 2" (click)="cambiarTab(2)">
-            2. Monitor de Kardex (Tiempo Real)
-            <small>Motor: Sistema ERP OneMass</small>
-            </button>
-            <button [class.activo]="tabActivo === 3" (click)="cambiarTab(3)">
-            3. Auditoría y Mermas
-            <small>Rol: Jefe de Tienda</small>
-            </button>
-        </div>
-
         <!-- ========================================== -->
         <!-- TAB 1: COLABORADOR - RECEPCIÓN Y UBICACIÓN -->
         <!-- ========================================== -->
@@ -58,7 +39,7 @@
             <div class="fila-campos">
                 <div class="campo">
                 <label>Código de Producto (SKU)<span class="requerido">*</span></label>
-                <input type="text" formControlName="sku" placeholder="Escanee o digite el SKU..." 
+                <input type="text" class="form-control" formControlName="sku" placeholder="Escanee o digite el SKU..." 
                         style="text-transform: uppercase;" (input)="formatearSKU($event)">
                 </div>
                 <div class="campo">
@@ -122,48 +103,54 @@
         <div class="panel apilado" *ngIf="tabActivo === 2">
             <div class="titulo-fila" style="justify-content: space-between;">
             <h3>Consulta y Actualización del Stock (Tiempo Real)</h3>
-            <button class="btn-primario" (click)="cargarKardex()">Actualizar Datos</button>
+            <button class="btn btn-primary" (click)="cargarKardex()">Actualizar Datos</button>
             </div>
 
-            <table class="tabla">
-            <thead>
-                <tr>
-                <th>FECHA</th>
-                <th>DOC. REF.</th>
-                <th>MOVIMIENTO</th>
-                <th>SKU</th>
-                <th>PRODUCTO</th>
-                <th class="num">PRECIO UNIT.</th>
-                <th>ZONA</th>
-                <th>VENCIMIENTO</th>
-                <th class="num">STOCK</th>
-                <th>ESTADO</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr *ngFor="let item of inventarioKardex">
-                <td>{{ item.fecha | date:'dd/MM/yyyy' }}</td>
-                <td><strong>{{ item.docRef }}</strong></td>
-                <td>
-                    <span class="badge" [ngClass]="item.tipo === 'INGRESO' ? 'aprobada' : 'oc'">
+            <table class="table table-striped table-hover table-bordered">
+    <thead>
+        <tr>
+            <th>FECHA</th>
+            <th>DOC. REF.</th>
+            <th>MOVIMIENTO</th>
+            <th>SKU</th>
+            <th>PRODUCTO</th>
+            <th class="num">PRECIO UNIT.</th>
+            <th>ZONA</th>
+            <th>VENCIMIENTO</th>
+            <th class="num">STOCK</th>
+            <th>ESTADO</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr *ngFor="let item of inventarioKardex">
+            <td>{{ item.fecha | date:'dd/MM/yyyy' }}</td>
+            <td><strong>{{ item.docRef }}</strong></td>
+            <td>
+                <!-- Cambio 1: Badge de Movimiento -->
+                <span class="badge" [ngClass]="item.tipo === 'INGRESO' ? 'bg-success' : 'bg-primary'">
                     {{ item.tipo }}
-                    </span>
-                </td>
-                <td><strong>{{ item.sku }}</strong></td>
-                <td>{{ item.descripcion }}</td>
-                <td class="num">S/ {{ item.precio | number:'1.2-2' }}</td>
-                <td>{{ item.zona === 'frio' ? 'Frío' : 'Seco' }}</td>
-                <td>{{ item.vencimiento | date:'dd/MM/yyyy' }}</td>
-                <td class="num"><strong>{{ item.stockActual }}</strong></td>
-                <td>
-                    <span class="badge" 
-                        [ngClass]="{'aprobada': item.estado === 'Optimo', 'pendiente': item.estado === 'Próximo a Vencer', 'rechazada': item.estado === 'Quiebre Stock'}">
+                </span>
+            </td>
+            <td><strong>{{ item.sku }}</strong></td>
+            <td>{{ item.descripcion }}</td>
+            <td class="num">S/ {{ item.precio | number:'1.2-2' }}</td>
+            <td>{{ item.zona === 'frio' ? 'Frío' : 'Seco' }}</td>
+            <td>{{ item.vencimiento | date:'dd/MM/yyyy' }}</td>
+            <td class="num"><strong>{{ item.stockActual }}</strong></td>
+            <td>
+                <!-- Cambio 2: Badges de Estado -->
+                <span class="badge" 
+                        [ngClass]="{
+                            'bg-success': item.estado === 'Optimo', 
+                            'bg-warning text-dark': item.estado === 'Próximo a Vencer', 
+                            'bg-danger': item.estado === 'Quiebre Stock'
+                        }">
                     {{ item.estado }}
-                    </span>
-                </td>
-                </tr>
-            </tbody>
-            </table>
+                </span>
+            </td>
+        </tr>
+    </tbody>
+</table>
             <p class="nota">Aplicación estricta de rotación FIFO/FEFO sugerida por el sistema para reposición en góndolas.</p>
         </div>
 
@@ -240,11 +227,11 @@
 
         <div class="acciones" style="justify-content: flex-end; margin-top: 24px;">
         <!-- NUEVO BOTÓN DE EXPORTACIÓN -->
-        <button class="btn-secundario" (click)="exportarActaCSV()" style="margin-right: auto; border-color: var(--exito); color: var(--exito);">
+        <button class="btn btn-outline-success" (click)="exportarActaCSV()" style="margin-right: auto; border-color: var(--exito); color: var(--exito);">
             📥 Exportar Acta a Excel (CSV)
         </button>
         
-        <button class="btn-primario" (click)="validarDiferencias()">Generar Reporte de Ajuste de Inventario</button>
+        <button class="btn btn-primary" (click)="validarDiferencias()">Generar Reporte de Ajuste de Inventario</button>
         </div>
 
         <!-- Modal / Sección de Regularización -->
@@ -272,8 +259,8 @@
         </div>
 
         <div class="acciones" style="border-top: 1px solid #FCA5A5; padding-top: 16px; margin-top: 20px;">
-            <button class="btn-secundario" (click)="mostrarModuloMermas = false" style="background: #ffffff;">Cancelar Ajuste</button>
-            <button class="btn-peligro" [disabled]="!mermaSeleccionada || !observacionesMerma" (click)="aprobarRegularizacion()">
+            <button class="btn btn-outline-success" (click)="mostrarModuloMermas = false" style="background: #ffffff;">Cancelar Ajuste</button>
+            <button class="btn btn-danger" [disabled]="!mermaSeleccionada || !observacionesMerma" (click)="aprobarRegularizacion()">
             Autorizar Merma y Descontar del Kardex
             </button>
         </div>

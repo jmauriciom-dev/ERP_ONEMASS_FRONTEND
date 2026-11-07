@@ -23,9 +23,9 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadComponent: () =>
-          import('./modules/inventario/pages/panel-inventario/panel-inventario').then(
-            (m) => m.PanelInventario,
+        loadChildren: () =>
+          import('./modules/inventario/inventario.routes').then(
+            (m) => m.INVENTARIO_ROUTES,
           ),
       },
       {
