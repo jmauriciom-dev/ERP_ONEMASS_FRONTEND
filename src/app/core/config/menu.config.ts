@@ -224,4 +224,156 @@ export const MENU: AppMenu[] = [
       },
     ],
   },
+{
+  nombre: 'Contabilidad y Finanzas',
+  ruta: '/contabilidad',
+  grupos: [
+    {
+      nombre: 'Cuentas por pagar',
+      opciones: [
+        {
+          nombre: 'Comprobantes de proveedores',
+          ruta: '/contabilidad/cuentas-por-pagar/comprobantes',
+          proceso: 'PA.03.01',
+        },
+        {
+          nombre: 'Validación documentaria',
+          ruta: '/contabilidad/cuentas-por-pagar/validaciones',
+          proceso: 'PA.03.01',
+        },
+        {
+          nombre: 'Cuentas pendientes',
+          ruta: '/contabilidad/cuentas-por-pagar/cuentas',
+          proceso: 'PA.03.01',
+        },
+        {
+          nombre: 'Cuotas y movimientos',
+          ruta: '/contabilidad/cuentas-por-pagar/seguimiento',
+          proceso: 'PA.03.01',
+        },
+      ],
+    },
+    {
+      nombre: 'Costos y valorización',
+      opciones: [
+        {
+          nombre: 'Costos de adquisición',
+          ruta: '/contabilidad/costos/adquisicion',
+          proceso: 'PA.03.02',
+        },
+        {
+          nombre: 'Kardex valorizado',
+          ruta: '/contabilidad/costos/kardex-valorizado',
+          proceso: 'PA.03.02',
+        },
+      ],
+    },
+    {
+      nombre: 'Contabilidad',
+      opciones: [
+        {
+          nombre: 'Plan de cuentas',
+          ruta: '/contabilidad/contable/plan-cuentas',
+          proceso: 'PA.03.03',
+        },
+        {
+          nombre: 'Parametrización contable',
+          ruta: '/contabilidad/contable/parametrizacion',
+          proceso: 'PA.03.03',
+        },
+        {
+          nombre: 'Asientos contables',
+          ruta: '/contabilidad/contable/asientos',
+          proceso: 'PA.03.03',
+        },
+      ],
+    },
+    {
+      nombre: 'Pagos',
+      opciones: [
+        {
+          nombre: 'Programación de pagos',
+          ruta: '/contabilidad/pagos/programaciones',
+          proceso: 'PA.03.04',
+        },
+        {
+          nombre: 'Autorizaciones',
+          ruta: '/contabilidad/pagos/autorizaciones',
+          proceso: 'PA.03.04',
+        },
+        {
+          nombre: 'Órdenes de pago',
+          ruta: '/contabilidad/pagos/ordenes',
+          proceso: 'PA.03.04',
+        },
+        {
+          nombre: 'Respuestas bancarias',
+          ruta: '/contabilidad/pagos/respuestas',
+          proceso: 'PA.03.04',
+        },
+        {
+          nombre: 'Pagos a proveedores',
+          ruta: '/contabilidad/pagos/proveedores',
+          proceso: 'PA.03.04',
+        },
+        {
+          nombre: 'Aplicación de pagos',
+          ruta: '/contabilidad/pagos/aplicaciones',
+          proceso: 'PA.03.04',
+        },
+      ],
+    },
+    {
+      nombre: 'Configuración financiera',
+      opciones: [
+        {
+          nombre: 'Monedas',
+          ruta: '/contabilidad/configuracion/monedas',
+          proceso: 'PA.03',
+        },
+        {
+          nombre: 'Tipos de cambio',
+          ruta: '/contabilidad/configuracion/tipos-cambio',
+          proceso: 'PA.03',
+        },
+        {
+          nombre: 'Tipos de comprobante',
+          ruta: '/contabilidad/configuracion/tipos-comprobante',
+          proceso: 'PA.03',
+        },
+        {
+          nombre: 'Condiciones de pago',
+          ruta: '/contabilidad/configuracion/condiciones-pago',
+          proceso: 'PA.03',
+        },
+        {
+          nombre: 'Centros de costo',
+          ruta: '/contabilidad/configuracion/centros-costo',
+          proceso: 'PA.03',
+        },
+        {
+          nombre: 'Entidades bancarias',
+          ruta: '/contabilidad/configuracion/entidades-bancarias',
+          proceso: 'PA.03',
+        },
+        {
+          nombre: 'Cuentas bancarias',
+          ruta: '/contabilidad/configuracion/cuentas-bancarias',
+          proceso: 'PA.03',
+        },
+        {
+          nombre: 'Motivos de bloqueo',
+          ruta: '/contabilidad/configuracion/motivos-bloqueo',
+          proceso: 'PA.03',
+        },
+        {
+          nombre: 'Motivos de rechazo',
+          ruta: '/contabilidad/configuracion/motivos-rechazo',
+          proceso: 'PA.03',
+        },
+      ],
+    },
+  ],
+},
+
 ];
