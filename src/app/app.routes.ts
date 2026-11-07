@@ -14,60 +14,8 @@ export const routes: Routes = [
   {
     path: 'compras',
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
-    children: [
-      {
-        path: '',
-        loadComponent: () =>
-          import('./modules/compras/pages/panelCompra/panelCompra').then((m) => m.PanelCompra),
-      },
-      {
-        path: 'solicitudes/bandeja',
-        loadComponent: () =>
-          import('./modules/compras/pages/bandeja-solicitudes/bandeja-solicitudes').then(
-            (m) => m.BandejaSolicitudes,
-          ),
-      },
-      {
-        path: 'solicitudes/nueva',
-        loadComponent: () =>
-          import('./modules/compras/pages/solicitud-pedido/solicitud-pedido').then(
-            (m) => m.SolicitudPedido,
-          ),
-      },
-      {
-        path: 'solicitudes/autorizacion',
-        loadComponent: () =>
-          import('./modules/compras/pages/autorizacion-solicitudes/autorizacion-solicitudes').then(
-            (m) => m.AutorizacionSolicitudes,
-          ),
-      },
-      {
-        path: 'cotizaciones/consolidacion',
-        loadComponent: () =>
-          import('./modules/compras/pages/consolidacion-cotizaciones/consolidacion-cotizaciones').then(
-            (m) => m.ConsolidacionCotizaciones,
-          ),
-      },
-      {
-        path: 'cotizaciones/registro',
-        loadComponent: () =>
-          import('./modules/compras/pages/registro-cotizaciones/registro-cotizaciones').then(
-            (m) => m.RegistroCotizaciones,
-          ),
-      },
-      {
-        path: 'cotizaciones/comparativo',
-        loadComponent: () =>
-          import('./modules/compras/pages/cuadro-comparativo/cuadro-comparativo').then(
-            (m) => m.CuadroComparativo,
-          ),
-      },
-      {
-        path: 'ordenes/emision',
-        loadComponent: () =>
-          import('./modules/compras/pages/orden-compra/orden-compra').then((m) => m.OrdenCompra),
-      },
-    ],
+    loadChildren: () =>
+      import('./modules/compras/compras.routes').then((m) => m.COMPRAS_ROUTES),
   },
   {
     path: 'inventarios',
