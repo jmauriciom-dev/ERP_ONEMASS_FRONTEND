@@ -193,12 +193,18 @@ export const routes: Routes = [
     ],
   },
   {
-    path: 'contabilidad',
-    loadComponent: () =>
-      import('./modules/contabilidad/pages/panel-contabilidad/panel-contabilidad').then(
-        (m) => m.PanelContabilidad,
-      ),
-  },
+  path: 'contabilidad',
+  loadComponent: () =>
+    import('./layout/pages/marco-app/marco-app').then(
+      (m) => m.MarcoApp
+    ),
+  loadChildren: () =>
+    import(
+      './modules/contabilidad/contabilidad.routes'
+    ).then(
+      (m) => m.CONTABILIDAD_ROUTES
+    ),
+},
   {
     path: 'rrhh',
     loadComponent: () =>

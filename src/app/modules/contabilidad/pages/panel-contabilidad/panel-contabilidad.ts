@@ -1,8 +1,7 @@
 import { Component } from '@angular/core';
-import { Header } from "../../../../layout/components/header/header";
 
 @Component({
-  imports: [Header],
+  imports: [],
   selector: 'app-panel-contabilidad',
   styleUrl: './panel-contabilidad.css',
   templateUrl: './panel-contabilidad.html',
