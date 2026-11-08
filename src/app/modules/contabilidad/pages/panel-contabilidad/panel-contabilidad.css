@@ -1,0 +1,225 @@
+:host {
+  display: block;
+}
+
+.panel-financiero {
+  background: var(--fondo01);
+  min-height: calc(100vh - 142px);
+}
+
+.encabezado {
+  padding: 0.35rem 0 0.5rem;
+}
+
+.titulo-pagina {
+  color: var(--texto-primario);
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
+.subtitulo-pagina {
+  color: var(--texto-secundario);
+  font-size: 1rem;
+}
+
+.boton-principal {
+  background: var(--color-identidad02);
+  border: 1px solid var(--color-identidad02);
+  color: #fff;
+  font-weight: 650;
+}
+
+.boton-principal:hover,
+.boton-principal:focus {
+  background: #302b78;
+  border-color: #302b78;
+  color: #fff;
+}
+
+.seccion-titulo {
+  color: var(--texto-primario);
+  font-size: 1.25rem;
+  font-weight: 720;
+}
+
+.seccion-descripcion {
+  color: var(--texto-secundario);
+  font-size: 0.92rem;
+}
+
+/* Módulos */
+
+.modulo-financiero {
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-radius: 0.9rem;
+  height: 100%;
+  overflow: hidden;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.modulo-financiero:hover {
+  border-color: #c8c4e2;
+  box-shadow: 0 0.55rem 1.4rem rgb(37 37 37 / 8%);
+  transform: translateY(-2px);
+}
+
+.modulo-financiero__contenido {
+  align-items: flex-start;
+  display: flex;
+  gap: 1.15rem;
+  min-height: 210px;
+  padding: 1.5rem;
+  position: relative;
+}
+
+.modulo-financiero__icono {
+  align-items: center;
+  background: #f0effa;
+  border-radius: 0.85rem;
+  color: var(--color-identidad02);
+  display: flex;
+  flex: 0 0 58px;
+  font-size: 1.55rem;
+  height: 58px;
+  justify-content: center;
+}
+
+.modulo-financiero h3 {
+  color: var(--texto-primario);
+  font-size: 1.25rem;
+  font-weight: 720;
+  margin: 0 2.5rem 0.45rem 0;
+}
+
+.modulo-financiero p {
+  color: var(--texto-secundario);
+  font-size: 0.94rem;
+  line-height: 1.55;
+  margin: 0 2rem 1.1rem 0;
+}
+
+.modulo-financiero__enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.modulo-financiero__enlaces a {
+  align-items: center;
+  background: #f8f8fb;
+  border: 1px solid #ececf1;
+  border-radius: 0.5rem;
+  color: #484b55;
+  display: inline-flex;
+  font-size: 0.82rem;
+  font-weight: 620;
+  gap: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  text-decoration: none;
+}
+
+.modulo-financiero__enlaces a:hover,
+.modulo-financiero__enlaces a:focus {
+  background: #f0effa;
+  border-color: #d4d0ee;
+  color: var(--color-identidad02);
+}
+
+.modulo-financiero__abrir {
+  align-items: center;
+  border-radius: 50%;
+  color: var(--color-identidad02);
+  display: flex;
+  flex: 0 0 38px;
+  font-size: 1.2rem;
+  height: 38px;
+  justify-content: center;
+  position: absolute;
+  right: 1.15rem;
+  text-decoration: none;
+  top: 1.15rem;
+  transition: background-color 140ms ease;
+}
+
+.modulo-financiero__abrir:hover,
+.modulo-financiero__abrir:focus {
+  background: #f0effa;
+  color: #302b78;
+}
+
+/* Actividad */
+
+.actividad-reciente {
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-radius: 0.9rem;
+  padding: 1.4rem;
+}
+
+.actividad-vacia {
+  align-items: center;
+  background: #fafafb;
+  border: 1px dashed #d8dae2;
+  border-radius: 0.7rem;
+  color: var(--texto-secundario);
+  display: flex;
+  gap: 1rem;
+  padding: 1.15rem;
+}
+
+.actividad-vacia > i {
+  color: var(--color-identidad02);
+  font-size: 1.6rem;
+}
+
+.actividad-vacia strong {
+  color: var(--texto-primario);
+  display: block;
+  font-size: 0.92rem;
+  margin-bottom: 0.15rem;
+}
+
+.actividad-vacia p {
+  font-size: 0.84rem;
+}
+
+/* Responsive */
+
+@media (max-width: 767.98px) {
+  .container-fluid {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+
+  .titulo-pagina {
+    font-size: 1.65rem;
+  }
+
+  .modulo-financiero__contenido {
+    min-height: auto;
+    padding: 1.15rem;
+  }
+
+  .modulo-financiero__icono {
+    flex-basis: 50px;
+    font-size: 1.3rem;
+    height: 50px;
+  }
+
+  .modulo-financiero h3 {
+    font-size: 1.1rem;
+  }
+
+  .modulo-financiero__enlaces {
+    flex-direction: column;
+  }
+
+  .modulo-financiero__enlaces a {
+    justify-content: flex-start;
+  }
+}
