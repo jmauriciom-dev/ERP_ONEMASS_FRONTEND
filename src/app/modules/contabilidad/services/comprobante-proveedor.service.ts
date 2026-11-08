@@ -18,8 +18,7 @@ export class ComprobanteProveedorService {
   private readonly url =
     `${API_CONFIG.baseUrl}/comprobantes-proveedor`;
 
-  listar():
-    Observable<ComprobanteProveedorLista[]> {
+  listar(): Observable<ComprobanteProveedorLista[]> {
     return this.http.get<ComprobanteProveedorLista[]>(
       this.url
     );
