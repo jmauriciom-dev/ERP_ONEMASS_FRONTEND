@@ -222,4 +222,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./modules/reportes/pages/panel-reportes/panel-reportes').then((m) => m.PanelReportes),
   },
+
+
+  
 ];
