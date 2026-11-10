@@ -1,16 +1,19 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core'; // <-- AGREGADO ChangeDetectorRef
-import { Header } from "../../../../layout/components/header/header";
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 
 @Component({  
-  imports: [Header, CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule],
   selector: 'app-panel-inventario',
   styleUrl: './panel-inventario.css',
   templateUrl: './panel-inventario.html',
 })
 export class PanelInventario implements OnInit {
+  // Conexión directa a tu backend de Visual Studio 2022
+  private apiUrl = 'http://localhost:5027/api/inventario';
+
   tabActivo: number = 1;
   ubicacionForm: FormGroup;
   mensajeErrorUbicacion: string = '';
@@ -24,8 +27,12 @@ export class PanelInventario implements OnInit {
   skusConDiferencia: number = 0;
   impactoFinancieroTotal: number = 0;
 
-  // <-- AGREGADO private cdr: ChangeDetectorRef en el constructor
-  constructor(private fb: FormBuilder, private router: Router, private cdr: ChangeDetectorRef) {
+  constructor(
+    private fb: FormBuilder,
+    private router: Router,
+    private cdr: ChangeDetectorRef,
+    private http: HttpClient
+  ) {
     this.ubicacionForm = this.fb.group({
       ordenCompra: ['', Validators.required],
       sku: ['', Validators.required],
@@ -38,15 +45,12 @@ export class PanelInventario implements OnInit {
 
   ngOnInit(): void {
     this.cargarKardex();
-    this.prepararAuditoria();
-
     this.actualizarPestana(this.router.url);
 
     this.router.events.subscribe((evento: any) => {
       if (evento instanceof NavigationEnd) {
-        console.log("Navegación detectada hacia:", evento.urlAfterRedirects); // <-- Para que lo veas en la consola F12
         this.actualizarPestana(evento.urlAfterRedirects);
-        this.cdr.detectChanges(); // <-- ESTO OBLIGA A ANGULAR A MOSTRAR EL CAMBIO
+        this.cdr.detectChanges();
       }
     });
   }
@@ -67,6 +71,27 @@ export class PanelInventario implements OnInit {
     this.mensajeExitoUbicacion = '';
   }
 
+  cargarKardex(): void {
+    this.http.get<any[]>(`${this.apiUrl}/kardex`).subscribe({
+      next: (datos) => {
+        this.inventarioKardex = datos;
+        this.prepararAuditoria();
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.warn('Backend apagado o no responde. Cargando datos de respaldo...', err);
+        // Respaldo por si el backend no está corriendo
+        if (this.inventarioKardex.length === 0) {
+          this.inventarioKardex = [
+            { fecha: '2026-11-09', docRef: 'OC-1045', tipo: 'INGRESO', sku: 'MASS-001', descripcion: 'Leche Fresca Bells 1L', precio: 4.50, zona: 'frio', lote: 'L-8472', vencimiento: '2026-11-15', stockActual: 15, estado: 'Quiebre Stock' }
+          ];
+          this.prepararAuditoria();
+          this.cdr.detectChanges();
+        }
+      }
+    });
+  }
+
   registrarUbicacion(): void {
     if (this.ubicacionForm.invalid) {
       this.mensajeErrorUbicacion = 'Complete todos los campos obligatorios para garantizar trazabilidad.';
@@ -74,40 +99,21 @@ export class PanelInventario implements OnInit {
     }
 
     const datos = this.ubicacionForm.value;
-    const hoy = new Date().toISOString().split('T')[0];
-    
-    const nuevoProducto = {
-      fecha: hoy,
-      docRef: datos.ordenCompra.toUpperCase(),
-      tipo: 'INGRESO',
-      sku: datos.sku,
-      descripcion: 'Producto Recibido por OC',
-      precio: 0.00,
-      zona: datos.zona,
-      lote: datos.lote,
-      vencimiento: datos.vencimiento,
-      stockActual: datos.cantidad,
-      estado: 'Optimo'
-    };
 
-    this.inventarioKardex.unshift(nuevoProducto);
-    this.prepararAuditoria();
-    
-    this.mensajeErrorUbicacion = '';
-    this.mensajeExitoUbicacion = `INGRESO generado para el SKU ${datos.sku} asociado a la OC ${datos.ordenCompra}.`;
-    
-    const zonaActual = datos.zona;
-    this.ubicacionForm.reset({ zona: zonaActual });
-  }
-
-  cargarKardex(): void {
-    if (this.inventarioKardex.length === 0) {
-      this.inventarioKardex = [
-        { fecha: '2026-10-29', docRef: 'OC-1045', tipo: 'INGRESO', sku: 'MASS-001', descripcion: 'Leche Fresca Bells 1L', precio: 4.50, zona: 'frio', lote: 'L-8472', vencimiento: '2026-11-05', stockActual: 15, estado: 'Quiebre Stock' },
-        { fecha: '2026-10-28', docRef: 'VEN-902', tipo: 'SALIDA', sku: 'MASS-002', descripcion: 'Arroz Extra Mass 1Kg', precio: 3.80, zona: 'seco', lote: 'L-1102', vencimiento: '2027-05-12', stockActual: 120, estado: 'Optimo' },
-        { fecha: '2026-10-29', docRef: 'OC-1042', tipo: 'INGRESO', sku: 'MASS-003', descripcion: 'Yogurt Fresa 1L', precio: 6.20, zona: 'frio', lote: 'L-9932', vencimiento: '2026-11-01', stockActual: 18, estado: 'Próximo a Vencer' }
-      ];
-    }
+    this.http.post<any>(`${this.apiUrl}/ubicacion`, datos).subscribe({
+      next: (res) => {
+        this.mensajeErrorUbicacion = '';
+        this.mensajeExitoUbicacion = res.mensaje;
+        const zonaActual = datos.zona;
+        this.ubicacionForm.reset({ zona: zonaActual });
+        // Recargar la tabla Kardex para ver el nuevo ingreso reflejado
+        this.cargarKardex();
+      },
+      error: (err) => {
+        this.mensajeExitoUbicacion = '';
+        this.mensajeErrorUbicacion = err.error?.mensaje || 'No se pudo conectar con el servidor Backend.';
+      }
+    });
   }
 
   formatearSKU(event: Event): void {
@@ -165,15 +171,33 @@ export class PanelInventario implements OnInit {
   }
 
   aprobarRegularizacion(): void {
-    this.mostrarModuloMermas = false;
-    this.mermaSeleccionada = '';
-    this.observacionesMerma = '';
-    
-    const perdidaTotal = (this.impactoFinancieroTotal * -1).toFixed(2);
-    alert(`Ajuste contable aprobado. Se registró una merma valorizada en S/ ${perdidaTotal}. El Kardex ha sido actualizado.`);
-    
-    this.cargarKardex();
-    this.prepararAuditoria();
+    const itemsFaltantes = this.auditoriaItems
+      .filter(i => i.diferencia !== null && i.diferencia < 0)
+      .map(i => ({
+        sku: i.sku,
+        conteoFisico: Number(i.conteoFisico),
+        diferencia: Number(i.diferencia)
+      }));
+
+    const payload = {
+      tipoMerma: this.mermaSeleccionada || 'ROBO',
+      observaciones: this.observacionesMerma,
+      itemsConDiferencia: itemsFaltantes
+    };
+
+    this.http.post<any>(`${this.apiUrl}/regularizar-merma`, payload).subscribe({
+      next: () => {
+        const perdidaTotal = (this.impactoFinancieroTotal * -1).toFixed(2);
+        alert(`Ajuste contable guardado en BD. Se registró una merma valorizada en S/ ${perdidaTotal}. El Kardex ha sido actualizado.`);
+        this.mostrarModuloMermas = false;
+        this.mermaSeleccionada = '';
+        this.observacionesMerma = '';
+        this.cargarKardex();
+      },
+      error: () => {
+        alert('Error al conectar con el backend para regularizar la merma.');
+      }
+    });
   }
 
   volverAAplicaciones(): void {
