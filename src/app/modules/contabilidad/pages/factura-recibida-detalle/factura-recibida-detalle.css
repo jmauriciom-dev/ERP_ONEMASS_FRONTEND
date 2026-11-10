@@ -1,0 +1,30 @@
+.pagina-detalle {
+  padding: 1.5rem;
+}
+
+.encabezado-detalle h1 {
+  color: #123b69;
+  font-size: 1.8rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.ruta-pagina {
+  color: #6c757d;
+  font-size: 0.875rem;
+  margin-bottom: 0.35rem;
+}
+
+.estado-panel {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  justify-content: center;
+  min-height: 230px;
+  padding: 2rem;
+  text-align: center;
+}

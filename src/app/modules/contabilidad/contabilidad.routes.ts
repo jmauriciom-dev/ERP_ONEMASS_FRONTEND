@@ -3,18 +3,37 @@ import { Routes } from '@angular/router';
 export const CONTABILIDAD_ROUTES: Routes = [
   {
     path: '',
+    pathMatch: 'full',
     loadComponent: () =>
       import(
         './pages/panel-contabilidad/panel-contabilidad'
-      ).then((m) => m.PanelContabilidad),
+      ).then(
+        m => m.PanelContabilidad
+      ),
   },
 
-{
-  path: 'cuentas-por-pagar/comprobantes',
+  // =====================================================
+  // CUENTAS POR PAGAR
+  // =====================================================
+
+  {
+    path: 'cuentas-por-pagar/comprobantes',
+    loadComponent: () =>
+      import(
+        './pages/comprobantes-proveedor/comprobantes-proveedor'
+      ).then(
+        m => m.ComprobantesProveedor
+      ),
+  },
+
+  {
+  path: 'cuentas-por-pagar/facturas/:id',
   loadComponent: () =>
     import(
-      './pages/comprobantes-proveedor/comprobantes-proveedor'
-    ).then((m) => m.ComprobantesProveedor),
+      './pages/factura-recibida-detalle/factura-recibida-detalle'
+    ).then(
+      m => m.FacturaRecibidaDetalle
+    ),
 },
 
   {
@@ -22,7 +41,9 @@ export const CONTABILIDAD_ROUTES: Routes = [
     loadComponent: () =>
       import(
         '../../layout/pages/pantalla-base/pantalla-base'
-      ).then((m) => m.PantallaBase),
+      ).then(
+        m => m.PantallaBase
+      ),
   },
 
   {
@@ -30,7 +51,9 @@ export const CONTABILIDAD_ROUTES: Routes = [
     loadComponent: () =>
       import(
         '../../layout/pages/pantalla-base/pantalla-base'
-      ).then((m) => m.PantallaBase),
+      ).then(
+        m => m.PantallaBase
+      ),
   },
 
   {
@@ -38,6 +61,18 @@ export const CONTABILIDAD_ROUTES: Routes = [
     loadComponent: () =>
       import(
         '../../layout/pages/pantalla-base/pantalla-base'
-      ).then((m) => m.PantallaBase),
+      ).then(
+        m => m.PantallaBase
+      ),
+  },
+
+  // =====================================================
+  // RUTA NO ENCONTRADA DEL MÓDULO
+  // Siempre debe permanecer al final.
+  // =====================================================
+
+  {
+    path: '**',
+    redirectTo: '',
   },
 ];
