@@ -11,6 +11,7 @@
     Volver a facturas recibidas
   </a>
 
+  <!-- Estado de carga -->
   <section
     *ngIf="cargando"
     class="estado-panel"
@@ -28,6 +29,7 @@
     <p>Cargando detalle de la factura...</p>
   </section>
 
+  <!-- Mensaje de error -->
   <div
     *ngIf="mensajeError"
     class="alert alert-danger"
@@ -36,6 +38,7 @@
     {{ mensajeError }}
   </div>
 
+  <!-- Contenido de la factura -->
   <ng-container *ngIf="factura">
     <header class="encabezado-detalle">
       <p class="ruta-pagina">
@@ -50,11 +53,28 @@
         }}
       </h1>
 
-      <span class="badge text-bg-warning">
-        {{ factura.estadoProcesamiento }}
+      <span
+        class="badge"
+        [ngClass]="{
+          'text-bg-success':
+            factura.estadoProcesamiento === 'Procesado',
+          'text-bg-warning':
+            factura.estadoProcesamiento ===
+            'PendienteAsociacion',
+          'text-bg-info':
+            factura.estadoProcesamiento === 'Recibido'
+        }"
+      >
+        {{
+          factura.estadoProcesamiento ===
+          'PendienteAsociacion'
+            ? 'Pendiente de asociación'
+            : factura.estadoProcesamiento
+        }}
       </span>
     </header>
 
+    <!-- Información general -->
     <div class="row g-4 mt-1">
       <div class="col-lg-6">
         <article class="card border-0 shadow-sm h-100">
@@ -131,6 +151,7 @@
       </div>
     </div>
 
+    <!-- Productos -->
     <article class="card border-0 shadow-sm mt-4">
       <div class="card-body">
         <h2 class="h5 fw-bold mb-3">
@@ -188,6 +209,17 @@
 
                 <td>
                   {{ detalle.producto }}
+
+                  <small
+                    *ngIf="
+                      detalle.descripcionXml &&
+                      detalle.descripcionXml !==
+                        detalle.producto
+                    "
+                    class="d-block text-secondary"
+                  >
+                    XML: {{ detalle.descripcionXml }}
+                  </small>
                 </td>
 
                 <td class="text-end">
@@ -201,7 +233,6 @@
                   {{
                     factura.comprobante.monedaCodigo
                   }}
-
                   {{
                     detalle.precioUnitario
                       | number:'1.2-6'
@@ -212,7 +243,6 @@
                   {{
                     factura.comprobante.monedaCodigo
                   }}
-
                   {{
                     detalle.importeTotal
                       | number:'1.2-2'
@@ -236,16 +266,26 @@
                   </span>
                 </td>
               </tr>
+
+              <tr *ngIf="factura.detalles.length === 0">
+                <td
+                  colspan="6"
+                  class="text-center text-secondary py-4"
+                >
+                  La factura no contiene detalles.
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
       </div>
     </article>
 
+    <!-- Totales -->
     <article class="card border-0 shadow-sm mt-4">
       <div class="card-body">
         <div class="row justify-content-end">
-          <div class="col-md-5 col-lg-4">
+          <div class="col-md-6 col-lg-4">
             <div
               class="d-flex justify-content-between mb-2"
             >
@@ -255,7 +295,6 @@
                 {{
                   factura.comprobante.monedaCodigo
                 }}
-
                 {{
                   factura.comprobante.subtotal
                     | number:'1.2-2'
@@ -272,7 +311,6 @@
                 {{
                   factura.comprobante.monedaCodigo
                 }}
-
                 {{
                   factura.comprobante.impuesto
                     | number:'1.2-2'
@@ -293,45 +331,92 @@
                 {{
                   factura.comprobante.monedaCodigo
                 }}
-
                 {{
                   factura.comprobante.importeTotal
                     | number:'1.2-2'
                 }}
               </strong>
             </div>
-
           </div>
         </div>
       </div>
     </article>
+
+    <!-- Documento procesado -->
+    <section
+      *ngIf="
+        factura.estadoProcesamiento === 'Procesado' &&
+        factura.comprobanteProveedorId
+      "
+      class="d-flex justify-content-end gap-2 mt-4"
+    >
+      <a
+        routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+        class="btn btn-outline-secondary"
+      >
+        Volver
+      </a>
+
+      <a
+        class="btn btn-primary"
+        [routerLink]="[
+          '/contabilidad/cuentas-por-pagar/validaciones',
+          factura.comprobanteProveedorId
+        ]"
+      >
+        <i
+          class="bi bi-clipboard-check me-2"
+          aria-hidden="true"
+        ></i>
+
+        Ver validación de tres vías
+      </a>
+    </section>
+
+    <!-- Documento pendiente de asociación -->
+    <section
+      *ngIf="
+        factura.estadoProcesamiento ===
+        'PendienteAsociacion'
+      "
+      class="d-flex justify-content-end gap-2 mt-4"
+    >
+      <a
+        routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+        class="btn btn-outline-secondary"
+      >
+        Volver
+      </a>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        disabled
+      >
+        <i
+          class="bi bi-check2-circle me-2"
+          aria-hidden="true"
+        ></i>
+
+        Confirmar asociación y enviar a validación
+      </button>
+    </section>
+
+    <!-- Documento recibido pero aún no procesado -->
+    <section
+      *ngIf="
+        factura.estadoProcesamiento === 'Recibido'
+      "
+      class="alert alert-info mt-4"
+      role="status"
+    >
+      <i
+        class="bi bi-info-circle me-2"
+        aria-hidden="true"
+      ></i>
+
+      El documento fue recibido, pero todavía no está
+      preparado para la asociación financiera.
+    </section>
   </ng-container>
-</section>
-<section
-  *ngIf="
-    factura &&
-    factura.estadoProcesamiento ===
-      'PendienteAsociacion'
-  "
-  class="d-flex justify-content-end gap-2 mt-4"
->
-  <a
-    routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
-    class="btn btn-outline-secondary"
-  >
-    Volver
-  </a>
-
-  <button
-    type="button"
-    class="btn btn-primary"
-    disabled
-  >
-    <i
-      class="bi bi-check2-circle me-2"
-      aria-hidden="true"
-    ></i>
-
-    Confirmar asociación y enviar a validación
-  </button>
 </section>
