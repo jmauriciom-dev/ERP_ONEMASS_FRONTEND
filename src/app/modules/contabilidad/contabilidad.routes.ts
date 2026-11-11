@@ -50,9 +50,19 @@ export const CONTABILIDAD_ROUTES: Routes = [
     path: 'cuentas-por-pagar/cuentas',
     loadComponent: () =>
       import(
-        '../../layout/pages/pantalla-base/pantalla-base'
+        './pages/cuentas-por-pagar-lista/cuentas-por-pagar-lista'
       ).then(
-        m => m.PantallaBase
+        m => m.CuentasPorPagarLista
+      ),
+  },
+
+  {
+    path: 'cuentas-por-pagar/cuentas/:id',
+    loadComponent: () =>
+      import(
+        './pages/cuenta-por-pagar-detalle/cuenta-por-pagar-detalle'
+      ).then(
+        m => m.CuentaPorPagarDetalle
       ),
   },
 

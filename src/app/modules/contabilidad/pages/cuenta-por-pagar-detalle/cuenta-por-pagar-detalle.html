@@ -1,0 +1,177 @@
+<section class="pagina-detalle">
+  <a
+    routerLink="/contabilidad/cuentas-por-pagar/cuentas"
+    class="btn btn-link px-0 mb-3"
+  >
+    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+    Volver a cuentas por pagar
+  </a>
+
+  <section *ngIf="cargando" class="estado-panel" aria-live="polite">
+    <div class="spinner-border spinner-morado" role="status">
+      <span class="visually-hidden">Cargando cuenta</span>
+    </div>
+    <p>Cargando detalle de la cuenta...</p>
+  </section>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    {{ mensajeError }}
+    <a
+      routerLink="/contabilidad/cuentas-por-pagar/cuentas"
+      class="btn btn-sm btn-outline-danger ms-3"
+    >
+      Volver
+    </a>
+  </div>
+
+  <section *ngIf="!cargando && noEncontrada" class="estado-panel">
+    <i class="bi bi-search estado-panel__icono" aria-hidden="true"></i>
+    <h2>Cuenta no encontrada</h2>
+    <p>No existe una cuenta por pagar con el identificador solicitado.</p>
+    <a
+      routerLink="/contabilidad/cuentas-por-pagar/cuentas"
+      class="btn btn-outline-primary"
+    >
+      Volver a la bandeja
+    </a>
+  </section>
+
+  <ng-container *ngIf="cuenta">
+    <header class="encabezado-detalle">
+      <div>
+        <p class="ruta-pagina">
+          Contabilidad y Finanzas / Cuentas por pagar / Detalle
+        </p>
+        <h1>{{ cuenta.codigo }}</h1>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <span class="estado estado--activo">{{ cuenta.estado }}</span>
+        <span
+          class="estado"
+          [ngClass]="cuenta.bloqueada
+            ? 'estado--bloqueado'
+            : 'estado--inactivo'"
+        >
+          {{ cuenta.bloqueada ? 'Bloqueada' : 'Sin bloqueo' }}
+        </span>
+      </div>
+    </header>
+
+    <div *ngIf="cuenta.motivoBloqueo" class="alert alert-warning">
+      <strong>Motivo del bloqueo:</strong> {{ cuenta.motivoBloqueo }}
+    </div>
+
+    <div class="row g-4 mt-1">
+      <div class="col-lg-7">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h2 class="h5 fw-bold mb-3">Datos principales</h2>
+            <div class="datos-grid">
+              <div><span>Fecha de registro</span><strong>{{ cuenta.fechaRegistro | date:'dd/MM/yyyy' }}</strong></div>
+              <div><span>Fecha de vencimiento</span><strong>{{ cuenta.fechaVencimiento | date:'dd/MM/yyyy' }}</strong></div>
+              <div><span>Moneda</span><strong>{{ cuenta.monedaCodigo }}</strong></div>
+              <div><span>Tipo de cambio</span><strong>{{ cuenta.tipoCambio | number:'1.2-6' }}</strong></div>
+              <div><span>Importe original</span><strong>{{ cuenta.importeOriginal | number:'1.2-2' }}</strong></div>
+              <div><span>Importe moneda base</span><strong>{{ cuenta.importeMonedaBase | number:'1.2-2' }}</strong></div>
+              <div><span>Saldo pendiente</span><strong class="saldo">{{ cuenta.saldoPendiente | number:'1.2-2' }}</strong></div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="col-lg-5">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h2 class="h5 fw-bold mb-3">Proveedor</h2>
+            <p><strong>Razón social:</strong> {{ cuenta.proveedor.nombre }}</p>
+            <p><strong>RUC:</strong> {{ cuenta.proveedor.ruc }}</p>
+            <p class="mb-0"><strong>ID:</strong> {{ cuenta.proveedor.proveedorId }}</p>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="row g-4 mt-1">
+      <div class="col-lg-7">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h2 class="h5 fw-bold mb-3">Comprobante</h2>
+            <div class="datos-grid">
+              <div><span>Comprobante</span><strong>{{ cuenta.comprobante.tipoCodigo }} {{ cuenta.comprobante.serie }}-{{ cuenta.comprobante.numero }}</strong></div>
+              <div><span>Fecha de emisión</span><strong>{{ cuenta.comprobante.fechaEmision | date:'dd/MM/yyyy' }}</strong></div>
+              <div><span>Importe total</span><strong>{{ cuenta.comprobante.importeTotal | number:'1.2-2' }}</strong></div>
+              <div><span>Orden de compra</span><strong>{{ cuenta.comprobante.ordenCompraId || 'Sin referencia' }}</strong></div>
+              <div><span>Recepción</span><strong>{{ cuenta.comprobante.recepcionId || 'Sin referencia' }}</strong></div>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div class="col-lg-5">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h2 class="h5 fw-bold mb-3">Condición de pago</h2>
+            <p><strong>{{ cuenta.condicionPago.nombre }}</strong></p>
+            <p>Código: {{ cuenta.condicionPago.codigo }}</p>
+            <p>Días de crédito: {{ cuenta.condicionPago.diasCredito }}</p>
+            <p class="mb-0">Cuotas: {{ cuenta.condicionPago.cantidadCuotas }}</p>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <article class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Cuotas</h2>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr><th>Número</th><th>Vencimiento</th><th class="text-end">Importe</th><th class="text-end">Saldo</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let cuota of cuotasOrdenadas">
+                <td>{{ cuota.numeroCuota }}</td>
+                <td>{{ cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
+                <td class="text-end">{{ cuota.importeCuota | number:'1.2-2' }}</td>
+                <td class="text-end">{{ cuota.saldoCuota | number:'1.2-2' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+
+    <article class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Historial de movimientos</h2>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr><th>Fecha</th><th>Tipo</th><th>Referencia</th><th>Descripción</th><th class="text-end">Importe</th><th class="text-end">Saldo anterior</th><th class="text-end">Saldo posterior</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let movimiento of cuenta.movimientos">
+                <td>{{ movimiento.fechaMovimiento | date:'dd/MM/yyyy HH:mm' }}</td>
+                <td>{{ formatearMovimiento(movimiento.tipoMovimiento) }}</td>
+                <td>{{ movimiento.documentoReferencia || 'Sin referencia' }}</td>
+                <td>{{ movimiento.descripcion }}</td>
+                <td class="text-end">{{ movimiento.importe | number:'1.2-2' }}</td>
+                <td class="text-end">{{ movimiento.saldoAnterior | number:'1.2-2' }}</td>
+                <td class="text-end">{{ movimiento.saldoPosterior | number:'1.2-2' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+
+    <div class="acciones-detalle">
+      <a routerLink="/contabilidad/cuentas-por-pagar/cuentas" class="btn btn-outline-secondary">
+        Volver
+      </a>
+      <button type="button" class="btn btn-primary" disabled>
+        <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>
+        Programar pago
+      </button>
+    </div>
+  </ng-container>
+</section>
