@@ -1,0 +1,36 @@
+<app-header></app-header>
+<section class="dashboard" aria-label="Panel de aplicaciones">
+
+  <div class="dashboard__encabezado">
+    <h1 class="dashboard__titulo">Aplicaciones</h1>
+
+    <div class="buscador">
+      <input
+        type="text"
+        class="buscador__input"
+        placeholder="Buscar aplicación..."
+        [(ngModel)]="terminoBusqueda" />
+    </div>
+  </div>
+
+  <div class="dashboard__grilla" *ngIf="modulosFiltrados.length; else sinResultados">
+    <button
+      type="button"
+      class="modulo"
+      *ngFor="let modulo of modulosFiltrados"
+      (click)="seleccionarModulo(modulo)">
+
+      <span class="modulo__caja">
+        <img class="modulo__imagen" [src]="modulo.imagen" [alt]="modulo.titulo"/>
+      </span>
+
+      <span class="modulo__titulo">{{ modulo.titulo }}</span>
+      <span class="modulo__subtitulo">{{ modulo.grupos }} grupos</span>
+    </button>
+  </div>
+
+  <ng-template #sinResultados>
+    <p class="dashboard__sinResultados">No se encontró ninguna aplicación con ese nombre.</p>
+  </ng-template>
+
+</section>

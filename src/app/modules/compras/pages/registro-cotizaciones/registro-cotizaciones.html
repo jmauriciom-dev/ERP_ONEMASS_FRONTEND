@@ -1,0 +1,81 @@
+<div class="titulo">
+  <p class="miga">Compras › Cotizaciones › Registro de cotizaciones</p>
+  <div class="titulo-fila">
+    <h2>Registro de cotizaciones</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Enviar cotización (respuesta del proveedor) · Registrar cotizaciones</p>
+</div>
+
+<div class="tarjeta">
+  <div class="cabecera-tabla">
+    <h3>Precio unitario por proveedor (S/)</h3>
+    <button type="button" class="btn-secundario" (click)="cargarRespuestas()">Cargar respuestas de ejemplo</button>
+  </div>
+
+  <table class="tabla">
+    <thead>
+      <tr>
+        <th>Ítem</th>
+        <th class="num">Cant.</th>
+        @for (p of proveedores; track p.id) {
+          <th class="num">Proveedor {{ p.id }}<br /><small>{{ p.nombre }}</small></th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (i of items; track i.codigo) {
+        <tr>
+          <td>{{ i.descripcion }} <small>({{ i.unidad }})</small></td>
+          <td class="num">{{ i.cantidad }}</td>
+          @for (p of proveedores; track p.id) {
+            <td>
+              <input
+                type="number" min="0" step="0.01" placeholder="0.00"
+                [ngModel]="precio(i.codigo, p.id)"
+                (ngModelChange)="setPrecio(i.codigo, p.id, $event)"
+              />
+            </td>
+          }
+        </tr>
+      }
+      <tr>
+        <td>Plazo de entrega (días)</td>
+        <td></td>
+        @for (p of proveedores; track p.id) {
+          <td>
+            <input
+              type="number" min="1" placeholder="0"
+              [ngModel]="plazo(p.id)"
+              (ngModelChange)="setPlazo(p.id, $event)"
+            />
+          </td>
+        }
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr>
+        <td>Total cotizado</td>
+        <td></td>
+        @for (p of proveedores; track p.id) {
+          <td class="num">S/ {{ total(p.id) | number:'1.2-2' }}</td>
+        }
+      </tr>
+    </tfoot>
+  </table>
+
+  @if (!completo()) {
+    <div class="mensaje aviso">Completa los precios y plazos de los 3 proveedores para registrar las cotizaciones.</div>
+  }
+
+  @if (registrado()) {
+    <div class="mensaje exito">
+      3 cotizaciones registradas. Quedan listas para el cuadro comparativo.
+      <a routerLink="/compras/cotizaciones/comparativo">Ir al cuadro comparativo</a>
+    </div>
+  } @else {
+    <button type="button" class="btn-registrar" [disabled]="!completo()" (click)="registrar()">
+      Registrar cotizaciones
+    </button>
+  }
+</div>

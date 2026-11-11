@@ -1,0 +1,70 @@
+<!-- Título -->
+<div class="titulo">
+  <p class="miga">Venta en tienda POS › Ventas del día</p>
+  <div class="titulo-fila">
+    <h2>Ventas del día</h2>
+    <span class="codigo">Proceso MP02.P03</span>
+  </div>
+</div>
+
+<!-- Tarjetas de resumen -->
+<div class="tarjetas">
+  <div class="tarjeta">
+    <span class="tarjeta-label">Ventas del día</span>
+    <span class="tarjeta-valor">S/ {{ totalDia().toFixed(2) }}</span>
+  </div>
+
+  <div class="tarjeta">
+    <span class="tarjeta-label">Comprobantes</span>
+    <span class="tarjeta-valor">{{ cantidadTickets() }}</span>
+  </div>
+
+  <div class="tarjeta">
+    <span class="tarjeta-label">Ticket promedio</span>
+    <span class="tarjeta-valor">S/ {{ ticketPromedio().toFixed(2) }}</span>
+  </div>
+
+  <div class="tarjeta">
+    <span class="tarjeta-label">Pendientes SUNAT</span>
+    <span class="tarjeta-valor">{{ pendientes() }}</span>
+  </div>
+</div>
+
+<!-- Tabla -->
+<div class="tabla-caja">
+  <table>
+    <thead>
+      <tr>
+        <th>Hora</th>
+        <th>Comprobante</th>
+        <th>Serie - Número</th>
+        <th>Tienda</th>
+        <th>Cajero</th>
+        <th>Medio de pago</th>
+        <th class="derecha">Total</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (v of ventas(); track v.serie + v.numero) {
+        <tr>
+          <td>{{ v.hora }}</td>
+          <td>{{ v.comprobante }}</td>
+          <td>{{ v.serie }}-{{ v.numero }}</td>
+          <td>{{ v.tienda }}</td>
+          <td>{{ v.cajero }}</td>
+          <td>{{ v.medioPago }}</td>
+          <td class="derecha">S/ {{ v.total.toFixed(2) }}</td>
+          <td>
+            <span class="estado"
+              [class.aceptado]="v.estado === 'Aceptado'"
+              [class.pendiente]="v.estado === 'Pendiente SUNAT'"
+              [class.anulado]="v.estado === 'Anulado'">
+              {{ v.estado }}
+            </span>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

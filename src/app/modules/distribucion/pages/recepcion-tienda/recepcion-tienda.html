@@ -1,0 +1,78 @@
+<div class="titulo">
+  <p class="miga">Distribución › Recepción › Recepción en tienda</p>
+  <div class="titulo-fila">
+    <h2>Recepción en tienda</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 2 · Actividad:</strong> Recibir pedido (evento de fin: pedido entregado)</p>
+</div>
+
+<div class="datos">
+  <div><span>Pedido</span><strong>{{ pedido }}</strong></div>
+  <div><span>Tienda</span><strong>{{ tienda }}</strong></div>
+  <div><span>Guía de remisión</span><strong>{{ guia }}</strong></div>
+  <div><span>Camión</span><strong>{{ camion }}</strong></div>
+  <div><span>Conductor</span><strong>{{ conductor }}</strong></div>
+</div>
+
+<div class="layout">
+  <div class="tarjeta">
+    <div class="cabecera-tabla">
+      <h3>Conteo físico vs. guía de remisión</h3>
+      <button type="button" class="btn-secundario" [disabled]="confirmada()" (click)="todoConforme()">Marcar todo conforme</button>
+    </div>
+    <table class="tabla">
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th class="num">Según guía</th>
+          <th class="num">Recibido</th>
+          <th class="num">Diferencia</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of lineas; track l.codigo) {
+          <tr>
+            <td>{{ l.descripcion }} <small>({{ l.unidad }})</small></td>
+            <td class="num">{{ l.enviado }}</td>
+            <td>
+              <input
+                type="number" min="0" placeholder="0" [disabled]="confirmada()"
+                [ngModel]="recibido(l.codigo)"
+                (ngModelChange)="setRecibido(l.codigo, $event)"
+              />
+            </td>
+            <td class="num" [class.dif]="diferencia(l) !== 0">{{ recibido(l.codigo) === null ? '—' : diferencia(l) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (hayDiferencias() && !confirmada()) {
+      <label class="campo">
+        <span>Observación de la diferencia (obligatoria, mínimo 10 caracteres)</span>
+        <textarea rows="3" [ngModel]="observacion()" (ngModelChange)="observacion.set($event)"></textarea>
+      </label>
+    }
+  </div>
+
+  <aside class="panel">
+    <h3>Resumen</h3>
+    <div class="linea"><span>Productos</span><strong>{{ lineas.length }}</strong></div>
+    <div class="linea"><span>Conteo</span><strong>{{ completo() ? 'Completo' : 'Pendiente' }}</strong></div>
+    <div class="linea"><span>Resultado</span><strong>{{ !completo() ? '—' : hayDiferencias() ? 'Con observaciones' : 'Conforme' }}</strong></div>
+
+    @if (confirmada()) {
+      <div class="mensaje exito">
+        Pedido {{ pedido }} entregado ({{ hayDiferencias() ? 'con observaciones' : 'conforme' }}). Se genera el ingreso al inventario de la tienda.
+        <a routerLink="/inventarios/distribucion">Volver a pedidos</a>
+      </div>
+    } @else {
+      <button type="button" class="btn-registrar" [disabled]="!puedeConfirmar()" (click)="confirmar()">Confirmar recepción</button>
+      @if (!completo()) {
+        <div class="mensaje aviso">Registra la cantidad recibida de cada producto para continuar.</div>
+      }
+    }
+    <p class="nota">Si hay diferencias, la observación queda registrada para su tratamiento posterior.</p>
+  </aside>
+</div>

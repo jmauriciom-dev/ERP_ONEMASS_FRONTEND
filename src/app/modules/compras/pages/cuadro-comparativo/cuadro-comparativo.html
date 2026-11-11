@@ -1,0 +1,141 @@
+<div class="titulo">
+  <p class="miga">Compras › Cotizaciones › Cuadro comparativo</p>
+  <div class="titulo-fila">
+    <h2>Cuadro comparativo de cotizaciones</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Comparar cotizaciones · Seleccionar proveedor · decisión «¿Proveedor aprobado?»</p>
+</div>
+
+<div class="layout">
+  <div class="apilado">
+    <!-- Cuadro -->
+    <div class="tarjeta">
+      <h3>Precio unitario y total por proveedor</h3>
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Ítem</th>
+            <th class="num">Cant.</th>
+            @for (c of cotizaciones; track c.id) {
+              <th class="num">Proveedor {{ c.id }}<br /><small>{{ c.nombre }}</small></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of items; track i.codigo; let idx = $index) {
+            <tr>
+              <td>{{ i.descripcion }} <small>({{ i.unidad }})</small></td>
+              <td class="num">{{ i.cantidad }}</td>
+              @for (c of cotizaciones; track c.id) {
+                <td class="num">S/ {{ c.precios[idx] | number:'1.2-2' }}</td>
+              }
+            </tr>
+          }
+          <tr>
+            <td>Plazo de entrega</td>
+            <td></td>
+            @for (c of cotizaciones; track c.id) {
+              <td class="num">{{ c.plazo }} días</td>
+            }
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Total</td>
+            <td></td>
+            @for (c of cotizaciones; track c.id) {
+              <td class="num" [class.mejor]="c.total === menor">
+                S/ {{ c.total | number:'1.2-2' }}
+                @if (c.total === menor) { <span class="etiqueta">Menor precio</span> }
+              </td>
+            }
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- Selección -->
+    <div class="form">
+      <h3>Seleccionar proveedor</h3>
+      @for (c of cotizaciones; track c.id) {
+        <button type="button" class="check" [class.activo]="seleccionado() === c.id" [disabled]="etapa() !== 'seleccion'" (click)="elegir(c.id)">
+          <strong>Proveedor {{ c.id }}</strong>
+          <span>{{ c.nombre }} · S/ {{ c.total | number:'1.2-2' }} · {{ c.plazo }} días</span>
+        </button>
+      }
+
+      @if (etapa() === 'seleccion' && seleccionado() !== '' && !esMasBarato()) {
+        <label class="campo">
+          <span>Justificación (el proveedor elegido no es el de menor precio, mínimo 10 caracteres)</span>
+          <textarea rows="3" placeholder="Ej.: menor plazo de entrega..." [ngModel]="justificacion()" (ngModelChange)="justificacion.set($event)"></textarea>
+        </label>
+      }
+
+      @if (etapa() === 'seleccion') {
+        <div class="acciones">
+          <button type="button" class="btn-primario" [disabled]="!puedeSeleccionar()" (click)="seleccionar()">Seleccionar proveedor</button>
+        </div>
+      }
+    </div>
+
+    <!-- Aprobación del comité -->
+    @if (etapa() !== 'seleccion') {
+      <div class="form">
+        <h3>¿Proveedor aprobado?</h3>
+        <p class="vacio">Proveedor propuesto: <strong>{{ provSel()?.nombre }}</strong></p>
+
+        @if (etapa() === 'aprobacion') {
+          <label class="campo">
+            <span>Motivo (obligatorio si el comité rechaza, mínimo 10 caracteres)</span>
+            <textarea rows="2" [ngModel]="motivoRechazo()" (ngModelChange)="motivoRechazo.set($event)"></textarea>
+          </label>
+          <div class="acciones">
+            <button type="button" class="btn-primario" (click)="aprobar()">Aprobar proveedor</button>
+            <button type="button" class="btn-peligro" [disabled]="!puedeRechazar()" (click)="rechazar()">Rechazar</button>
+          </div>
+        }
+
+        @if (etapa() === 'aprobado') {
+          <div class="mensaje exito">
+            Proveedor aprobado por el comité de compras. Pasa a Emitir orden de compra.
+            <a routerLink="/compras/ordenes/emision">Ir a la orden de compra</a>
+          </div>
+        }
+
+        @if (etapa() === 'rechazado') {
+          <div class="mensaje error">
+            Proveedor rechazado: «{{ motivoRechazo() }}». Se solicitarán nuevas cotizaciones.
+            <a routerLink="/compras/cotizaciones/consolidacion">Volver a Solicitar cotizaciones</a>
+          </div>
+        }
+
+        @if (etapa() !== 'aprobacion') {
+          <div class="acciones">
+            <button type="button" class="btn-secundario" (click)="reiniciar()">Reiniciar demostración</button>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Resumen -->
+  <aside class="panel">
+    <h3>Resumen</h3>
+    <div class="linea"><span>Cotizaciones</span><strong>{{ cotizaciones.length }}</strong></div>
+    <div class="linea"><span>Menor precio</span><strong>{{ masBarato.nombre }}</strong></div>
+    <div class="linea"><span>Seleccionado</span><strong>{{ provSel()?.nombre || '—' }}</strong></div>
+    <div class="linea">
+      <span>Estado</span>
+      <strong>
+        @switch (etapa()) {
+          @case ('seleccion') { En evaluación }
+          @case ('aprobacion') { Pendiente de comité }
+          @case ('aprobado') { Aprobado }
+          @default { Rechazado }
+        }
+      </strong>
+    </div>
+    <p class="nota">Se exigen mínimo 3 cotizaciones y la decisión queda registrada para auditoría: evita compras directas a sobreprecio.</p>
+  </aside>
+</div>

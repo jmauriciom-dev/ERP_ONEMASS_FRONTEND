@@ -1,0 +1,85 @@
+<div class="titulo">
+  <p class="miga">Comprobantes electrónicos › Emitir CPE</p>
+  <div class="titulo-fila">
+    <h2>Emitir CPE</h2>
+    <span class="codigo">Proceso MP02.P05</span>
+  </div>
+</div>
+
+<!-- Tarjetas -->
+<div class="tarjetas">
+  <div class="tarjeta">
+    <span class="tarjeta-label">Aceptados</span>
+    <span class="tarjeta-valor verde">{{ aceptados() }}</span>
+  </div>
+  <div class="tarjeta">
+    <span class="tarjeta-label">Pendientes SUNAT</span>
+    <span class="tarjeta-valor ambar">{{ pendientes() }}</span>
+  </div>
+  <div class="tarjeta">
+    <span class="tarjeta-label">Rechazados</span>
+    <span class="tarjeta-valor rojo">{{ rechazados() }}</span>
+  </div>
+</div>
+
+@if (mensaje()) {
+  <div class="mensaje-ok">{{ mensaje() }}</div>
+}
+
+<!-- Filtros -->
+<div class="filtros">
+  @for (f of ['Todos', 'Aceptado', 'Pendiente', 'Rechazado']; track f) {
+    <button type="button" [class.activo]="filtro() === f" (click)="filtro.set($any(f))">{{ f }}</button>
+  }
+</div>
+
+<!-- Tabla -->
+<div class="tabla-caja">
+  <table>
+    <thead>
+      <tr>
+        <th>Comprobante</th>
+        <th>Serie - Número</th>
+        <th>Fecha y hora</th>
+        <th>Cliente</th>
+        <th class="derecha">Total</th>
+        <th>Estado SUNAT</th>
+        <th>Acción</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of lista(); track c.serie + c.numero) {
+        <tr>
+          <td>{{ c.tipo }}</td>
+          <td>{{ c.serie }}-{{ c.numero }}</td>
+          <td>{{ c.fecha }}</td>
+          <td>{{ c.cliente }}</td>
+          <td class="derecha">S/ {{ c.total | number:'1.2-2' }}</td>
+          <td>
+            <span class="estado"
+              [class.aceptado]="c.estado === 'Aceptado'"
+              [class.pendiente]="c.estado === 'Pendiente'"
+              [class.rechazado]="c.estado === 'Rechazado'">
+              {{ c.estado }}
+            </span>
+          </td>
+          <td>
+            @if (c.estado === 'Pendiente') {
+              <button type="button" class="accion" (click)="reenviar(c)">Reenviar</button>
+            } @else if (c.estado === 'Rechazado') {
+              <button type="button" class="accion sec" (click)="verMotivo(c)">Ver motivo</button>
+            } @else {
+              <span class="gris">—</span>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (seleccionado(); as s) {
+  <div class="motivo">
+    <strong>{{ s.serie }}-{{ s.numero }} rechazado:</strong> {{ s.detalle }}
+  </div>
+}

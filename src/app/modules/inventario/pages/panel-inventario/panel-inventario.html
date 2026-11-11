@@ -1,0 +1,269 @@
+        <div class="contenedor-erp">
+            <div class="titulo" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
+        <div>
+        <p class="miga">Procesos Operativos > Logística > Gestión de Inventarios</p>
+        <div class="titulo-fila">
+            <h2>Almacenamiento y Control de Inventarios</h2>
+            <span class="codigo">PO.03</span>
+        </div>
+        <p class="bpmn">Macroproceso diseñado en Bizagi para <strong>Tiendas Mass</strong>.</p>
+        </div>
+        
+        <!-- NUEVO BOTÓN DE RETORNO -->
+        <button class="btn btn-outline-success" (click)="volverAAplicaciones()" style="display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 18px;">←</span> Volver a Aplicaciones
+        </button>
+    </div>
+        <!-- ========================================== -->
+        <!-- TAB 1: COLABORADOR - RECEPCIÓN Y UBICACIÓN -->
+        <!-- ========================================== -->
+        <div class="panel apilado" *ngIf="tabActivo === 1">
+            <h3>Registro de Ingreso y Asignación Física</h3>
+            
+            <div class="datos" style="margin-bottom: 0;">
+            <div><span>Estado de Recepción</span><strong>Mercadería Verificada</strong></div>
+            <div><span>Almacén Destino</span><strong>CEDI / Tienda Local</strong></div>
+            <div><span>Responsable</span><strong>Colaborador Multifuncional</strong></div>
+            </div>
+
+            <form [formGroup]="ubicacionForm" (ngSubmit)="registrarUbicacion()" class="formulario-interno">
+            
+            <!-- NUEVO: Trazabilidad de la Orden de Compra -->
+            <div class="fila-campos" style="margin-top: 0; margin-bottom: 16px;">
+                <div class="campo" style="max-width: 50%;">
+                <label>N° Orden de Compra (Documento Origen)<span class="requerido">*</span></label>
+                <input type="text" formControlName="ordenCompra" placeholder="Ej. OC-1050" style="text-transform: uppercase;">
+                </div>
+            </div>
+
+            <div class="fila-campos">
+                <div class="campo">
+                <label>Código de Producto (SKU)<span class="requerido">*</span></label>
+                <input type="text" class="form-control" formControlName="sku" placeholder="Escanee o digite el SKU..." 
+                        style="text-transform: uppercase;" (input)="formatearSKU($event)">
+                </div>
+                <div class="campo">
+                <label>Cantidad Recibida<span class="requerido">*</span></label>
+                <input type="number" formControlName="cantidad" placeholder="Ej. 50" min="1" (keypress)="prevenirNegativos($event)">
+                </div>
+            </div>
+
+            <div class="fila-campos">
+                <div class="campo">
+                <label>Número de Lote<span class="requerido">*</span></label>
+                <input type="text" formControlName="lote" placeholder="Lote del proveedor">
+                </div>
+                <div class="campo">
+                <label>Fecha de Vencimiento<span class="requerido">*</span></label>
+                <input type="date" formControlName="vencimiento">
+                </div>
+            </div>
+
+            <div class="campo sub">
+                <label>¿Requiere cadena de frío? (Condición de Almacenamiento)<span class="requerido">*</span></label>
+                <div class="tipos decision">
+                <button type="button" [class.activo]="ubicacionForm.get('zona')?.value === 'frio'" (click)="ubicacionForm.patchValue({zona: 'frio'})">
+                    <span class="icono">❄️</span>
+                    <div class="texto">
+                    <strong>Cámara de Frío</strong>
+                    <small>Lácteos, embutidos, congelados</small>
+                    </div>
+                </button>
+                <button type="button" [class.activo]="ubicacionForm.get('zona')?.value === 'seco'" (click)="ubicacionForm.patchValue({zona: 'seco'})">
+                    <span class="icono">📦</span>
+                    <div class="texto">
+                    <strong>Rack Seco / Góndola</strong>
+                    <small>Abarrotes, limpieza, perecibles secos</small>
+                    </div>
+                </button>
+                </div>
+            </div>
+
+            <div class="mensaje error" *ngIf="mensajeErrorUbicacion">
+                {{ mensajeErrorUbicacion }}
+            </div>
+            <div class="mensaje exito" *ngIf="mensajeExitoUbicacion">
+                {{ mensajeExitoUbicacion }}
+            </div>
+
+            <div style="margin-top: 24px;">
+                <button type="submit" class="btn-registrar" [disabled]="ubicacionForm.invalid">
+                Confirmar Ubicación y Actualizar Kardex
+                </button>
+                <div class="hint-bloqueado" *ngIf="ubicacionForm.invalid">
+                Complete todos los campos obligatorios (*) para habilitar la confirmación.
+                </div>
+            </div>
+            </form>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: SISTEMA ERP - KARDEX Y ALERTAS      -->
+        <!-- ========================================== -->
+        <div class="panel apilado" *ngIf="tabActivo === 2">
+            <div class="titulo-fila" style="justify-content: space-between;">
+            <h3>Consulta y Actualización del Stock (Tiempo Real)</h3>
+            <button class="btn btn-primary" (click)="cargarKardex()">Actualizar Datos</button>
+            </div>
+
+            <table class="table table-striped table-hover table-bordered">
+    <thead>
+        <tr>
+            <th>FECHA</th>
+            <th>DOC. REF.</th>
+            <th>MOVIMIENTO</th>
+            <th>SKU</th>
+            <th>PRODUCTO</th>
+            <th class="num">PRECIO UNIT.</th>
+            <th>ZONA</th>
+            <th>VENCIMIENTO</th>
+            <th class="num">STOCK</th>
+            <th>ESTADO</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr *ngFor="let item of inventarioKardex">
+            <td>{{ item.fecha | date:'dd/MM/yyyy' }}</td>
+            <td><strong>{{ item.docRef }}</strong></td>
+            <td>
+                <!-- Cambio 1: Badge de Movimiento -->
+                <span class="badge" [ngClass]="item.tipo === 'INGRESO' ? 'bg-success' : 'bg-primary'">
+                    {{ item.tipo }}
+                </span>
+            </td>
+            <td><strong>{{ item.sku }}</strong></td>
+            <td>{{ item.descripcion }}</td>
+            <td class="num">S/ {{ item.precio | number:'1.2-2' }}</td>
+            <td>{{ item.zona === 'frio' ? 'Frío' : 'Seco' }}</td>
+            <td>{{ item.vencimiento | date:'dd/MM/yyyy' }}</td>
+            <td class="num"><strong>{{ item.stockActual }}</strong></td>
+            <td>
+                <!-- Cambio 2: Badges de Estado -->
+                <span class="badge" 
+                        [ngClass]="{
+                            'bg-success': item.estado === 'Optimo', 
+                            'bg-warning text-dark': item.estado === 'Próximo a Vencer', 
+                            'bg-danger': item.estado === 'Quiebre Stock'
+                        }">
+                    {{ item.estado }}
+                </span>
+            </td>
+        </tr>
+    </tbody>
+</table>
+            <p class="nota">Aplicación estricta de rotación FIFO/FEFO sugerida por el sistema para reposición en góndolas.</p>
+        </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: JEFE DE TIENDA - AUDITORÍA Y MERMAS -->
+    <!-- ========================================== -->
+    <div class="panel apilado" *ngIf="tabActivo === 3">
+        <div class="titulo-fila" style="justify-content: space-between;">
+        <h3>Ejecución de Conteos Periódicos y Regularización</h3>
+        <span class="badge pendiente" style="font-size: 14px;">Auditoría en Curso 🔒</span>
+        </div>
+        
+        <!-- Dashboard resumen de auditoría -->
+        <div class="datos" style="margin-bottom: 16px; border-left-color: var(--color-identidad02);">
+        <div>
+            <span>Total SKUs a Auditar</span>
+            <strong>{{ auditoriaItems.length }} Productos</strong>
+        </div>
+        <div>
+            <span>SKUs con Faltantes</span>
+            <strong [style.color]="skusConDiferencia > 0 ? 'var(--peligro)' : 'var(--exito)'">
+            {{ skusConDiferencia }} Detectados
+            </strong>
+        </div>
+        <div>
+            <span>Impacto Financiero (Mermas)</span>
+            <strong [style.color]="impactoFinancieroTotal < 0 ? 'var(--peligro)' : 'var(--exito)'">
+            S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}
+            </strong>
+        </div>
+        </div>
+
+        <div class="mensaje aviso arriba" style="margin-top: 0;">
+        Atención: Durante el conteo físico, los movimientos de salida del Kardex para estos SKU se encuentran bloqueados.
+        </div>
+
+        <table class="tabla">
+        <thead>
+            <tr>
+            <th>SKU</th>
+            <th>DESCRIPCIÓN</th>
+            <th class="num">PRECIO UNIT.</th>
+            <th class="num">STOCK SISTEMA</th>
+            <th style="width: 130px;">CONTEO FÍSICO</th>
+            <th>DIFERENCIA</th>
+            <th class="num">PÉRDIDA (S/)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let item of auditoriaItems; let i = index">
+            <td><strong>{{ item.sku }}</strong></td>
+            <td>{{ item.descripcion }}</td>
+            <td class="num">S/ {{ item.precio | number:'1.2-2' }}</td>
+            <td class="num">{{ item.stockKardex }}</td>
+            <td>
+                <input type="number" [(ngModel)]="item.conteoFisico" (input)="calcularDiferencia(i)" min="0" (keypress)="prevenirNegativos($event)">
+            </td>
+            <td>
+                <span class="badge" 
+                    [ngClass]="item.conteoFisico === null || item.conteoFisico === '' ? 'neutral' : (item.diferencia === 0 ? 'aprobada' : (item.diferencia < 0 ? 'rechazada' : 'cotizacion'))">
+                {{ item.conteoFisico === null || item.conteoFisico === '' ? 'Pendiente' : (item.diferencia > 0 ? '+' : '') + item.diferencia }}
+                </span>
+            </td>
+            <!-- Columna de cálculo financiero por fila -->
+            <td class="num">
+                <strong *ngIf="item.impacto < 0" style="color: var(--peligro);">
+                S/ {{ item.impacto * -1 | number:'1.2-2' }}
+                </strong>
+                <span *ngIf="item.impacto === 0" style="color: var(--texto-secundario);">-</span>
+            </td>
+            </tr>
+        </tbody>
+        </table>
+
+        <div class="acciones" style="justify-content: flex-end; margin-top: 24px;">
+        <!-- NUEVO BOTÓN DE EXPORTACIÓN -->
+        <button class="btn btn-outline-success" (click)="exportarActaCSV()" style="margin-right: auto; border-color: var(--exito); color: var(--exito);">
+            📥 Exportar Acta a Excel (CSV)
+        </button>
+        
+        <button class="btn btn-primary" (click)="validarDiferencias()">Generar Reporte de Ajuste de Inventario</button>
+        </div>
+
+        <!-- Modal / Sección de Regularización -->
+        <div class="form" *ngIf="mostrarModuloMermas" style="margin-top: 24px; border-top: 4px solid var(--peligro); background: #FEF2F2;">
+        <h3 style="color: var(--peligro); margin-bottom: 8px;">⚠️ Justificación de Mermas Requerida</h3>
+        <p class="nota" style="margin-top: 0; margin-bottom: 20px;">
+            Se ha detectado una pérdida total de <strong>S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}</strong> respecto al sistema. Por normativas contables, debe justificar la pérdida antes de actualizar el Kardex.
+        </p>
+        
+        <div class="fila-campos">
+            <div class="campo">
+            <label>Tipo de Merma Identificada<span class="requerido">*</span></label>
+            <select [(ngModel)]="mermaSeleccionada" style="background: #ffffff;">
+                <option value="" disabled selected>Seleccione la causa contable...</option>
+                <option value="vencimiento">Merma Conocida: Vencimiento de FEFO</option>
+                <option value="danio">Merma Conocida: Daño en manipulación/rack</option>
+                <option value="robo">Merma Desconocida: Posible hurto</option>
+                <option value="error_despacho">Error Administrativo: Falla de despacho CEDI</option>
+            </select>
+            </div>
+        </div>
+        <div class="campo">
+            <label>Observaciones o Acta del Jefe de Tienda<span class="requerido">*</span></label>
+            <textarea rows="3" [(ngModel)]="observacionesMerma" placeholder="Ej. Se revisaron las cámaras y se confirmó rotura de empaque..." style="background: #ffffff;"></textarea>
+        </div>
+
+        <div class="acciones" style="border-top: 1px solid #FCA5A5; padding-top: 16px; margin-top: 20px;">
+            <button class="btn btn-outline-success" (click)="mostrarModuloMermas = false" style="background: #ffffff;">Cancelar Ajuste</button>
+            <button class="btn btn-danger" [disabled]="!mermaSeleccionada || !observacionesMerma" (click)="aprobarRegularizacion()">
+            Autorizar Merma y Descontar del Kardex
+            </button>
+        </div>
+        </div>
+    </div>
+

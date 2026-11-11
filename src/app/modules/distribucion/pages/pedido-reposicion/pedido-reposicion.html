@@ -1,0 +1,111 @@
+<div class="titulo">
+  <p class="miga">Distribución › Pedidos › Pedido de reposición</p>
+  <div class="titulo-fila">
+    <h2>Pedido de reposición</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 2 · Actividad:</strong> Registrar pedido de reposición (evento de inicio: reposición requerida)</p>
+</div>
+
+<div class="layout">
+  <div class="form">
+    <h3>Cabecera</h3>
+    <div class="fila-campos">
+      <label class="campo">
+        <span>Tienda solicitante</span>
+        <select [ngModel]="tienda()" (ngModelChange)="tienda.set($event)">
+          <option value="">Selecciona una tienda...</option>
+          @for (t of tiendas; track t) {
+            <option [value]="t">{{ t }}</option>
+          }
+        </select>
+      </label>
+      <label class="campo">
+        <span>Prioridad</span>
+        <select [ngModel]="prioridad()" (ngModelChange)="prioridad.set($event)">
+          <option value="Normal">Normal</option>
+          <option value="Urgente">Urgente</option>
+        </select>
+      </label>
+      <label class="campo">
+        <span>Fecha</span>
+        <input type="text" [value]="fecha" readonly />
+      </label>
+    </div>
+    <label class="campo">
+      <span>Observación (opcional)</span>
+      <textarea rows="2" [ngModel]="observacion()" (ngModelChange)="observacion.set($event)"></textarea>
+    </label>
+
+    <h3 class="sub">Detalle</h3>
+    <div class="agregar">
+      <label class="campo">
+        <span>Producto</span>
+        <select [ngModel]="itemSel()" (ngModelChange)="itemSel.set($event)">
+          <option value="">Selecciona...</option>
+          @for (p of productos; track p.codigo) {
+            <option [value]="p.codigo">{{ p.codigo }} · {{ p.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label class="campo">
+        <span>Cantidad</span>
+        <input type="number" min="1" placeholder="0" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)" />
+      </label>
+      <button type="button" class="btn-primario" [disabled]="!puedeAgregar()" (click)="agregar()">Agregar</button>
+    </div>
+
+    @if (itemActual(); as p) {
+      <p class="pista">Stock en tienda: <strong>{{ p.stockTienda }}</strong> {{ p.unidad }} · Stock mínimo: <strong>{{ p.minimo }}</strong></p>
+    }
+
+    @if (lineas().length > 0) {
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Descripción</th>
+            <th>Unidad</th>
+            <th class="num">Stock tienda</th>
+            <th class="num">Cantidad</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of lineas(); track l.codigo) {
+            <tr>
+              <td>{{ l.codigo }}</td>
+              <td>{{ l.descripcion }}</td>
+              <td>{{ l.unidad }}</td>
+              <td class="num">{{ l.stockTienda }}</td>
+              <td class="num">{{ l.cantidad }}</td>
+              <td class="num"><button type="button" class="quitar" (click)="quitar(l.codigo)">Quitar</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="vacio">Aún no agregaste productos al pedido.</p>
+    }
+  </div>
+
+  <aside class="panel">
+    <h3>Resumen</h3>
+    <div class="linea"><span>Pedido</span><strong>{{ codigo }}</strong></div>
+    <div class="linea"><span>Tienda</span><strong>{{ tienda() || '—' }}</strong></div>
+    <div class="linea"><span>Prioridad</span><strong>{{ prioridad() }}</strong></div>
+    <div class="linea"><span>Productos</span><strong>{{ lineas().length }}</strong></div>
+    <div class="linea"><span>Unidades totales</span><strong>{{ totalUnidades() }}</strong></div>
+    <div class="linea"><span>Origen</span><strong>CEDI Huacho</strong></div>
+
+    @if (enviado()) {
+      <div class="mensaje exito">
+        Pedido {{ codigo }} enviado al CEDI. Estado: Registrado.
+        <a routerLink="/inventarios/distribucion/pedidos/validacion">Validar stock</a>
+      </div>
+      <button type="button" class="btn-registrar" (click)="nuevo()">Nuevo pedido</button>
+    } @else {
+      <button type="button" class="btn-registrar" [disabled]="!puedeEnviar()" (click)="enviar()">Enviar al CEDI</button>
+    }
+  </aside>
+</div>

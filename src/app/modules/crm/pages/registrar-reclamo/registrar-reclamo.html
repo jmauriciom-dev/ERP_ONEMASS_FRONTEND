@@ -1,0 +1,94 @@
+<div class="titulo">
+  <p class="miga">Reclamos y posventa › Registrar reclamo</p>
+  <div class="titulo-fila">
+    <h2>Registrar reclamo</h2>
+    <span class="codigo">Proceso MP02.P07</span>
+  </div>
+</div>
+
+<!-- Buscar comprobante -->
+<div class="busqueda">
+  <label class="campo">
+    <span>Serie</span>
+    <input type="text" [ngModel]="serie()" (ngModelChange)="serie.set($event)" />
+  </label>
+  <label class="campo">
+    <span>Número</span>
+    <input type="text" placeholder="000233" [ngModel]="numero()" (ngModelChange)="numero.set($event)" (keyup.enter)="buscar()" />
+  </label>
+  <button type="button" class="btn-buscar" (click)="buscar()">Buscar comprobante</button>
+</div>
+
+@if (errorBusqueda()) {
+  <div class="mensaje error">{{ errorBusqueda() }}</div>
+}
+
+@if (comprobante(); as c) {
+  <div class="datos">
+    <div><span>Comprobante</span><strong>{{ c.tipo }} {{ c.serie }}-{{ c.numero }}</strong></div>
+    <div><span>Fecha</span><strong>{{ c.fecha }}</strong></div>
+    <div><span>Cliente</span><strong>{{ c.cliente }}</strong></div>
+    <div><span>Tienda</span><strong>{{ c.tienda }}</strong></div>
+    <div><span>Total</span><strong>S/ {{ c.total | number:'1.2-2' }}</strong></div>
+  </div>
+
+  <div class="layout">
+    <!-- Formulario -->
+    <div class="form">
+      <h3>Datos del reclamo</h3>
+
+      <div class="tipos">
+        <button type="button" [class.activo]="tipo() === 'Reclamo'" (click)="tipo.set('Reclamo')">
+          Reclamo
+          <small>Disconformidad con el producto o servicio</small>
+        </button>
+        <button type="button" [class.activo]="tipo() === 'Queja'" (click)="tipo.set('Queja')">
+          Queja
+          <small>Malestar por la atención recibida</small>
+        </button>
+      </div>
+
+      <label class="campo">
+        <span>Motivo</span>
+        <select [ngModel]="motivo()" (ngModelChange)="motivo.set($event)">
+          <option value="">Selecciona un motivo...</option>
+          @for (m of motivos; track m) {
+            <option [value]="m">{{ m }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Detalle (mínimo 10 caracteres)</span>
+        <textarea rows="4" placeholder="Describe lo ocurrido..." [ngModel]="detalle()" (ngModelChange)="detalle.set($event)"></textarea>
+      </label>
+
+      @if (derivaDevolucion()) {
+        <div class="mensaje aviso">
+          Este motivo puede resolverse con una devolución.
+          <a routerLink="/ventas/devoluciones/nueva">Ir a Nueva devolución</a>
+        </div>
+      }
+    </div>
+
+    <!-- Panel -->
+    <aside class="panel">
+      <h3>Resumen</h3>
+      <div class="linea"><span>Tipo</span><strong>{{ tipo() }}</strong></div>
+      <div class="linea"><span>Motivo</span><strong>{{ motivo() || '—' }}</strong></div>
+      <div class="linea"><span>Plazo de respuesta</span><strong>15 días hábiles</strong></div>
+      <div class="linea"><span>Fecha límite</span><strong>{{ plazo }}</strong></div>
+
+      @if (registrado()) {
+        <div class="mensaje exito">
+          {{ tipo() }} {{ codigo }} registrado. Estado: En atención. Se notificará al cliente antes del {{ plazo }}.
+        </div>
+        <button type="button" class="btn-registrar" (click)="nuevo()">Nuevo reclamo</button>
+      } @else {
+        <button type="button" class="btn-registrar" [disabled]="!puedeRegistrar()" (click)="registrar()">
+          Registrar {{ tipo().toLowerCase() }}
+        </button>
+      }
+    </aside>
+  </div>
+}

@@ -1,0 +1,102 @@
+/* Estilos de Recepción de Mercadería (PO.02). Hereda colores de styles.css */
+
+.po02-container { padding: 20px; min-height: 100vh; }
+
+.titulo { margin-bottom: 20px; }
+.miga { margin: 0 0 6px; font-size: 13px; color: var(--texto-secundario); }
+.titulo-fila { display: flex; align-items: center; gap: 12px; }
+h2 { margin: 0; color: var(--color-identidad02); font-size: 24px; }
+.codigo { background: var(--color-identidad02); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 4px; }
+
+.layout { display: grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: start; }
+
+/* Buscador */
+.buscador { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 15px; padding: 12px 16px; border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo02); color: var(--texto-primario); outline: none; margin-bottom: 20px; }
+.buscador:focus { border-color: var(--color-identidad02); box-shadow: 0 0 0 3px rgba(64, 59, 150, 0.15); }
+
+/* Formularios */
+.busqueda { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; background: var(--fondo02); border: 1px solid var(--borde); border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; }
+.campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--texto-secundario); margin-top: 16px; }
+.busqueda .campo { margin-top: 0; }
+.campo input, .campo select, .campo textarea { font-family: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 6px; outline: none; background: var(--fondo02); color: var(--texto-primario); }
+.campo textarea { resize: vertical; }
+.campo input:focus, .campo select:focus, .campo textarea:focus { border-color: var(--color-identidad02); box-shadow: 0 0 0 3px rgba(64, 59, 150, 0.15); }
+.campo input:disabled, .campo select:disabled, .campo textarea:disabled { background: var(--fondo01); cursor: not-allowed; }
+.tarjeta .campo input, .tarjeta .campo select, .tarjeta .campo textarea { width: 100%; box-sizing: border-box; }
+.obligatorio { color: var(--peligro); font-weight: 600; margin-left: 6px; }
+
+.chequeo { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 14px; color: var(--texto-primario); cursor: pointer; }
+.chequeo input { width: 18px; height: 18px; accent-color: var(--color-identidad02); cursor: pointer; }
+
+/* Tablas */
+.tabla-caja { background: var(--fondo02); border: 1px solid var(--borde); border-radius: 8px; overflow-x: auto; }
+.tabla-caja.separado { margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+thead th { text-align: left; background: var(--fondo01); color: var(--texto-secundario); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; padding: 12px 16px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+tbody td { padding: 12px 16px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--fondo01); }
+.derecha, thead th.derecha { text-align: right; font-variant-numeric: tabular-nums; }
+.centro, thead th.centro { text-align: center; }
+
+.entrada-conteo { width: 110px; text-align: right; font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; outline: none; background: var(--fondo02); color: var(--texto-primario); }
+.entrada-celda { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; outline: none; background: var(--fondo02); color: var(--texto-primario); }
+.entrada-conteo:focus, .entrada-celda:focus { border-color: var(--color-identidad02); box-shadow: 0 0 0 3px rgba(64, 59, 150, 0.15); }
+tbody td input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--color-identidad02); cursor: pointer; }
+
+/* Estados */
+.estado { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.estado.completa { background: #E8F5E9; color: var(--exito); }
+.estado.proceso { background: #FFF4DB; color: #B45309; }
+.estado.observada { background: #FDECEC; color: var(--peligro); }
+
+/* Mensajes y botones */
+.mensaje { margin-top: 16px; padding: 10px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.mensaje.sin-margen, .sin-margen { margin-top: 0; margin-bottom: 16px; }
+.mensaje.error { background: #FDECEC; color: var(--peligro); }
+.mensaje.aviso { background: #FFF4DB; color: #B45309; }
+.mensaje.exito { background: #E8F5E9; color: var(--exito); }
+
+.btn-buscar { margin-top: 16px; padding: 11px 20px; border: none; border-radius: 6px; background: var(--color-identidad02); color: #fff; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.btn-buscar:disabled { background: var(--borde); color: var(--texto-secundario); cursor: not-allowed; }
+
+.btn-registrar { width: 100%; margin-top: 16px; padding: 14px; border: none; border-radius: 8px; background: var(--color-identidad01); color: var(--texto-primario); font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.btn-registrar:hover:not(:disabled) { filter: brightness(0.95); }
+.btn-registrar:disabled { background: var(--borde); color: var(--texto-secundario); cursor: not-allowed; }
+
+/* Tarjetas del paso 5 */
+.tarjeta { background: var(--fondo02); border: 1px solid var(--borde); border-top: 3px solid var(--color-identidad01); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+.tarjeta h3 { margin: 0 0 16px; color: var(--color-identidad02); font-size: 18px; }
+
+.datos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; background: var(--fondo02); border: 1px solid var(--borde); border-left: 4px solid var(--color-identidad01); border-radius: 8px; padding: 16px 20px; }
+.datos.separado { margin-top: 16px; }
+.datos div { display: flex; flex-direction: column; gap: 4px; }
+.datos span { font-size: 12px; color: var(--texto-secundario); }
+.datos strong { font-size: 15px; }
+
+.subtitulo { margin: 22px 0 10px; font-size: 12px; color: var(--texto-secundario); text-transform: uppercase; letter-spacing: 0.4px; font-weight: 700; }
+.notificaciones { list-style: none; margin: 0 0 4px; padding: 0; }
+.notificaciones li { padding: 8px 0; font-size: 14px; border-bottom: 1px solid var(--borde); }
+.notificaciones li:last-child { border-bottom: none; }
+
+/* Panel lateral y línea de tiempo */
+.panel { background: var(--fondo02); border: 1px solid var(--borde); border-top: 4px solid var(--color-identidad01); border-radius: 8px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+.panel h3 { margin: 0 0 6px; color: var(--color-identidad02); font-size: 18px; }
+.sub { margin: 2px 0; font-size: 13px; color: var(--texto-secundario); }
+.panel h4 { margin: 22px 0 12px; font-size: 12px; color: var(--texto-secundario); text-transform: uppercase; letter-spacing: 0.4px; font-weight: 700; }
+.linea-tiempo { list-style: none; margin: 0; padding: 0; }
+.linea-tiempo li { position: relative; display: flex; gap: 14px; padding-bottom: 18px; }
+.linea-tiempo li:not(:last-child)::before { content: ''; position: absolute; left: 7px; top: 18px; bottom: 0; width: 2px; background: var(--borde); }
+.punto { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; background: var(--borde); }
+.linea-tiempo li strong { display: block; font-size: 14px; color: var(--texto-primario); }
+.linea-tiempo li small { font-size: 12px; color: var(--texto-secundario); }
+.linea-tiempo li.ok .punto { background: var(--exito); }
+.linea-tiempo li.pendiente .punto { background: var(--advertencia); }
+.linea-tiempo li.alerta .punto { background: var(--peligro); }
+
+/* Secciones por actividad (formularios del paso 1 y 2) */
+.grilla-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 16px; align-items: start; }
+.grilla-campos .campo { margin-top: 0; }
+.grilla-campos .estado { align-self: flex-start; margin-top: 4px; }
+.act { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--texto-secundario); background: var(--fondo01); border: 1px solid var(--borde); border-radius: 4px; padding: 2px 6px; vertical-align: middle; }
+.nota { margin: -6px 0 16px; }

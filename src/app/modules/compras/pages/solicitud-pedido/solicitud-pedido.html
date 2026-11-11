@@ -1,0 +1,123 @@
+<div class="titulo">
+  <p class="miga">Compras › Solicitudes › Solicitud de pedido</p>
+  <div class="titulo-fila">
+    <h2>Solicitud de pedido</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Registrar solicitud de pedido · Corregir solicitud</p>
+</div>
+
+@if (corrigiendo() && !enviada()) {
+  <div class="mensaje aviso arriba">
+    La solicitud {{ codigo() }} fue rechazada por jefatura: «{{ observacionJefatura() }}». Corrígela y reenvíala.
+  </div>
+}
+
+<div class="layout">
+  <!-- Cabecera y detalle -->
+  <div class="form">
+    <h3>Cabecera</h3>
+
+    <div class="tipos">
+      <button type="button" [class.activo]="tipo() === 'Material'" (click)="cambiarTipo('Material')">
+        Material
+        <small>Productos e insumos del catálogo de materiales</small>
+      </button>
+      <button type="button" [class.activo]="tipo() === 'Servicio'" (click)="cambiarTipo('Servicio')">
+        Servicio
+        <small>Servicios del catálogo de servicios</small>
+      </button>
+    </div>
+
+    <div class="fila-campos">
+      <label class="campo">
+        <span>Área solicitante</span>
+        <select [ngModel]="area()" (ngModelChange)="area.set($event)">
+          <option value="">Selecciona un área...</option>
+          @for (a of areas; track a) {
+            <option [value]="a">{{ a }}</option>
+          }
+        </select>
+      </label>
+      <label class="campo">
+        <span>Fecha</span>
+        <input type="text" [value]="fecha" readonly />
+      </label>
+    </div>
+
+    <label class="campo">
+      <span>Observación (opcional)</span>
+      <textarea rows="2" placeholder="Detalle adicional para jefatura..." [ngModel]="observacion()" (ngModelChange)="observacion.set($event)"></textarea>
+    </label>
+
+    <h3 class="sub">Detalle</h3>
+    <div class="agregar">
+      <label class="campo">
+        <span>{{ tipo() === 'Material' ? 'Material' : 'Servicio' }} (catálogo)</span>
+        <select [ngModel]="itemSel()" (ngModelChange)="itemSel.set($event)">
+          <option value="">Selecciona...</option>
+          @for (c of itemsCatalogo(); track c.codigo) {
+            <option [value]="c.codigo">{{ c.codigo }} · {{ c.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label class="campo">
+        <span>Cantidad</span>
+        <input type="number" min="1" placeholder="0" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)" />
+      </label>
+      <button type="button" class="btn-primario" [disabled]="!puedeAgregar()" (click)="agregar()">Agregar</button>
+    </div>
+
+    @if (lineas().length > 0) {
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Descripción</th>
+            <th>Unidad</th>
+            <th class="num">Cantidad</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of lineas(); track l.codigo) {
+            <tr>
+              <td>{{ l.codigo }}</td>
+              <td>{{ l.descripcion }}</td>
+              <td>{{ l.unidad }}</td>
+              <td class="num">{{ l.cantidad }}</td>
+              <td class="num">
+                <button type="button" class="quitar" (click)="quitar(l.codigo)">Quitar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="vacio">Aún no agregaste ítems a la solicitud.</p>
+    }
+  </div>
+
+  <!-- Resumen -->
+  <aside class="panel">
+    <h3>Resumen</h3>
+    <div class="linea"><span>Código</span><strong>{{ codigo() }}</strong></div>
+    <div class="linea"><span>Tipo</span><strong>{{ tipo() }}</strong></div>
+    <div class="linea"><span>Área</span><strong>{{ area() || '—' }}</strong></div>
+    <div class="linea"><span>Ítems</span><strong>{{ lineas().length }}</strong></div>
+    <div class="linea"><span>Unidades totales</span><strong>{{ totalUnidades() }}</strong></div>
+    <div class="linea"><span>Autorización de jefatura</span><strong>{{ enviada() ? 'Pendiente' : '—' }}</strong></div>
+
+    @if (enviada()) {
+      <div class="mensaje exito">
+        Solicitud {{ codigo() }} {{ corrigiendo() ? 'reenviada' : 'registrada' }}. Estado: Pendiente de autorización.
+        <a routerLink="/compras/solicitudes/bandeja">Ver bandeja</a>
+      </div>
+      <button type="button" class="btn-registrar" (click)="nueva()">Nueva solicitud</button>
+    } @else {
+      <button type="button" class="btn-registrar" [disabled]="!puedeEnviar()" (click)="enviar()">
+        {{ corrigiendo() ? 'Reenviar solicitud' : 'Enviar a autorización' }}
+      </button>
+    }
+  </aside>
+</div>

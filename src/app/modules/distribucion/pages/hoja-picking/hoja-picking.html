@@ -1,0 +1,89 @@
+<div class="titulo">
+  <p class="miga">Distribución › Picking › Hoja de picking</p>
+  <div class="titulo-fila">
+    <h2>Hoja de picking</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 2 · Actividades:</strong> Generar hoja de picking · Recolectar productos</p>
+</div>
+
+<div class="layout">
+  <div class="tarjeta">
+    <h3>Pedido {{ pedido }} · {{ tienda }}</h3>
+
+    <table class="tabla">
+      <thead>
+        <tr>
+          <th>Ruta</th>
+          <th>Ubicación</th>
+          <th>Producto</th>
+          <th>Cód. barras</th>
+          <th class="num">Solicitado</th>
+          <th class="num">Recolectado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of lineas(); track l.codigo; let i = $index) {
+          <tr>
+            <td>{{ generada() ? i + 1 : '—' }}</td>
+            <td><strong>{{ generada() ? l.ubicacion : '—' }}</strong></td>
+            <td>{{ l.descripcion }} <small>({{ l.unidad }})</small></td>
+            <td><small>{{ l.barras }}</small></td>
+            <td class="num">{{ l.solicitado }}</td>
+            <td>
+              <input
+                type="number" min="0"
+                [disabled]="!generada() || confirmada()"
+                [ngModel]="l.recolectado"
+                (ngModelChange)="setRecolectado(l.codigo, $event)"
+              />
+            </td>
+            <td class="num">
+              <button type="button" class="quitar" [disabled]="!generada() || confirmada()" (click)="escanear(l.codigo)">Escanear</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (generada()) {
+      <div class="progreso"><div class="relleno" [style.width.%]="progreso()"></div></div>
+      <p class="pista">Avance de recolección: {{ progreso() }}%</p>
+    }
+  </div>
+
+  <aside class="panel">
+    <h3>Resumen</h3>
+    <div class="linea"><span>Hoja de picking</span><strong>{{ generada() ? numeroHoja : 'Sin generar' }}</strong></div>
+    <div class="linea"><span>Pedido</span><strong>{{ pedido }}</strong></div>
+    <div class="linea"><span>Productos</span><strong>{{ lineas().length }}</strong></div>
+
+    @if (!generada()) {
+      <label class="campo">
+        <span>Operario asignado (terminal portátil)</span>
+        <select [ngModel]="operario()" (ngModelChange)="operario.set($event)">
+          <option value="">Selecciona...</option>
+          @for (o of operarios; track o) {
+            <option [value]="o">{{ o }}</option>
+          }
+        </select>
+      </label>
+      <button type="button" class="btn-registrar" [disabled]="!puedeGenerar()" (click)="generar()">Generar hoja de picking</button>
+      <p class="nota">Genera la ruta óptima ordenando los productos por ubicación de anaquel.</p>
+    } @else {
+      <div class="linea"><span>Operario</span><strong>{{ operario() }}</strong></div>
+      @if (confirmada()) {
+        <div class="mensaje exito">
+          Recolección confirmada. El pedido pasa a Empaquetar pedido.
+          <a routerLink="/inventarios/distribucion/picking/packing">Ir a empaque</a>
+        </div>
+      } @else {
+        <button type="button" class="btn-registrar" [disabled]="!completo()" (click)="confirmar()">Confirmar recolección</button>
+        @if (!completo()) {
+          <div class="mensaje aviso">Recolecta la cantidad solicitada de cada producto para continuar.</div>
+        }
+      }
+    }
+  </aside>
+</div>

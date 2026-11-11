@@ -1,1 +1,32 @@
-/* You can add global styles to this file, and also import other style files */
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import 'bootstrap-icons/font/bootstrap-icons.min.css';
+:root {
+  /* Identidad Mass */
+  --color-identidad01: #ffc400;
+  --color-identidad02: #403b96;
+
+  /* Fondos */
+  --fondo01: #f5f6fa;
+  --fondo02: #ffffff;
+
+  /* Textos */
+  --texto-primario: #252525;
+  --texto-secundario: #6b7280;
+
+  /* Estados */
+  --exito: #2e7d32;
+  --advertencia: #f59e0b;
+  --peligro: #d32f2f;
+  --info: #2563eb;
+
+  /* Bordes */
+  --borde: #e5e7eb;
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+  background-color: var(--fondo01);
+  color: var(--texto-primario);
+}

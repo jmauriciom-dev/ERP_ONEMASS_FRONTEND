@@ -1,0 +1,119 @@
+/* ===== Barra morada ===== */
+.top-nav {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 24px;
+  background-color: var(--color-identidad02);
+  width: 100%;
+  height: 50px;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+/* ===== Botón Inicio ===== */
+.inicio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: #fff;
+  padding-right: 20px;
+  border-right: 1px solid rgba(255, 255, 255, 0.25);
+  height: 100%;
+}
+
+.inicio h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+#logo {
+  height: 22px;
+  width: auto;
+  filter: brightness(0) invert(1); /* icono blanco */
+}
+
+/* ===== Zona de grupos ===== */
+.grupos {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.app-nombre {
+  background-color: var(--color-identidad01);
+  color: var(--texto-primario);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 4px;
+  margin-right: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ===== Cada grupo ===== */
+.grupo {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.grupo-btn {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  padding: 0 14px;
+  height: 100%;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.grupo:hover .grupo-btn {
+  background-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 -3px 0 var(--color-identidad01);
+}
+
+/* ===== Desplegable ===== */
+.desplegable {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 220px;
+  background-color: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-top: 3px solid var(--color-identidad01);
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  z-index: 100;
+  flex-direction: column;
+  padding: 6px 0;
+}
+
+.grupo:hover .desplegable {
+  display: flex;
+}
+
+.desplegable a {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--texto-primario);
+  text-decoration: none;
+  font-size: 14px;
+  padding: 10px 16px;
+  white-space: nowrap;
+}
+
+.desplegable a:hover {
+  background-color: var(--fondo01);
+  color: var(--color-identidad02);
+}

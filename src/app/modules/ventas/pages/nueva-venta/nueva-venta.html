@@ -1,0 +1,131 @@
+<!-- Título -->
+<div class="titulo">
+  <p class="miga">Venta en tienda POS › Nueva venta</p>
+  <div class="titulo-fila">
+    <h2>Nueva venta</h2>
+    <span class="codigo">Proceso MP02.P03</span>
+  </div>
+</div>
+
+<div class="pos">
+  <!-- ===== Columna izquierda: buscador + carrito ===== -->
+  <div class="izquierda">
+    <!-- Buscador -->
+    <div class="buscador-caja">
+      <input
+        type="text"
+        class="buscador"
+        placeholder="Buscar producto por nombre o código..."
+        [ngModel]="busqueda()"
+        (ngModelChange)="busqueda.set($event)"
+      />
+
+      @if (resultados().length > 0) {
+        <div class="resultados">
+          @for (p of resultados(); track p.codigo) {
+            <button type="button" class="resultado" (click)="agregar(p)">
+              <span class="resultado-nombre">{{ p.nombre }}</span>
+              <span class="resultado-codigo">{{ p.codigo }}</span>
+              <span class="resultado-precio">S/ {{ p.precio | number:'1.2-2' }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Carrito -->
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Producto</th>
+            <th class="derecha">Precio</th>
+            <th class="centro">Cantidad</th>
+            <th class="derecha">Importe</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of carrito(); track item.producto.codigo) {
+            <tr>
+              <td>{{ item.producto.codigo }}</td>
+              <td>{{ item.producto.nombre }}</td>
+              <td class="derecha">S/ {{ item.producto.precio | number:'1.2-2' }}</td>
+              <td class="centro">
+                <div class="cantidad">
+                  <button type="button" (click)="cambiarCantidad(item, -1)">−</button>
+                  <span>{{ item.cantidad }}</span>
+                  <button type="button" (click)="cambiarCantidad(item, 1)">+</button>
+                </div>
+              </td>
+              <td class="derecha">S/ {{ item.producto.precio * item.cantidad | number:'1.2-2' }}</td>
+              <td class="centro">
+                <button type="button" class="quitar" (click)="quitar(item)">✕</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="vacio">Busca un producto y haz click para agregarlo a la venta.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== Columna derecha: cobro ===== -->
+  <aside class="cobro">
+    <h3>Resumen de la venta</h3>
+
+    <div class="linea">
+      <span>Subtotal</span>
+      <span>S/ {{ subtotal() | number:'1.2-2' }}</span>
+    </div>
+    <div class="linea">
+      <span>IGV (18%)</span>
+      <span>S/ {{ igv() | number:'1.2-2' }}</span>
+    </div>
+    <div class="linea total">
+      <span>Total</span>
+      <span>S/ {{ total() | number:'1.2-2' }}</span>
+    </div>
+
+    <h4>Medio de pago</h4>
+    <div class="medios">
+      <button type="button" [class.activo]="medioPago() === 'Efectivo'" (click)="medioPago.set('Efectivo')">Efectivo</button>
+      <button type="button" [class.activo]="medioPago() === 'Tarjeta'" (click)="medioPago.set('Tarjeta')">Tarjeta</button>
+      <button type="button" [class.activo]="medioPago() === 'Yape/Plin'" (click)="medioPago.set('Yape/Plin')">Yape/Plin</button>
+    </div>
+
+    @if (medioPago() === 'Efectivo') {
+      <label class="campo">
+        <span>Paga con (S/)</span>
+        <input
+          type="number"
+          min="0"
+          [ngModel]="pagaCon()"
+          (ngModelChange)="pagaCon.set($event || 0)"
+        />
+      </label>
+
+      @if (faltante() > 0 && carrito().length > 0) {
+        <div class="mensaje error">Falta S/ {{ faltante() | number:'1.2-2' }} para completar el pago.</div>
+      } @else if (carrito().length > 0) {
+        <div class="mensaje ok">Vuelto: S/ {{ vuelto() | number:'1.2-2' }}</div>
+      }
+    }
+
+    @if (cobrado()) {
+      <div class="mensaje exito">
+        Venta registrada. Boleta B001 enviada a SUNAT (pendiente de aceptación).
+      </div>
+      <button type="button" class="btn-cobrar" (click)="limpiar()">Nueva venta</button>
+    } @else {
+      <button type="button" class="btn-cobrar" [disabled]="!puedeCobrar()" (click)="cobrar()">
+        Cobrar S/ {{ total() | number:'1.2-2' }}
+      </button>
+      <button type="button" class="btn-limpiar" (click)="limpiar()">Cancelar venta</button>
+    }
+  </aside>
+</div>

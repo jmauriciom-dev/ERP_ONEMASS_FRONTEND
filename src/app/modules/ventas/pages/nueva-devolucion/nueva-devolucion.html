@@ -1,0 +1,108 @@
+<div class="titulo">
+  <p class="miga">Devoluciones › Nueva devolución</p>
+  <div class="titulo-fila">
+    <h2>Nueva devolución</h2>
+    <span class="codigo">Proceso MP02.P06</span>
+  </div>
+</div>
+
+<!-- Buscar comprobante -->
+<div class="busqueda">
+  <label class="campo">
+    <span>Serie</span>
+    <input type="text" [ngModel]="serie()" (ngModelChange)="serie.set($event)" />
+  </label>
+  <label class="campo">
+    <span>Número</span>
+    <input type="text" placeholder="000233" [ngModel]="numero()" (ngModelChange)="numero.set($event)" (keyup.enter)="buscar()" />
+  </label>
+  <button type="button" class="btn-buscar" (click)="buscar()">Buscar comprobante</button>
+</div>
+
+@if (errorBusqueda()) {
+  <div class="mensaje error">{{ errorBusqueda() }}</div>
+}
+
+@if (comprobante(); as c) {
+  <div class="datos">
+    <div><span>Comprobante</span><strong>{{ c.tipo }} {{ c.serie }}-{{ c.numero }}</strong></div>
+    <div><span>Fecha</span><strong>{{ c.fecha }}</strong></div>
+    <div><span>Cliente</span><strong>{{ c.cliente }}</strong></div>
+    <div><span>Medio de pago</span><strong>{{ c.medioPago }}</strong></div>
+  </div>
+
+  <div class="devolucion">
+    <!-- Productos -->
+    <div class="tabla-caja">
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th class="derecha">Precio</th>
+            <th class="centro">Vendido</th>
+            <th class="centro">Devolver</th>
+            <th class="derecha">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of c.items; track i.codigo) {
+            <tr>
+              <td>{{ i.nombre }}</td>
+              <td class="derecha">S/ {{ i.precio | number:'1.2-2' }}</td>
+              <td class="centro">{{ i.vendido }}</td>
+              <td class="centro">
+                <div class="cantidad">
+                  <button type="button" (click)="cambiar(i, -1)">−</button>
+                  <span>{{ i.devolver }}</span>
+                  <button type="button" (click)="cambiar(i, 1)">+</button>
+                </div>
+              </td>
+              <td class="derecha">S/ {{ i.precio * i.devolver | number:'1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Panel -->
+    <aside class="panel">
+      <h3>Resumen de la devolución</h3>
+
+      <div class="linea"><span>Subtotal</span><span>S/ {{ subtotal() | number:'1.2-2' }}</span></div>
+      <div class="linea"><span>IGV (18%)</span><span>S/ {{ igv() | number:'1.2-2' }}</span></div>
+      <div class="linea total"><span>Total a devolver</span><span>S/ {{ total() | number:'1.2-2' }}</span></div>
+
+      <label class="campo">
+        <span>Motivo</span>
+        <select [ngModel]="motivo()" (ngModelChange)="motivo.set($event)">
+          <option value="">Selecciona un motivo...</option>
+          @for (m of motivos; track m) {
+            <option [value]="m">{{ m }}</option>
+          }
+        </select>
+      </label>
+
+      @if (requiereAutorizacion()) {
+        <div class="mensaje aviso">
+          El monto supera S/ {{ LIMITE }}. Se requiere autorización del supervisor.
+        </div>
+        <label class="check">
+          <input type="checkbox" [ngModel]="autorizada()" (ngModelChange)="autorizada.set($event)" />
+          Supervisor autoriza la devolución
+        </label>
+      }
+
+      @if (generada()) {
+        <div class="mensaje exito">
+          Nota de crédito {{ notaCredito }} generada por S/ {{ total() | number:'1.2-2' }}.
+          Se repone el stock y se anula la cuenta por cobrar. Enviada a SUNAT.
+        </div>
+        <button type="button" class="btn-generar" (click)="nueva()">Nueva devolución</button>
+      } @else {
+        <button type="button" class="btn-generar" [disabled]="!puedeGenerar()" (click)="generar()">
+          Generar nota de crédito
+        </button>
+      }
+    </aside>
+  </div>
+}

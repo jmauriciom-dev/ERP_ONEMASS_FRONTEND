@@ -1,0 +1,102 @@
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family:
+  background: var(--fondo01);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--fondo02);
+  border-bottom: 1px solid var(--borde);
+  padding: 10px 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.app-header__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-header__logo {
+  height: 40px;
+  width: auto;
+}
+
+.app-header__title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #000000;
+  letter-spacing: 0.2px;
+}
+
+.app-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.app-header__icon-btn {
+  position: relative;
+  background: #fce303;
+  border: none;
+  font-size: 25px;
+  color:var(--texto-primario);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+
+}
+
+.app-header__icon-btn:hover {
+  color: var(--color-identidad02);
+}
+
+.app-header__icon-btn.warning {
+  color: var(--advertencia);
+}
+
+.app-header__badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  background: var(--peligro);
+  color: #a70a0a;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+}
+
+.app-header__user {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--texto-primario);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.app-header__user:hover {
+  background: var(--fondo01);
+}
+
+.app-header__user i.fa-caret-down {
+  font-size: 12px;
+  color: var(--texto-secundario);
+}

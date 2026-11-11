@@ -1,0 +1,152 @@
+<div class="contenedor-proveedores">
+  <div class="cabecera">
+    <div>
+      <h2>Maestro de Proveedores</h2>
+      <p>Gestión del directorio de proveedores del módulo de Compras</p>
+    </div>
+
+    <!-- BOTÓN PARA CREAR NUEVO PROVEEDOR (Abre el modal limpio) -->
+    <button type="button" class="btn-primario" (click)="abrirModal()">
+      + Nuevo Proveedor
+    </button>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando proveedores desde el servidor...</div>
+  } @else if (errorMensaje()) {
+    <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else {
+    <div class="tabla-contenedor">
+      <table class="tabla-erp">
+        <thead>
+          <tr>
+            <th>RUC</th>
+            <th>Razón Social</th>
+            <th>Nombre Comercial</th>
+            <th>Teléfono</th>
+            <th>Dirección</th>
+            <th>Moneda</th>
+            <th>Condición Pago</th>
+            <th>Estado</th>
+            <th class="texto-centro">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of proveedores(); track item.proveedorId) {
+            <tr>
+              <td><strong>{{ item.ruc }}</strong></td>
+              <td>{{ item.razonSocial }}</td>
+              <td>{{ item.nombreComercial || '-' }}</td>
+              <td>{{ item.telefono || '-' }}</td>
+              <td>{{ item.direccion || '-' }}</td>
+              <td>{{ item.monedaCodigo }}</td>
+              <td>{{ item.condicionPagoDias }} días</td>
+              <td>
+                <span [class]="item.habilitado ? 'badge-activo' : 'badge-inactivo'">
+                  {{ item.estado }}
+                </span>
+              </td>
+              <td class="texto-centro">
+                <button type="button" class="btn-icono" (click)="abrirModal(item)" title="Editar">
+                  ✏️
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="sin-datos">
+                No hay proveedores registrados en la base de datos.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- MODAL / FORMULARIO FLOTANTE -->
+  @if (modalAbierto()) {
+    <div class="modal-overlay">
+      <div class="modal-card">
+        <h3>{{ proveedorSeleccionadoId() ? 'Editar Proveedor' : 'Registrar Nuevo Proveedor' }}</h3>
+
+        <form [formGroup]="proveedorForm" (ngSubmit)="guardarProveedor()">
+          <div class="form-group">
+            <label>RUC *</label>
+            <input
+              type="text"
+              formControlName="ruc"
+              placeholder="Ej. 20123456789"
+              maxlength="11">
+          </div>
+
+          <div class="form-group">
+            <label>Razón Social *</label>
+            <input
+              type="text"
+              formControlName="razonSocial"
+              placeholder="Nombre o Empresa SAC">
+          </div>
+
+          <div class="form-group">
+            <label>Nombre Comercial</label>
+            <input
+              type="text"
+              formControlName="nombreComercial"
+              placeholder="Nombre de la marca">
+          </div>
+
+          <div class="form-group">
+            <label>Dirección Fiscal / Domicilio</label>
+            <input
+              type="text"
+              formControlName="direccion"
+              placeholder="Av. Ejemplo 123, Distrito, Provincia">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Correo Electrónico</label>
+              <input
+                type="email"
+                formControlName="correo"
+                placeholder="contacto@empresa.com">
+            </div>
+            <div class="form-group">
+              <label>Teléfono</label>
+              <input
+                type="text"
+                formControlName="telefono"
+                placeholder="987654321">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Moneda</label>
+              <select formControlName="monedaCodigo">
+                <option value="PEN">PEN (Soles)</option>
+                <option value="USD">USD (Dólares)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Condición de Pago (Días)</label>
+              <input
+                type="number"
+                formControlName="condicionPagoDias"
+                min="0">
+            </div>
+          </div>
+
+          <div class="modal-acciones">
+            <button type="button" class="btn-secundario" (click)="cerrarModal()">Cancelar</button>
+            <!-- BOTÓN DE ENVÍO DINÁMICO (Guarda o actualiza según el modo) -->
+            <button type="submit" class="btn-primario" [disabled]="proveedorForm.invalid">
+              {{ proveedorSeleccionadoId() ? 'Actualizar Cambios' : 'Guardar Proveedor' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>
