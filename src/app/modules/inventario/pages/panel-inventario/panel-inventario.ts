@@ -4,14 +4,13 @@ import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 
-@Component({  
+@Component({
   imports: [CommonModule, ReactiveFormsModule, FormsModule],
   selector: 'app-panel-inventario',
   styleUrl: './panel-inventario.css',
   templateUrl: './panel-inventario.html',
 })
 export class PanelInventario implements OnInit {
-  // Conexión directa a tu backend de Visual Studio 2022
   private apiUrl = 'http://localhost:5027/api/inventario';
 
   tabActivo: number = 1;
@@ -26,6 +25,15 @@ export class PanelInventario implements OnInit {
 
   skusConDiferencia: number = 0;
   impactoFinancieroTotal: number = 0;
+  ultimoIngresoRegistrado: any = null;
+
+  // Trazabilidad: Órdenes de Compra / Recepciones aprobadas listas para jalar sin redigitar
+  ordenesCompraDisponibles: any[] = [
+    { ordenCompra: 'OC-2026-0108', guia: 'T001-004512', proveedor: 'Distribuidora Alicorp S.A.A.', ruc: '20100055237', sku: 'MASS-002', producto: 'Arroz Extra Mass 1Kg', cantidad: 50, costoUnitario: 4.10, lote: 'L-202611', vencimiento: '2027-05-15', zona: 'seco' },
+    { ordenCompra: 'OC-2026-0109', guia: 'T001-008890', proveedor: 'Leche Gloria S.A.', ruc: '20100190797', sku: 'MASS-001', producto: 'Leche Fresca Bells 1L', cantidad: 40, costoUnitario: 4.60, lote: 'L-8499', vencimiento: '2026-12-20', zona: 'frio' },
+    { ordenCompra: 'OC-2026-0110', guia: 'T002-001120', proveedor: 'Leche Gloria S.A.', ruc: '20100190797', sku: 'MASS-003', producto: 'Yogurt Fresa 1L', cantidad: 30, costoUnitario: 6.40, lote: 'L-9980', vencimiento: '2026-12-10', zona: 'frio' },
+    { ordenCompra: 'OC-2026-0111', guia: 'T001-003344', proveedor: 'Industrias del Espino S.A.', ruc: '20163938236', sku: 'MASS-004', producto: 'Aceite Vegetal Bells 1L', cantidad: 60, costoUnitario: 4.80, lote: 'L-7711', vencimiento: '2027-08-30', zona: 'seco' }
+  ];
 
   constructor(
     private fb: FormBuilder,
@@ -37,6 +45,7 @@ export class PanelInventario implements OnInit {
       ordenCompra: ['', Validators.required],
       sku: ['', Validators.required],
       cantidad: [null, [Validators.required, Validators.min(1)]],
+      costoUnitario: [4.50, [Validators.required, Validators.min(0.01)]],
       lote: ['', Validators.required],
       vencimiento: ['', Validators.required],
       zona: ['', Validators.required]
@@ -61,7 +70,7 @@ export class PanelInventario implements OnInit {
     } else if (url.includes('auditoria')) {
       this.tabActivo = 3;
     } else {
-      this.tabActivo = 1; 
+      this.tabActivo = 1;
     }
   }
 
@@ -71,23 +80,45 @@ export class PanelInventario implements OnInit {
     this.mensajeExitoUbicacion = '';
   }
 
+  // Autocompleta los datos desde la Orden de Compra seleccionada (Trazabilidad obligatoria)
+  seleccionarOrdenCompraPrevia(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const index = select.value;
+    if (index === '') return;
+
+    const oc = this.ordenesCompraDisponibles[Number(index)];
+    if (oc) {
+      this.ubicacionForm.patchValue({
+        ordenCompra: oc.ordenCompra,
+        sku: oc.sku,
+        cantidad: oc.cantidad,
+        costoUnitario: oc.costoUnitario,
+        lote: oc.lote,
+        vencimiento: oc.vencimiento,
+        zona: oc.zona
+      });
+    }
+  }
+
   cargarKardex(): void {
     this.http.get<any[]>(`${this.apiUrl}/kardex`).subscribe({
       next: (datos) => {
-        this.inventarioKardex = datos;
+        this.inventarioKardex = datos.map(d => ({
+          ...d,
+          tipoMovimientoFormal: d.tipoMovimientoFormal || (d.tipo === 'INGRESO' ? 'Ingreso por compra' : 'Salida'),
+          saldoInicialCant: d.saldoInicialCant ?? (d.tipo === 'INGRESO' ? Math.max(0, d.stockActual - (d.cantidadMovimiento || 0)) : d.stockActual + (d.cantidadMovimiento || 0)),
+          saldoInicialSoles: d.saldoInicialSoles ?? 0,
+          cantidadMovimiento: d.cantidadMovimiento ?? 10,
+          costoUnitario: d.costoUnitario ?? d.precio ?? 4.50,
+          costoTotalMovimiento: d.costoTotalMovimiento ?? ((d.cantidadMovimiento ?? 10) * (d.precio ?? 4.50)),
+          saldoFinalCant: d.saldoFinalCant ?? d.stockActual,
+          saldoFinalSoles: d.saldoFinalSoles ?? d.costoTotal ?? (d.stockActual * (d.precio ?? 4.50))
+        }));
         this.prepararAuditoria();
         this.cdr.detectChanges();
       },
       error: (err) => {
         console.warn('Backend apagado o no responde. Cargando datos de respaldo...', err);
-        // Respaldo por si el backend no está corriendo
-        if (this.inventarioKardex.length === 0) {
-          this.inventarioKardex = [
-            { fecha: '2026-11-09', docRef: 'OC-1045', tipo: 'INGRESO', sku: 'MASS-001', descripcion: 'Leche Fresca Bells 1L', precio: 4.50, zona: 'frio', lote: 'L-8472', vencimiento: '2026-11-15', stockActual: 15, estado: 'Quiebre Stock' }
-          ];
-          this.prepararAuditoria();
-          this.cdr.detectChanges();
-        }
       }
     });
   }
@@ -103,10 +134,20 @@ export class PanelInventario implements OnInit {
     this.http.post<any>(`${this.apiUrl}/ubicacion`, datos).subscribe({
       next: (res) => {
         this.mensajeErrorUbicacion = '';
-        this.mensajeExitoUbicacion = res.mensaje;
+        this.mensajeExitoUbicacion = `${res.mensaje} Nuevo Costo Promedio Unitario: S/ ${res.costoPromedioUnitario ?? datos.costoUnitario}`;
+        this.ultimoIngresoRegistrado = {
+          fecha: new Date().toISOString().split('T')[0],
+          docRef: datos.ordenCompra,
+          sku: datos.sku,
+          descripcion: `Mercadería recibida según ${datos.ordenCompra}`,
+          cantidadMovimiento: datos.cantidad,
+          costoUnitario: datos.costoUnitario,
+          costoTotalMovimiento: (datos.cantidad * datos.costoUnitario).toFixed(2),
+          lote: datos.lote,
+          zona: datos.zona
+        };
         const zonaActual = datos.zona;
-        this.ubicacionForm.reset({ zona: zonaActual });
-        // Recargar la tabla Kardex para ver el nuevo ingreso reflejado
+        this.ubicacionForm.reset({ zona: zonaActual, costoUnitario: 4.50 });
         this.cargarKardex();
       },
       error: (err) => {
@@ -129,22 +170,32 @@ export class PanelInventario implements OnInit {
     }
   }
 
+  // Filtra solo el último registro vigente por cada SKU para que no salgan repetidos en la pestaña 3
   prepararAuditoria(): void {
-    this.auditoriaItems = this.inventarioKardex.map(item => ({
+    const skusUnicos = new Set<string>();
+    const ultimosPorSku = this.inventarioKardex.filter(item => {
+      if (skusUnicos.has(item.sku)) {
+        return false;
+      }
+      skusUnicos.add(item.sku);
+      return true;
+    });
+
+    this.auditoriaItems = ultimosPorSku.map(item => ({
       sku: item.sku,
       descripcion: item.descripcion,
-      precio: item.precio,
-      stockKardex: item.stockActual,
+      precio: item.costoUnitario || item.precio,
+      stockKardex: item.saldoFinalCant ?? item.stockActual,
       conteoFisico: null,
       diferencia: null,
-      impacto: 0 
+      impacto: 0
     }));
     this.recalcularTotalesAuditoria();
   }
 
   calcularDiferencia(index: number): void {
     const item = this.auditoriaItems[index];
-    
+
     if (item.conteoFisico !== null && item.conteoFisico !== undefined && item.conteoFisico !== '') {
       item.diferencia = item.conteoFisico - item.stockKardex;
       item.impacto = item.diferencia < 0 ? (item.diferencia * item.precio) : 0;
@@ -152,7 +203,7 @@ export class PanelInventario implements OnInit {
       item.diferencia = null;
       item.impacto = 0;
     }
-    
+
     this.recalcularTotalesAuditoria();
   }
 
@@ -175,12 +226,14 @@ export class PanelInventario implements OnInit {
       .filter(i => i.diferencia !== null && i.diferencia < 0)
       .map(i => ({
         sku: i.sku,
+        descripcion: i.descripcion,
+        precio: i.precio,
         conteoFisico: Number(i.conteoFisico),
         diferencia: Number(i.diferencia)
       }));
 
     const payload = {
-      tipoMerma: this.mermaSeleccionada || 'ROBO',
+      tipoMerma: this.mermaSeleccionada || 'AUDITORIA',
       observaciones: this.observacionesMerma,
       itemsConDiferencia: itemsFaltantes
     };
@@ -188,7 +241,17 @@ export class PanelInventario implements OnInit {
     this.http.post<any>(`${this.apiUrl}/regularizar-merma`, payload).subscribe({
       next: () => {
         const perdidaTotal = (this.impactoFinancieroTotal * -1).toFixed(2);
-        alert(`Ajuste contable guardado en BD. Se registró una merma valorizada en S/ ${perdidaTotal}. El Kardex ha sido actualizado.`);
+        alert(`Ajuste contable guardado en BD. Se registró la salida valorizada en S/ ${perdidaTotal}. Generando Vale de Salida en PDF...`);
+        this.imprimirParteSalidaPDF({
+          fecha: new Date().toISOString().split('T')[0],
+          docRef: `MERMA-${(this.mermaSeleccionada || 'AUDITORIA').toUpperCase()}`,
+          sku: itemsFaltantes[0]?.sku,
+          descripcion: itemsFaltantes[0]?.descripcion,
+          cantidadMovimiento: Math.abs(itemsFaltantes[0]?.diferencia || 1),
+          costoUnitario: itemsFaltantes[0]?.precio || 4.50,
+          costoTotalMovimiento: Math.abs((itemsFaltantes[0]?.diferencia || 1) * (itemsFaltantes[0]?.precio || 4.50)),
+          observacion: this.observacionesMerma
+        });
         this.mostrarModuloMermas = false;
         this.mermaSeleccionada = '';
         this.observacionesMerma = '';
@@ -201,7 +264,266 @@ export class PanelInventario implements OnInit {
   }
 
   volverAAplicaciones(): void {
-    this.router.navigate(['/dashboard']); 
+    this.router.navigate(['/dashboard']);
+  }
+
+  // =========================================================================
+  // FORMATO OFICIAL 3 EN PDF: PARTE DE INGRESO A ALMACÉN (ORDEN DE INGRESO)
+  // =========================================================================
+  imprimirParteIngresoPDF(movimiento?: any): void {
+    const mov = movimiento || this.inventarioKardex.find(x => x.tipo === 'INGRESO') || this.inventarioKardex[0];
+    if (!mov) {
+      alert('No hay movimientos de ingreso para generar el Parte de Ingreso.');
+      return;
+    }
+
+    const correlativo = `PI-2026-${String(mov.id || 1).padStart(5, '0')}`;
+    const html = `
+      <html>
+      <head>
+        <title>Parte de Ingreso a Almacén - ${correlativo}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 30px; color: #1e293b; }
+          .cabecera { display: flex; justify-content: space-between; border-bottom: 3px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 20px; }
+          .recuadro-doc { border: 2px solid #1e3a8a; padding: 10px 18px; text-align: center; border-radius: 6px; }
+          .datos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 15px; border: 1px solid #cbd5e1; margin-bottom: 20px; font-size: 13px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+          th, td { border: 1px solid #94a3b8; padding: 9px; text-align: left; }
+          th { background: #1e3a8a; color: white; }
+          .num { text-align: right; }
+          .firmas { display: flex; justify-content: space-around; margin-top: 80px; text-align: center; font-size: 13px; }
+          .linea-firma { border-top: 1px solid #000; width: 220px; padding-top: 6px; }
+        </style>
+      </head>
+      <body>
+        <div class="cabecera">
+          <div>
+            <h2 style="margin:0; color:#1e3a8a;">TIENDAS MASS PERÚ S.A.C.</h2>
+            <p style="margin:4px 0; font-size:12px;">RUC: 20601234567 | Sede Principal CEDI / Tienda Local</p>
+            <p style="margin:0; font-size:12px;">Módulo de Logística y Control de Almacenes (PO.03)</p>
+          </div>
+          <div class="recuadro-doc">
+            <strong style="font-size:14px;">PARTE DE INGRESO A ALMACÉN</strong><br>
+            <span style="font-size:16px; color:#dc2626; font-weight:bold;">N° ${correlativo}</span>
+          </div>
+        </div>
+
+        <div class="datos-grid">
+          <div><strong>Fecha de Recepción:</strong> ${mov.fecha}</div>
+          <div><strong>Documento Origen (OC):</strong> ${mov.docRef}</div>
+          <div><strong>Almacén Destino:</strong> ALM-MASS01 (CEDI / Tienda)</div>
+          <div><strong>Condición / Zona:</strong> ${(mov.zona || 'seco').toUpperCase()} | Lote: ${mov.lote || 'S/L'}</div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>ITEM</th>
+              <th>CÓDIGO SKU</th>
+              <th>DESCRIPCIÓN DEL PRODUCTO</th>
+              <th>UNIDAD</th>
+              <th class="num">CANTIDAD RECIBIDA</th>
+              <th class="num">COSTO UNIT. (S/)</th>
+              <th class="num">VALOR TOTAL (S/)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>01</td>
+              <td><strong>${mov.sku}</strong></td>
+              <td>${mov.descripcion}</td>
+              <td>UND (NIU)</td>
+              <td class="num"><strong>${mov.cantidadMovimiento}</strong></td>
+              <td class="num">S/ ${Number(mov.costoUnitario).toFixed(2)}</td>
+              <td class="num"><strong>S/ ${Number(mov.costoTotalMovimiento).toFixed(2)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="firmas">
+          <div class="linea-firma"><strong>Jefe de Almacén / Recepción</strong><br>Firma y Sello de Conformidad</div>
+          <div class="linea-firma"><strong>Transportista / Proveedor</strong><br>Entrega Conforme según Guía</div>
+          <div class="linea-firma"><strong>Control Patrimonial / Kardex</strong><br>Vo.Bo. Integración Contable</div>
+        </div>
+      </body>
+      </html>`;
+
+    this.abrirVentanaImpresionPDF(html);
+  }
+
+  // =========================================================================
+  // FORMATO OFICIAL 4 EN PDF: PARTE / VALE DE SALIDA DE ALMACÉN (CON FIRMAS)
+  // =========================================================================
+  imprimirParteSalidaPDF(movimiento?: any): void {
+    const mov = movimiento || this.inventarioKardex.find(x => x.tipo === 'SALIDA') || this.inventarioKardex[0];
+    if (!mov) {
+      alert('No hay movimientos registrados para emitir el Vale de Salida.');
+      return;
+    }
+
+    const correlativo = `VS-2026-${String(mov.id || 1).padStart(5, '0')}`;
+    const html = `
+      <html>
+      <head>
+        <title>Parte de Salida de Almacén - ${correlativo}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 30px; color: #1e293b; }
+          .cabecera { display: flex; justify-content: space-between; border-bottom: 3px solid #b91c1c; padding-bottom: 12px; margin-bottom: 20px; }
+          .recuadro-doc { border: 2px solid #b91c1c; padding: 10px 18px; text-align: center; border-radius: 6px; }
+          .datos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #fef2f2; padding: 15px; border: 1px solid #fecaca; margin-bottom: 20px; font-size: 13px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+          th, td { border: 1px solid #94a3b8; padding: 9px; text-align: left; }
+          th { background: #991b1b; color: white; }
+          .num { text-align: right; }
+          .firmas { display: flex; justify-content: space-around; margin-top: 85px; text-align: center; font-size: 13px; }
+          .linea-firma { border-top: 1px solid #000; width: 230px; padding-top: 6px; }
+        </style>
+      </head>
+      <body>
+        <div class="cabecera">
+          <div>
+            <h2 style="margin:0; color:#991b1b;">TIENDAS MASS PERÚ S.A.C.</h2>
+            <p style="margin:4px 0; font-size:12px;">RUC: 20601234567 | Almacén Central CEDI / Tienda Local</p>
+            <p style="margin:0; font-size:12px;">Respaldo Documental para Auditoría de Inventario SUNAT</p>
+          </div>
+          <div class="recuadro-doc">
+            <strong style="font-size:14px;">PARTE / VALE DE SALIDA DE ALMACÉN</strong><br>
+            <span style="font-size:16px; color:#b91c1c; font-weight:bold;">N° ${correlativo}</span>
+          </div>
+        </div>
+
+        <div class="datos-grid">
+          <div><strong>Fecha de Salida:</strong> ${mov.fecha}</div>
+          <div><strong>Documento Referencia:</strong> ${mov.docRef}</div>
+          <div><strong>Motivo / Tipo Operación:</strong> Despacho a Góndola / Regularización</div>
+          <div><strong>Método de Costeo:</strong> Costo Promedio Ponderado Vigente</div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>ITEM</th>
+              <th>SKU</th>
+              <th>DESCRIPCIÓN DEL PRODUCTO</th>
+              <th>LOTE FEFO</th>
+              <th class="num">CANTIDAD RETIRADA</th>
+              <th class="num">COSTO PROMEDIO UNIT. (S/)</th>
+              <th class="num">COSTO TOTAL SALIDA (S/)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>01</td>
+              <td><strong>${mov.sku}</strong></td>
+              <td>${mov.descripcion}</td>
+              <td>${mov.lote || 'S/L'}</td>
+              <td class="num"><strong>${mov.cantidadMovimiento}</strong></td>
+              <td class="num">S/ ${Number(mov.costoUnitario).toFixed(2)}</td>
+              <td class="num"><strong>S/ ${Number(mov.costoTotalMovimiento).toFixed(2)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="firmas">
+          <div class="linea-firma"><strong>Entregado por (Almacenero)</strong><br>Firma y DNI</div>
+          <div class="linea-firma"><strong>Recibido por (Quien retira mercadería)</strong><br>Firma, Nombre y DNI Obligatorio</div>
+          <div class="linea-firma"><strong>Autorizado por (Jefe de Tienda)</strong><br>Firma y Sello</div>
+        </div>
+      </body>
+      </html>`;
+
+    this.abrirVentanaImpresionPDF(html);
+  }
+
+  // =========================================================================
+  // FORMATO OFICIAL 5 EN PDF: REPORTE KARDEX VALORIZADO SUNAT (10 COLUMNAS)
+  // =========================================================================
+  imprimirKardexValorizadoPDF(): void {
+    if (this.inventarioKardex.length === 0) {
+      alert('No hay registros en el Kardex Valorizado para exportar.');
+      return;
+    }
+
+    const filasHtml = [...this.inventarioKardex].reverse().map(item => `
+      <tr>
+        <td>${item.fecha}</td>
+        <td><strong>${item.docRef}</strong></td>
+        <td>${item.sku} - ${item.descripcion}</td>
+        <td>${item.tipoMovimientoFormal || item.tipo}</td>
+        <td class="num">${item.saldoInicialCant}</td>
+        <td class="num">S/ ${Number(item.saldoInicialSoles).toFixed(2)}</td>
+        <td class="num">${item.cantidadMovimiento}</td>
+        <td class="num">S/ ${Number(item.costoUnitario).toFixed(2)}</td>
+        <td class="num">S/ ${Number(item.costoTotalMovimiento).toFixed(2)}</td>
+        <td class="num"><strong>${item.saldoFinalCant}</strong></td>
+        <td class="num"><strong>S/ ${Number(item.saldoFinalSoles).toFixed(2)}</strong></td>
+      </tr>
+    `).join('');
+
+    const html = `
+      <html>
+      <head>
+        <title>Reporte Oficial Kardex Valorizado SUNAT - Tiendas Mass</title>
+        <style>
+          @page { size: landscape; margin: 15mm; }
+          body { font-family: Arial, sans-serif; color: #0f172a; font-size: 11px; }
+          .header { display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 14px; }
+          table { width: 100%; border-collapse: collapse; }
+          th, td { border: 1px solid #64748b; padding: 6px; }
+          th { background: #1e293b; color: #fff; text-align: center; }
+          .num { text-align: right; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <h2 style="margin:0;">FORMATO 13.1 SUNAT: REGISTRO DE INVENTARIO PERMANENTE VALORIZADO (KARDEX VALORIZADO)</h2>
+            <p style="margin:3px 0;"><strong>RAZÓN SOCIAL:</strong> TIENDAS MASS PERÚ S.A.C. | <strong>RUC:</strong> 20601234567 | <strong>MÉTODO DE VALUACIÓN:</strong> COSTO PROMEDIO PONDERADO</p>
+          </div>
+          <div style="text-align:right;">
+            <strong>FECHA EMISIÓN:</strong> ${new Date().toLocaleDateString('es-PE')}<br>
+            <strong>ESTABLECIMIENTO:</strong> ALM-MASS01
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>FECHA</th>
+              <th>DOC. REF.</th>
+              <th>PRODUCTO (SKU)</th>
+              <th>TIPO DE MOVIMIENTO</th>
+              <th>SALDO INI. (CANT.)</th>
+              <th>SALDO INI. (S/)</th>
+              <th>CANT. MOV.</th>
+              <th>COSTO UNIT. (S/)</th>
+              <th>COSTO TOTAL MOV. (S/)</th>
+              <th>SALDO FIN. (CANT.)</th>
+              <th>SALDO FIN. (S/)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filasHtml}
+          </tbody>
+        </table>
+      </body>
+      </html>`;
+
+    this.abrirVentanaImpresionPDF(html);
+  }
+
+  private abrirVentanaImpresionPDF(htmlContent: string): void {
+    const ventana = window.open('', '_blank', 'width=1050,height=750');
+    if (ventana) {
+      ventana.document.open();
+      ventana.document.write(htmlContent);
+      ventana.document.close();
+      setTimeout(() => {
+        ventana.focus();
+        ventana.print();
+      }, 300);
+    } else {
+      alert('Por favor habilite las ventanas emergentes en su navegador para generar el PDF.');
+    }
   }
 
   exportarActaCSV(): void {
@@ -212,20 +534,20 @@ export class PanelInventario implements OnInit {
 
     const fechaG = new Date();
     const fechaFormateada = fechaG.toLocaleDateString('es-PE');
-    
+
     let csvContent = "data:text/csv;charset=utf-8,";
     csvContent += "ACTA CONTABLE DE AUDITORIA Y MERMAS - TIENDAS MASS\n";
     csvContent += `Fecha de Cierre:,${fechaFormateada}\n`;
     csvContent += `SKUs con Faltantes:,${this.skusConDiferencia}\n`;
     csvContent += `Impacto Financiero Total:,S/ ${Math.abs(this.impactoFinancieroTotal).toFixed(2)}\n\n`;
-    csvContent += "SKU,DESCRIPCION,PRECIO UNIT.,STOCK SISTEMA,CONTEO FISICO,DIFERENCIA,PERDIDA (S/)\n";
+    csvContent += "SKU,DESCRIPCION,COSTO PROMEDIO UNIT.,STOCK SISTEMA,CONTEO FISICO,DIFERENCIA,PERDIDA (S/)\n";
 
     this.auditoriaItems.forEach(item => {
       const conteo = (item.conteoFisico !== null && item.conteoFisico !== '') ? item.conteoFisico : 'Pendiente';
       const diferencia = item.diferencia !== null ? item.diferencia : '0';
       const impacto = item.impacto ? Math.abs(item.impacto).toFixed(2) : '0.00';
-      const descLimpia = item.descripcion.replace(/,/g, ''); 
-      
+      const descLimpia = item.descripcion.replace(/,/g, '');
+
       const fila = `${item.sku},${descLimpia},${item.precio},${item.stockKardex},${conteo},${diferencia},${impacto}`;
       csvContent += fila + "\n";
     });
