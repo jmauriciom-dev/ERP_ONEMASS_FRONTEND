@@ -1,91 +1,52 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { SolicitudPedido, SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
+import { Proveedor } from '../../../../core/models/compras/proveedor';
+import { CotizacionService } from '../../../../core/services/compras/cotizacion.service';
+import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
+import { ProveedorService } from '../../../../core/services/compras/proveedor.service';
+import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 
-export interface ItemConsolidar {
-  codigo: string;
-  descripcion: string;
-  unidad: string;
-  cantidad: number;
-}
-
-export interface SolAprobada {
-  codigo: string;
-  area: string;
-  items: ItemConsolidar[];
-}
-
-export interface Proveedor {
-  id: string;
-  nombre: string;
-  ruc: string;
-  rubro: string;
-}
-
-@Component({
-  selector: 'app-consolidacion-cotizaciones',
-  imports: [RouterLink],
-  templateUrl: './consolidacion-cotizaciones.html',
-  styleUrl: './consolidacion-cotizaciones.css',
-})
-export class ConsolidacionCotizaciones {
-  minimoProveedores = 3;
-
-  aprobadas: SolAprobada[] = [
-    {
-      codigo: 'SP-2026-0009', area: 'Almacén CEDI',
-      items: [
-        { codigo: 'MAT-001', descripcion: 'Aceite Primor 1 L', unidad: 'Caja', cantidad: 120 },
-        { codigo: 'MAT-004', descripcion: 'Detergente Bolívar 800 g', unidad: 'Caja', cantidad: 80 },
-      ],
-    },
-    {
-      codigo: 'SP-2026-0010', area: 'Almacén CEDI',
-      items: [
-        { codigo: 'MAT-001', descripcion: 'Aceite Primor 1 L', unidad: 'Caja', cantidad: 200 },
-        { codigo: 'MAT-002', descripcion: 'Arroz Costeño 750 g', unidad: 'Saco', cantidad: 300 },
-      ],
-    },
-  ];
-
-  proveedores: Proveedor[] = [
-    { id: 'P1', nombre: 'Distribuidora Lima Sur SAC', ruc: '20601234501', rubro: 'Abarrotes' },
-    { id: 'P2', nombre: 'Comercial Andina EIRL', ruc: '20601234502', rubro: 'Abarrotes y limpieza' },
-    { id: 'P3', nombre: 'Importaciones Pacífico SAC', ruc: '20601234503', rubro: 'Abarrotes' },
-    { id: 'P4', nombre: 'Mayorista Norte SRL', ruc: '20601234504', rubro: 'Limpieza' },
-    { id: 'P5', nombre: 'Suministros del Centro SAC', ruc: '20601234505', rubro: 'General' },
-  ];
-
-  solSel = signal<string[]>([]);
-  provSel = signal<string[]>([]);
-  solicitadas = signal(false);
-
-  // Consolidar solicitudes: suma las cantidades por ítem
-  consolidado = computed(() => {
-    const mapa = new Map<string, ItemConsolidar>();
-    for (const s of this.aprobadas) {
-      if (!this.solSel().includes(s.codigo)) continue;
-      for (const i of s.items) {
-        const previo = mapa.get(i.codigo);
-        mapa.set(i.codigo, previo ? { ...previo, cantidad: previo.cantidad + i.cantidad } : { ...i });
-      }
+@Component({ selector: 'app-consolidacion-cotizaciones', imports: [RouterLink], templateUrl: './consolidacion-cotizaciones.html', styleUrl: './consolidacion-cotizaciones.css' })
+export class ConsolidacionCotizaciones implements OnInit {
+  private readonly solicitudes = inject(SolicitudPedidoService);
+  private readonly proveedoresApi = inject(ProveedorService);
+  private readonly cotizaciones = inject(CotizacionService);
+  aprobadas = signal<SolicitudPedidoLista[]>([]);
+  proveedores = signal<Proveedor[]>([]);
+  detalles = signal<Record<number, SolicitudPedido>>({});
+  solSel = signal<number[]>([]);
+  provSel = signal<number[]>([]);
+  creadaId = signal<number | null>(null);
+  error = signal('');
+  guardando = signal(false);
+  ngOnInit() {
+    forkJoin({ solicitudes: this.solicitudes.listar('APROBADA'), proveedores: this.proveedoresApi.getProveedores() }).subscribe({
+      next: ({ solicitudes, proveedores }) => { this.aprobadas.set(solicitudes); this.proveedores.set(proveedores.filter(p => p.habilitado)); },
+      error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar solicitudes y proveedores.')),
+    });
+  }
+  toggleSol(id: number) {
+    this.solSel.update(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
+    if (!this.detalles()[id]) this.solicitudes.obtener(id).subscribe({ next: s => this.detalles.update(d => ({ ...d, [id]: s })), error: e => this.error.set(mensajeDeError(e, 'No se pudo cargar la solicitud.')) });
+  }
+  toggleProv(id: number) { this.provSel.update(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]); }
+  consolidado() {
+    const mapa = new Map<string, { descripcion: string; unidad: string; cantidad: number }>();
+    for (const id of this.solSel()) for (const item of this.detalles()[id]?.detalles ?? []) {
+      const clave = item.productoId ? `P${item.productoId}` : `S${item.descripcion}`;
+      const anterior = mapa.get(clave);
+      mapa.set(clave, { descripcion: item.descripcion, unidad: item.unidad, cantidad: (anterior?.cantidad ?? 0) + item.cantidad });
     }
     return [...mapa.values()];
-  });
-
-  faltan = computed(() => Math.max(0, this.minimoProveedores - this.provSel().length));
-  puedeSolicitar = computed(() => this.solSel().length > 0 && this.provSel().length >= this.minimoProveedores);
-
-  toggleSol(codigo: string) {
-    this.solSel.update((l) => (l.includes(codigo) ? l.filter((x) => x !== codigo) : [...l, codigo]));
-    this.solicitadas.set(false);
   }
-
-  toggleProv(id: string) {
-    this.provSel.update((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
-    this.solicitadas.set(false);
-  }
-
   solicitar() {
-    if (this.puedeSolicitar()) this.solicitadas.set(true);
+    if (!this.solSel().length || this.provSel().length < 3 || this.guardando()) return;
+    this.guardando.set(true); this.error.set('');
+    this.cotizaciones.consolidar(this.solSel(), this.provSel()).subscribe({
+      next: s => { this.creadaId.set(s.id); this.guardando.set(false); },
+      error: e => { this.error.set(mensajeDeError(e, 'No se pudo consolidar.')); this.guardando.set(false); },
+    });
   }
 }
