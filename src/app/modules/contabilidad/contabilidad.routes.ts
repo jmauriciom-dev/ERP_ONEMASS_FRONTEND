@@ -67,6 +67,36 @@ export const CONTABILIDAD_ROUTES: Routes = [
   },
 
   {
+    path: 'cuentas-por-pagar/programaciones',
+    loadComponent: () =>
+      import(
+        './pages/programaciones-pago-lista/programaciones-pago-lista'
+      ).then(
+        m => m.ProgramacionesPagoLista
+      ),
+  },
+
+  {
+    path: 'cuentas-por-pagar/programaciones/:id',
+    loadComponent: () =>
+      import(
+        './pages/programacion-pago-detalle/programacion-pago-detalle'
+      ).then(
+        m => m.ProgramacionPagoDetalle
+      ),
+  },
+
+  {
+    path: 'cuentas-por-pagar/programar/:cuentaPorPagarId',
+    loadComponent: () =>
+      import(
+        './pages/programar-pago/programar-pago'
+      ).then(
+        m => m.ProgramarPago
+      ),
+  },
+
+  {
     path: 'cuentas-por-pagar/seguimiento',
     loadComponent: () =>
       import(

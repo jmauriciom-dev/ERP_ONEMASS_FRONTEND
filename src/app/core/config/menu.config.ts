@@ -267,6 +267,11 @@ export const MENU: AppMenu[] = [
           proceso: 'PA.03.01',
         },
         {
+          nombre: 'Programación de pagos',
+          ruta: '/contabilidad/cuentas-por-pagar/programaciones',
+          proceso: 'PA.03.01',
+        },
+        {
           nombre: 'Cuotas y movimientos',
           ruta: '/contabilidad/cuentas-por-pagar/seguimiento',
           proceso: 'PA.03.01',
@@ -313,7 +318,7 @@ export const MENU: AppMenu[] = [
       opciones: [
         {
           nombre: 'Programación de pagos',
-          ruta: '/contabilidad/pagos/programaciones',
+          ruta: '/contabilidad/cuentas-por-pagar/programaciones',
           proceso: 'PA.03.04',
         },
         {
