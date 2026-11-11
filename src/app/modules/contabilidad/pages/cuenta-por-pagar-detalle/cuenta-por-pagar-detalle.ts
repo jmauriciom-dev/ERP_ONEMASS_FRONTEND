@@ -37,6 +37,21 @@ export class CuentaPorPagarDetalle implements OnInit {
     );
   }
 
+  get cuotasPendientes(): CuotaCuentaPorPagar[] {
+    return this.cuotasOrdenadas.filter(cuota => cuota.saldoCuota > 0);
+  }
+
+  get puedeProgramarPago(): boolean {
+    return (
+      this.cuenta !== null &&
+      !this.cuenta.bloqueada &&
+      ['Pendiente', 'ParcialmentePagada'].includes(
+        this.cuenta.estado
+      ) &&
+      this.cuotasPendientes.length > 0
+    );
+  }
+
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
 

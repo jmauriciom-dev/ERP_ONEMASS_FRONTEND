@@ -125,7 +125,7 @@
         <div class="table-responsive">
           <table class="table align-middle mb-0">
             <thead>
-              <tr><th>Número</th><th>Vencimiento</th><th class="text-end">Importe</th><th class="text-end">Saldo</th></tr>
+              <tr><th>Número</th><th>Vencimiento</th><th class="text-end">Importe</th><th class="text-end">Saldo</th><th class="text-end">Acción</th></tr>
             </thead>
             <tbody>
               <tr *ngFor="let cuota of cuotasOrdenadas">
@@ -133,6 +133,27 @@
                 <td>{{ cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
                 <td class="text-end">{{ cuota.importeCuota | number:'1.2-2' }}</td>
                 <td class="text-end">{{ cuota.saldoCuota | number:'1.2-2' }}</td>
+                <td class="text-end">
+                  <a
+                    *ngIf="puedeProgramarPago && cuota.saldoCuota > 0"
+                    class="btn btn-sm btn-outline-primary"
+                    [routerLink]="[
+                      '/contabilidad/cuentas-por-pagar/programar',
+                      cuenta.cuentaPorPagarId
+                    ]"
+                    [queryParams]="{
+                      cuotaId: cuota.cuotaCuentaPorPagarId
+                    }"
+                  >
+                    Programar
+                  </a>
+                  <span
+                    *ngIf="cuota.saldoCuota <= 0"
+                    class="text-secondary"
+                  >
+                    Pagada
+                  </span>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -168,7 +189,26 @@
       <a routerLink="/contabilidad/cuentas-por-pagar/cuentas" class="btn btn-outline-secondary">
         Volver
       </a>
-      <button type="button" class="btn btn-primary" disabled>
+      <a
+        *ngIf="puedeProgramarPago && cuotasPendientes.length === 1"
+        class="btn btn-primary"
+        [routerLink]="[
+          '/contabilidad/cuentas-por-pagar/programar',
+          cuenta.cuentaPorPagarId
+        ]"
+        [queryParams]="{
+          cuotaId: cuotasPendientes[0].cuotaCuentaPorPagarId
+        }"
+      >
+        <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>
+        Programar pago
+      </a>
+      <button
+        *ngIf="!puedeProgramarPago"
+        type="button"
+        class="btn btn-primary"
+        disabled
+      >
         <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>
         Programar pago
       </button>

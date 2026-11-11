@@ -1,0 +1,130 @@
+<section class="pagina-detalle">
+  <a
+    routerLink="/contabilidad/cuentas-por-pagar/programaciones"
+    class="btn btn-link px-0 mb-3"
+  >
+    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+    Volver a programaciones
+  </a>
+
+  <section *ngIf="cargando" class="estado-panel" aria-live="polite">
+    <div class="spinner-border spinner-morado" role="status">
+      <span class="visually-hidden">Cargando programación</span>
+    </div>
+    <p>Cargando detalle de la programación...</p>
+  </section>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    {{ mensajeError }}
+  </div>
+
+  <section *ngIf="!cargando && noEncontrada" class="estado-panel">
+    <i class="bi bi-search estado-panel__icono" aria-hidden="true"></i>
+    <h2>Programación no encontrada</h2>
+    <p>No existe una programación con el identificador solicitado.</p>
+  </section>
+
+  <ng-container *ngIf="programacion">
+    <header class="encabezado-detalle">
+      <div>
+        <p class="ruta-pagina">
+          Contabilidad y Finanzas / Cuentas por pagar / Programaciones
+        </p>
+        <h1>{{ programacion.codigo }}</h1>
+      </div>
+      <span class="estado estado--activo">{{ programacion.estado }}</span>
+    </header>
+
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h2 class="h5 fw-bold mb-3">Datos de la programación</h2>
+            <div class="datos-grid">
+              <div><span>Fecha de programación</span><strong>{{ programacion.fechaProgramacion | date:'dd/MM/yyyy' }}</strong></div>
+              <div><span>Fecha propuesta de pago</span><strong>{{ programacion.fechaPropuestaPago | date:'dd/MM/yyyy' }}</strong></div>
+              <div><span>Moneda</span><strong>{{ programacion.monedaCodigo }}</strong></div>
+              <div><span>Importe total</span><strong class="saldo">{{ programacion.importeTotal | number:'1.2-2' }}</strong></div>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div class="col-lg-5">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h2 class="h5 fw-bold mb-3">Estado</h2>
+            <p class="mb-0">
+              La programación se encuentra en estado
+              <strong>{{ programacion.estado }}</strong>.
+            </p>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <article class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Detalle de cuotas programadas</h2>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Cuenta por pagar</th>
+                <th>Cuota</th>
+                <th>Proveedor</th>
+                <th>Factura</th>
+                <th>Vencimiento</th>
+                <th class="text-end">Saldo de cuota</th>
+                <th class="text-end">Importe programado</th>
+                <th class="text-center">Prioridad</th>
+                <th class="text-end">Descuento pronto pago</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="
+                  let detalle of programacion.detalles;
+                  trackBy: identificarDetalle
+                "
+              >
+                <td class="dato-principal">{{ detalle.cuentaPorPagar.codigo }}</td>
+                <td>{{ detalle.cuota.numeroCuota }}</td>
+                <td>
+                  {{ detalle.proveedor.nombre }}
+                  <small class="dato-secundario">{{ detalle.proveedor.ruc }}</small>
+                </td>
+                <td>
+                  {{ detalle.factura.serie }}-{{ detalle.factura.numero }}
+                </td>
+                <td>{{ detalle.cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
+                <td class="text-end">
+                  {{ detalle.cuota.saldoCuota | number:'1.2-2' }}
+                </td>
+                <td class="text-end fw-semibold">
+                  {{ detalle.importeProgramado | number:'1.2-2' }}
+                </td>
+                <td class="text-center">                {{ detalle.prioridad }}</td>
+                <td class="text-end">
+                  {{ detalle.descuentoProntoPago | number:'1.2-2' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+
+    <div class="acciones-detalle">
+      <a
+        routerLink="/contabilidad/cuentas-por-pagar/programaciones"
+        class="btn btn-outline-secondary"
+      >
+        Volver
+      </a>
+      <button type="button" class="btn btn-primary" disabled>
+        <i class="bi bi-person-check me-1" aria-hidden="true"></i>
+        Enviar a autorización
+      </button>
+    </div>
+  </ng-container>
+</section>

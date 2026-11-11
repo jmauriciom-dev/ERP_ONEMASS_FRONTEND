@@ -1,0 +1,112 @@
+:host {
+  display: block;
+}
+
+.pagina-programar {
+  background: var(--fondo01);
+  min-height: calc(100vh - 142px);
+  padding: 1.5rem;
+}
+
+.encabezado-pagina {
+  margin-bottom: 1.25rem;
+}
+
+.ruta-pagina,
+.descripcion {
+  color: var(--texto-secundario);
+  font-size: 0.875rem;
+  margin-bottom: 0.35rem;
+}
+
+.encabezado-pagina h1 {
+  color: var(--texto-primario);
+  font-size: 1.8rem;
+  font-weight: 750;
+  margin-bottom: 0.4rem;
+}
+
+.estado-panel {
+  align-items: center;
+  background: var(--fondo02);
+  border: 1px solid var(--borde);
+  border-radius: 0.8rem;
+  color: var(--texto-secundario);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  justify-content: center;
+  min-height: 270px;
+  padding: 2rem;
+  text-align: center;
+}
+
+.spinner-morado {
+  color: var(--color-identidad02);
+}
+
+.card {
+  border: 1px solid var(--borde) !important;
+}
+
+.datos-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.datos-grid span,
+.datos-grid strong {
+  display: block;
+}
+
+.datos-grid span {
+  color: var(--texto-secundario);
+  font-size: 0.8rem;
+  margin-bottom: 0.25rem;
+}
+
+.datos-grid strong {
+  color: var(--texto-primario);
+}
+
+.saldo {
+  color: var(--color-identidad02) !important;
+}
+
+.form-label {
+  color: #424651;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.form-control:focus {
+  border-color: var(--color-identidad02);
+  box-shadow: 0 0 0 0.17rem rgb(64 59 150 / 14%);
+}
+
+.acciones-detalle {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+}
+
+.btn-primary {
+  background: var(--color-identidad02);
+  border-color: var(--color-identidad02);
+}
+
+@media (max-width: 767.98px) {
+  .pagina-programar {
+    padding: 1rem;
+  }
+
+  .datos-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .acciones-detalle {
+    flex-direction: column-reverse;
+  }
+}
