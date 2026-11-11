@@ -1,0 +1,110 @@
+<div class="contenedor-ciclos">
+  <div class="cabecera">
+    <div>
+      <h2>Ciclos de Planeamiento</h2>
+      <p>PE.01 · Control de los ciclos de planeamiento y demanda logística</p>
+    </div>
+
+    <button type="button" class="btn-primario" (click)="abrirModal()">+ Nuevo ciclo</button>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando ciclos desde el servidor...</div>
+  } @else if (errorMensaje()) {
+    <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else {
+    <div class="tabla-contenedor">
+      <table class="tabla-erp">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Descripción</th>
+            <th>Inicio</th>
+            <th>Fin</th>
+            <th>Estado</th>
+            <th>Responsable</th>
+            <th class="texto-centro">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of ciclos(); track item.id) {
+            <tr>
+              <td><strong>{{ item.codigo }}</strong></td>
+              <td>{{ item.descripcion || '-' }}</td>
+              <td>{{ item.fechaInicio | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ item.fechaFin ? (item.fechaFin | date: 'dd/MM/yyyy') : '-' }}</td>
+              <td>
+                <span [class]="item.habilitado ? 'badge-activo' : 'badge-inactivo'">
+                  {{ etiquetaEstado(item) }}
+                </span>
+              </td>
+              <td>{{ item.responsableNombre || '-' }}</td>
+              <td class="texto-centro">
+                <button type="button" class="btn-icono" (click)="abrirModal(item)" title="Editar">
+                  ✏️
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="sin-datos">
+                No hay ciclos de planeamiento registrados.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (modalAbierto()) {
+    <div class="modal-overlay">
+      <div class="modal-card">
+        <h3>{{ cicloSeleccionadoId() ? 'Editar ciclo' : 'Registrar nuevo ciclo' }}</h3>
+
+        @if (errorModal()) {
+          <div class="estado-error modal-error">{{ errorModal() }}</div>
+        }
+
+        <form [formGroup]="cicloForm" (ngSubmit)="guardarCiclo()">
+          <div class="form-group">
+            <label>Código *</label>
+            <input type="text" formControlName="codigo" placeholder="Ej. CP-2026-11" maxlength="20" />
+          </div>
+
+          <div class="form-group">
+            <label>Descripción</label>
+            <input
+              type="text"
+              formControlName="descripcion"
+              placeholder="Ej. Ciclo de noviembre 2026"
+              maxlength="250" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Fecha de inicio *</label>
+              <input type="date" formControlName="fechaInicio" />
+            </div>
+            <div class="form-group">
+              <label>Fecha de fin</label>
+              <input type="date" formControlName="fechaFin" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Id del usuario responsable *</label>
+            <input type="number" formControlName="responsableUsuarioId" min="1" placeholder="Ej. 1" />
+          </div>
+
+          <div class="modal-acciones">
+            <button type="button" class="btn-secundario" (click)="cerrarModal()">Cancelar</button>
+            <button type="submit" class="btn-primario" [disabled]="cicloForm.invalid || guardando()">
+              {{ cicloSeleccionadoId() ? 'Actualizar cambios' : 'Guardar ciclo' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>
