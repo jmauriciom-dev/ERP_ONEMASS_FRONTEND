@@ -23,6 +23,18 @@ export interface ProgramacionPagoDetalle {
   detalles: ProgramacionPagoCuenta[];
 }
 
+export interface AutorizacionPago {
+  autorizacionPagoId: number;
+  programacionPagoId: number;
+  usuarioAutorizadorId: number;
+  usuarioAutorizador: string;
+  nivelAutorizacion: number;
+  decision: string;
+  fechaDecision: string | null;
+  comentario: string | null;
+  habilitado: boolean;
+}
+
 export interface ProgramacionPagoCuenta {
   programacionPagoDetalleId: number;
   cuentaPorPagar: CuentaPorPagarProgramada;

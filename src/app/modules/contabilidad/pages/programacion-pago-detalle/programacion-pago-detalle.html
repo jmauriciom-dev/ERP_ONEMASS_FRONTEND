@@ -18,6 +18,10 @@
     {{ mensajeError }}
   </div>
 
+  <div *ngIf="mensajeExito" class="alert alert-success" role="alert">
+    {{ mensajeExito }}
+  </div>
+
   <section *ngIf="!cargando && noEncontrada" class="estado-panel">
     <i class="bi bi-search estado-panel__icono" aria-hidden="true"></i>
     <h2>Programación no encontrada</h2>
@@ -114,6 +118,62 @@
       </div>
     </article>
 
+    <article class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Autorizaciones</h2>
+
+        <div *ngIf="cargandoAutorizaciones" class="text-secondary" aria-live="polite">
+          <span class="spinner-border spinner-border-sm spinner-morado me-2" role="status"></span>
+          Cargando autorizaciones...
+        </div>
+
+        <div
+          *ngIf="!cargandoAutorizaciones && autorizaciones.length === 0"
+          class="text-secondary"
+        >
+          No hay solicitudes de autorización registradas.
+        </div>
+
+        <div
+          *ngIf="!cargandoAutorizaciones && autorizaciones.length > 0"
+          class="table-responsive"
+        >
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>AutorizacionPagoId</th>
+                <th>Usuario autorizador</th>
+                <th>Nivel</th>
+                <th>Decisión</th>
+                <th>Fecha de decisión</th>
+                <th>Comentario</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let autorizacion of autorizaciones">
+                <td>{{ autorizacion.autorizacionPagoId }}</td>
+                <td>{{ autorizacion.usuarioAutorizador }}</td>
+                <td>{{ autorizacion.nivelAutorizacion }}</td>
+                <td>
+                  <span [class]="claseDecision(autorizacion.decision)">
+                    {{ formatearDecision(autorizacion.decision) }}
+                  </span>
+                </td>
+                <td>
+                  {{
+                    autorizacion.fechaDecision
+                      ? (autorizacion.fechaDecision | date:'dd/MM/yyyy HH:mm')
+                      : 'Pendiente'
+                  }}
+                </td>
+                <td>{{ autorizacion.comentario || 'Sin comentario' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+
     <div class="acciones-detalle">
       <a
         routerLink="/contabilidad/cuentas-por-pagar/programaciones"
@@ -121,9 +181,14 @@
       >
         Volver
       </a>
-      <button type="button" class="btn btn-primary" disabled>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!puedeEnviarAutorizacion"
+        (click)="enviarAutorizacion()"
+      >
         <i class="bi bi-person-check me-1" aria-hidden="true"></i>
-        Enviar a autorización
+        {{ enviandoAutorizacion ? 'Enviando...' : 'Enviar a autorización' }}
       </button>
     </div>
   </ng-container>

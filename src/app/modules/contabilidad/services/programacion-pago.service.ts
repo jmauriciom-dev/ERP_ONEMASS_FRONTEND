@@ -4,6 +4,7 @@ import { Observable, timeout } from 'rxjs';
 
 import { API_CONFIG } from '../../../core/config/api.config';
 import {
+  AutorizacionPago,
   CrearProgramacionPagoRespuesta,
   CrearProgramacionPagoSolicitud,
   ProgramacionPagoDetalle,
@@ -36,5 +37,26 @@ export class ProgramacionPagoService {
     return this.http
       .post<CrearProgramacionPagoRespuesta>(this.url, solicitud)
       .pipe(timeout(60000));
+  }
+
+  enviarAAutorizacion(
+    programacionPagoId: number
+  ): Observable<void> {
+    return this.http
+      .post<void>(
+        `${this.url}/${programacionPagoId}/enviar-autorizacion`,
+        {}
+      )
+      .pipe(timeout(60000));
+  }
+
+  obtenerAutorizaciones(
+    programacionPagoId: number
+  ): Observable<AutorizacionPago[]> {
+    return this.http
+      .get<AutorizacionPago[]>(
+        `${this.url}/${programacionPagoId}/autorizaciones`
+      )
+      .pipe(timeout(30000));
   }
 }
