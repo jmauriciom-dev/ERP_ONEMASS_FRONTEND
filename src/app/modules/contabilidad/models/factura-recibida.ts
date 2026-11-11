@@ -60,3 +60,12 @@ export interface FacturaRecibidaDetalle {
   comprobante: ComprobanteXmlExtraido;
   detalles: DetalleFacturaXml[];
 }
+
+export interface ConfirmarFacturaRecibidaRespuesta {
+  mensaje: string;
+  documentoProveedorRecibidoId: number;
+  comprobanteProveedorId: number;
+  validacionDocumentariaId: number;
+  estadoDocumento: string;
+  resultadoValidacion: string;
+}

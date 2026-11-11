@@ -10,6 +10,7 @@ import {
 } from '../../../core/config/api.config';
 
 import {
+  ConfirmarFacturaRecibidaRespuesta,
   FacturaRecibidaDetalle,
   FacturaRecibidaLista
 } from '../models/factura-recibida';
@@ -42,6 +43,19 @@ export class FacturaRecibidaService {
       )
       .pipe(
         timeout(20000)
+      );
+  }
+
+  confirmarAsociacion(
+    documentoProveedorRecibidoId: number
+  ): Observable<ConfirmarFacturaRecibidaRespuesta> {
+    return this.http
+      .post<ConfirmarFacturaRecibidaRespuesta>(
+        `${this.url}/${documentoProveedorRecibidoId}/confirmar`,
+        undefined
+      )
+      .pipe(
+        timeout(60000)
       );
   }
 }
