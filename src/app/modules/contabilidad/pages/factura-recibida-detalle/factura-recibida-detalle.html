@@ -38,6 +38,14 @@
     {{ mensajeError }}
   </div>
 
+  <div
+    *ngIf="mensajeExito"
+    class="alert alert-success"
+    role="alert"
+  >
+    {{ mensajeExito }}
+  </div>
+
   <!-- Contenido de la factura -->
   <ng-container *ngIf="factura">
     <header class="encabezado-detalle">
@@ -391,14 +399,27 @@
       <button
         type="button"
         class="btn btn-primary"
-        disabled
+        [disabled]="!puedeConfirmarAsociacion"
+        (click)="confirmarAsociacion()"
       >
+        <span
+          *ngIf="confirmandoAsociacion"
+          class="spinner-border spinner-border-sm me-2"
+          role="status"
+          aria-hidden="true"
+        ></span>
+
         <i
+          *ngIf="!confirmandoAsociacion"
           class="bi bi-check2-circle me-2"
           aria-hidden="true"
         ></i>
 
-        Confirmar asociación y enviar a validación
+        {{
+          confirmandoAsociacion
+            ? 'Confirmando...'
+            : 'Confirmar asociación y enviar a validación'
+        }}
       </button>
     </section>
 
