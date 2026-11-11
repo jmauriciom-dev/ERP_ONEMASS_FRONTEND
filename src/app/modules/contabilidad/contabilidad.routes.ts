@@ -27,22 +27,22 @@ export const CONTABILIDAD_ROUTES: Routes = [
   },
 
   {
-  path: 'cuentas-por-pagar/facturas/:id',
-  loadComponent: () =>
-    import(
-      './pages/factura-recibida-detalle/factura-recibida-detalle'
-    ).then(
-      m => m.FacturaRecibidaDetalle
-    ),
-},
-
-  {
-    path: 'cuentas-por-pagar/validaciones',
+    path: 'cuentas-por-pagar/facturas/:id',
     loadComponent: () =>
       import(
-        '../../layout/pages/pantalla-base/pantalla-base'
+        './pages/factura-recibida-detalle/factura-recibida-detalle'
       ).then(
-        m => m.PantallaBase
+        m => m.FacturaRecibidaDetalle
+      ),
+  },
+
+  {
+    path: 'cuentas-por-pagar/validaciones/:id',
+    loadComponent: () =>
+      import(
+        './pages/validacion-tres-vias/validacion-tres-vias'
+      ).then(
+        m => m.ValidacionTresVias
       ),
   },
 
@@ -67,7 +67,7 @@ export const CONTABILIDAD_ROUTES: Routes = [
   },
 
   // =====================================================
-  // RUTA NO ENCONTRADA DEL MÓDULO
+  // RUTA NO ENCONTRADA
   // Siempre debe permanecer al final.
   // =====================================================
 
