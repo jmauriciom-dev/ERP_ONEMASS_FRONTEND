@@ -4,11 +4,11 @@
         <p class="miga">Procesos Operativos > Logística > Gestión de Inventarios</p>
         <div class="titulo-fila">
             <h2>Almacenamiento y Control de Inventarios</h2>
-            <span class="codigo">PO.03</span>
+
         </div>
         <p class="bpmn">Macroproceso diseñado en Bizagi para <strong>Tiendas Mass</strong>.</p>
         </div>
-        
+
         <!-- NUEVO BOTÓN DE RETORNO -->
         <button class="btn btn-outline-success" (click)="volverAAplicaciones()" style="display: flex; align-items: center; gap: 8px;">
         <span style="font-size: 18px;">←</span> Volver a Aplicaciones
@@ -19,7 +19,7 @@
         <!-- ========================================== -->
         <div class="panel apilado" *ngIf="tabActivo === 1">
             <h3>Registro de Ingreso y Asignación Física</h3>
-            
+
             <div class="datos" style="margin-bottom: 0;">
             <div><span>Estado de Recepción</span><strong>Mercadería Verificada</strong></div>
             <div><span>Almacén Destino</span><strong>CEDI / Tienda Local</strong></div>
@@ -27,7 +27,7 @@
             </div>
 
             <form [formGroup]="ubicacionForm" (ngSubmit)="registrarUbicacion()" class="formulario-interno">
-            
+
             <!-- NUEVO: Trazabilidad de la Orden de Compra -->
             <div class="fila-campos" style="margin-top: 0; margin-bottom: 16px;">
                 <div class="campo" style="max-width: 50%;">
@@ -39,7 +39,7 @@
             <div class="fila-campos">
                 <div class="campo">
                 <label>Código de Producto (SKU)<span class="requerido">*</span></label>
-                <input type="text" class="form-control" formControlName="sku" placeholder="Escanee o digite el SKU..." 
+                <input type="text" class="form-control" formControlName="sku" placeholder="Escanee o digite el SKU..."
                         style="text-transform: uppercase;" (input)="formatearSKU($event)">
                 </div>
                 <div class="campo">
@@ -139,10 +139,10 @@
             <td class="num"><strong>{{ item.stockActual }}</strong></td>
             <td>
                 <!-- Cambio 2: Badges de Estado -->
-                <span class="badge" 
+                <span class="badge"
                         [ngClass]="{
-                            'bg-success': item.estado === 'Optimo', 
-                            'bg-warning text-dark': item.estado === 'Próximo a Vencer', 
+                            'bg-success': item.estado === 'Optimo',
+                            'bg-warning text-dark': item.estado === 'Próximo a Vencer',
                             'bg-danger': item.estado === 'Quiebre Stock'
                         }">
                     {{ item.estado }}
@@ -162,7 +162,7 @@
         <h3>Ejecución de Conteos Periódicos y Regularización</h3>
         <span class="badge pendiente" style="font-size: 14px;">Auditoría en Curso 🔒</span>
         </div>
-        
+
         <!-- Dashboard resumen de auditoría -->
         <div class="datos" style="margin-bottom: 16px; border-left-color: var(--color-identidad02);">
         <div>
@@ -209,7 +209,7 @@
                 <input type="number" [(ngModel)]="item.conteoFisico" (input)="calcularDiferencia(i)" min="0" (keypress)="prevenirNegativos($event)">
             </td>
             <td>
-                <span class="badge" 
+                <span class="badge"
                     [ngClass]="item.conteoFisico === null || item.conteoFisico === '' ? 'neutral' : (item.diferencia === 0 ? 'aprobada' : (item.diferencia < 0 ? 'rechazada' : 'cotizacion'))">
                 {{ item.conteoFisico === null || item.conteoFisico === '' ? 'Pendiente' : (item.diferencia > 0 ? '+' : '') + item.diferencia }}
                 </span>
@@ -230,7 +230,7 @@
         <button class="btn btn-outline-success" (click)="exportarActaCSV()" style="margin-right: auto; border-color: var(--exito); color: var(--exito);">
             📥 Exportar Acta a Excel (CSV)
         </button>
-        
+
         <button class="btn btn-primary" (click)="validarDiferencias()">Generar Reporte de Ajuste de Inventario</button>
         </div>
 
@@ -240,7 +240,7 @@
         <p class="nota" style="margin-top: 0; margin-bottom: 20px;">
             Se ha detectado una pérdida total de <strong>S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}</strong> respecto al sistema. Por normativas contables, debe justificar la pérdida antes de actualizar el Kardex.
         </p>
-        
+
         <div class="fila-campos">
             <div class="campo">
             <label>Tipo de Merma Identificada<span class="requerido">*</span></label>

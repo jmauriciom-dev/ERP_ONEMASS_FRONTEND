@@ -205,6 +205,12 @@ export const routes: Routes = [
       (m) => m.CONTABILIDAD_ROUTES
     ),
 },
+{
+  path: 'planeamiento',
+  loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
+  loadChildren: () =>
+    import('./modules/planeamiento/planeamiento.routes').then((m) => m.PLANEAMIENTO_ROUTES),
+},
   {
     path: 'rrhh',
     loadComponent: () =>
@@ -224,5 +230,5 @@ export const routes: Routes = [
   },
 
 
-  
+
 ];

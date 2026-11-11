@@ -88,20 +88,20 @@ export const MENU: AppMenu[] = [
         {
           nombre: 'Gestión de Inventarios',
           opciones: [
-            { 
-              nombre: 'Clasificación y Ubicación', 
-              ruta: '/inventarios/clasificacion', 
-              proceso: 'PO.03' 
+            {
+              nombre: 'Clasificación y Ubicación',
+              ruta: '/inventarios/clasificacion',
+              proceso: 'PO.03'
             },
-            { 
-              nombre: 'Monitor de Kardex', 
-              ruta: '/inventarios/kardex',       
-              proceso: 'PO.03' 
+            {
+              nombre: 'Monitor de Kardex',
+              ruta: '/inventarios/kardex',
+              proceso: 'PO.03'
             },
-            { 
-              nombre: 'Auditoría y Mermas', 
-              ruta: '/inventarios/auditoria',   
-              proceso: 'PO.03' 
+            {
+              nombre: 'Auditoría y Mermas',
+              ruta: '/inventarios/auditoria',
+              proceso: 'PO.03'
             },
           ],
         },
@@ -391,6 +391,19 @@ export const MENU: AppMenu[] = [
           ruta: '/contabilidad/configuracion/motivos-rechazo',
           proceso: 'PA.03',
         },
+      ],
+    },
+  ],
+},
+
+{
+  nombre: 'Planeamiento y Demanda',
+  ruta: '/planeamiento',
+  grupos: [
+    {
+      nombre: 'Control del ciclo',
+      opciones: [
+        { nombre: 'Ciclos de planeamiento', ruta: '/planeamiento/ciclos', proceso: 'PE.01' },
       ],
     },
   ],
