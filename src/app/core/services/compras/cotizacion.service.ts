@@ -4,6 +4,9 @@ import { API_CONFIG } from '../../config/api.config';
 import { Comparativo, SolicitudCotizacion, SolicitudCotizacionLista } from '../../models/compras/cotizacion';
 import { OrdenCompra } from '../../models/compras/orden-compra';
 
+export interface SaldoOrdenLinea { solicitudCotizacionItemId: number; descripcion: string; unidad: string; cantidadTotal: number; cantidadPendiente: number; }
+export interface SaldoOrden { id: number; numero: string; estado: string; tipoCompra: string; lineas: SaldoOrdenLinea[]; }
+
 @Injectable({ providedIn: 'root' })
 export class CotizacionService {
   private readonly http = inject(HttpClient);
@@ -16,5 +19,6 @@ export class CotizacionService {
   seleccionar(id: number, cotizacionId: number, justificacion: string) { return this.http.post<SolicitudCotizacion>(`${this.url}/${id}/seleccionar`, { cotizacionId, justificacion }); }
   aprobar(id: number) { return this.http.post<SolicitudCotizacion>(`${this.url}/${id}/aprobar-comite`, {}); }
   rechazar(id: number, motivo: string) { return this.http.post<SolicitudCotizacion>(`${this.url}/${id}/rechazar-comite`, { motivo }); }
-  generarOrden(id: number, condicionPagoId: number, tipoCambio?: number) { return this.http.post<OrdenCompra>(`${this.url}/${id}/generar-orden-compra`, { condicionPagoId, tipoCambio }); }
+  saldoOrden(id: number) { return this.http.get<SaldoOrden>(`${this.url}/${id}/saldo-orden`); }
+  generarOrden(id: number, condicionPagoId: number, tipoCambio?: number, lineas?: Array<{ solicitudCotizacionItemId: number; cantidad: number }>) { return this.http.post<OrdenCompra>(`${this.url}/${id}/generar-orden-compra`, { condicionPagoId, tipoCambio, lineas }); }
 }
