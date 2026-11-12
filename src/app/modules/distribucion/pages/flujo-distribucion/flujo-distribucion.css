@@ -1,0 +1,31 @@
+:host { display: block; color: var(--texto-primario); }
+.titulo { margin-bottom: 20px; }
+.miga, .bpmn, .nota { color: var(--texto-secundario); font-size: 13px; }
+h2, h3 { color: var(--color-identidad02); }
+h2 { margin: 4px 0; font-size: 24px; }
+h3 { margin: 0 0 12px; font-size: 18px; }
+.tarjeta { background: var(--fondo02); border: 1px solid var(--borde); border-top: 3px solid var(--color-identidad01); border-radius: 8px; padding: 20px; margin: 16px 0; }
+summary { cursor: pointer; font-size: 18px; font-weight: 700; color: var(--color-identidad02); }
+.nuevo > :not(summary) { margin-top: 16px; }
+.campos { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0; }
+.campo { display: flex; flex-direction: column; gap: 6px; min-width: 180px; flex: 1; font-size: 13px; color: var(--texto-secundario); margin: 10px 0; }
+.campo input, .campo select, .campo textarea, .tabla input { font: inherit; padding: 9px; border: 1px solid var(--borde); border-radius: 6px; background: var(--fondo02); color: var(--texto-primario); }
+.tabla-scroll { overflow-x: auto; }
+.tabla { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+.tabla th, .tabla td { padding: 10px; text-align: left; border-bottom: 1px solid var(--borde); }
+.tabla th { color: var(--texto-secundario); font-size: 12px; }
+.tabla input { width: 100px; }
+.barra, .acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.barra .campo { max-width: 230px; }
+button { cursor: pointer; font: inherit; }
+.btn-primario, .btn-secundario { border-radius: 6px; padding: 10px 16px; font-weight: 600; margin: 8px 0; }
+.btn-primario { border: 1px solid var(--color-identidad02); color: white; background: var(--color-identidad02); }
+.btn-secundario { border: 1px solid var(--color-identidad02); color: var(--color-identidad02); background: var(--fondo02); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.accion { background: none; border: 0; color: var(--color-identidad02); text-decoration: underline; font-weight: 600; }
+.badge { border-radius: 20px; padding: 5px 10px; background: #f0effa; color: var(--color-identidad02); font-size: 12px; font-weight: 700; }
+.mensaje { padding: 12px; border-radius: 6px; font-size: 14px; margin: 12px 0; }
+.mensaje.error { background: #fdecec; color: var(--peligro); }
+.mensaje.exito { background: #e8f5e9; color: var(--exito); }
+.mensaje.aviso { background: #fff4db; color: #b45309; }
+@media (max-width: 700px) { .campos { display: block; } .barra { align-items: start; } }
