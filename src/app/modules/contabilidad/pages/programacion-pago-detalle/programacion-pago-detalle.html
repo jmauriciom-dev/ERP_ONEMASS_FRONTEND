@@ -22,6 +22,14 @@
     {{ mensajeExito }}
   </div>
 
+  <div
+    *ngIf="mensajeExitoDecision"
+    class="alert alert-success"
+    role="alert"
+  >
+    {{ mensajeExitoDecision }}
+  </div>
+
   <section *ngIf="!cargando && noEncontrada" class="estado-panel">
     <i class="bi bi-search estado-panel__icono" aria-hidden="true"></i>
     <h2>Programación no encontrada</h2>
@@ -147,6 +155,7 @@
                 <th>Decisión</th>
                 <th>Fecha de decisión</th>
                 <th>Comentario</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -167,10 +176,120 @@
                   }}
                 </td>
                 <td>{{ autorizacion.comentario || 'Sin comentario' }}</td>
+                <td>
+                  <div
+                    *ngIf="puedeDecidir(autorizacion)"
+                    class="d-flex flex-wrap gap-2"
+                  >
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-success"
+                      [disabled]="decidiendoAutorizacion"
+                      (click)="seleccionarDecision(autorizacion, 'Aprobada')"
+                    >
+                      Aprobar
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-danger"
+                      [disabled]="decidiendoAutorizacion"
+                      (click)="seleccionarDecision(autorizacion, 'Rechazada')"
+                    >
+                      Rechazar
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-warning"
+                      [disabled]="decidiendoAutorizacion"
+                      (click)="seleccionarDecision(autorizacion, 'Observada')"
+                    >
+                      Observar
+                    </button>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
+
+        <section
+          *ngIf="autorizacionSeleccionada && decisionSeleccionada"
+          class="panel-decision mt-4"
+        >
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+              <h3 class="h6 fw-bold mb-1">Registrar decisión</h3>
+              <p class="text-secondary mb-0">
+                Autorización #{{ autorizacionSeleccionada.autorizacionPagoId }}
+              </p>
+            </div>
+            <span [class]="claseDecision(decisionSeleccionada)">
+              {{ nombreDecision(decisionSeleccionada) }}
+            </span>
+          </div>
+
+          <div
+            *ngIf="mensajeErrorDecision"
+            class="alert alert-danger mt-3 mb-3"
+            role="alert"
+          >
+            {{ mensajeErrorDecision }}
+          </div>
+
+          <label
+            class="form-label fw-semibold mt-3"
+            for="comentarioDecision"
+          >
+            Comentario
+          </label>
+          <textarea
+            id="comentarioDecision"
+            class="form-control"
+            rows="4"
+            maxlength="500"
+            [(ngModel)]="comentarioDecision"
+            [disabled]="decidiendoAutorizacion"
+          ></textarea>
+          <div class="d-flex justify-content-between text-secondary small mt-1">
+            <span>
+              {{
+                decisionSeleccionada === 'Aprobada'
+                  ? 'Opcional'
+                  : 'Obligatorio para esta decisión'
+              }}
+            </span>
+            <span>{{ comentarioDecision.length }} / 500</span>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-3">
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              [disabled]="decidiendoAutorizacion"
+              (click)="cancelarDecision()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="decidiendoAutorizacion"
+              (click)="confirmarDecision()"
+            >
+              <span
+                *ngIf="decidiendoAutorizacion"
+                class="spinner-border spinner-border-sm me-2"
+                role="status"
+                aria-hidden="true"
+              ></span>
+              {{
+                decidiendoAutorizacion
+                  ? 'Procesando decisión...'
+                  : 'Confirmar decisión'
+              }}
+            </button>
+          </div>
+        </section>
       </div>
     </article>
 

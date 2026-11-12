@@ -7,6 +7,8 @@ import {
   AutorizacionPago,
   CrearProgramacionPagoRespuesta,
   CrearProgramacionPagoSolicitud,
+  DecidirAutorizacionPagoSolicitud,
+  DecisionAutorizacionPagoRespuesta,
   ProgramacionPagoDetalle,
   ProgramacionPagoLista
 } from '../models/programacion-pago';
@@ -58,5 +60,19 @@ export class ProgramacionPagoService {
         `${this.url}/${programacionPagoId}/autorizaciones`
       )
       .pipe(timeout(30000));
+  }
+
+  decidirAutorizacion(
+    programacionPagoId: number,
+    autorizacionPagoId: number,
+    solicitud: DecidirAutorizacionPagoSolicitud
+  ): Observable<DecisionAutorizacionPagoRespuesta> {
+    return this.http
+      .patch<DecisionAutorizacionPagoRespuesta>(
+        `${this.url}/${programacionPagoId}/autorizaciones/` +
+          `${autorizacionPagoId}/decision`,
+        solicitud
+      )
+      .pipe(timeout(60000));
   }
 }
