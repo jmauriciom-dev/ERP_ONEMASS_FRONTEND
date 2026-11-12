@@ -10,6 +10,7 @@ import {
 import { CatalogosService } from '../../../../core/services/compras/catalogos.service';
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
+import { abrirDocumentoCompras, imprimirSolicitudPedido } from '../../../../core/utils/imprimir-compras';
 
 type TipoSolicitud = 'MATERIAL' | 'SERVICIO';
 
@@ -230,5 +231,14 @@ export class SolicitudPedido implements OnInit {
     this.itemSel.set('');
     this.cantidad.set(null);
     this.lineas.set([]);
+  }
+
+  imprimir(solicitud: SolicitudPedidoModelo): void {
+    const ventana = abrirDocumentoCompras();
+    if (!ventana) {
+      this.error.set('Permite las ventanas emergentes para imprimir la solicitud.');
+      return;
+    }
+    imprimirSolicitudPedido(solicitud, ventana);
   }
 }
