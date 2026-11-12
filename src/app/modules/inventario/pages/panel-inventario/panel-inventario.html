@@ -1,12 +1,12 @@
 <div class="contenedor-erp">
-    <div class="titulo" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
+    <div class="titulo" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
         <div>
-            <p class="miga">Procesos Operativos > Logística > Gestión de Inventarios</p>
+            <p class="miga">Procesos Operativos > Logística y Finanzas > Gestión de Inventarios, Costos y Activos Fijos</p>
             <div class="titulo-fila">
-                <h2>Almacenamiento y Control de Inventarios</h2>
+                <h2>Almacenamiento, Kardex Valorizado y Activos Fijos</h2>
                 <span class="codigo">PO.03</span>
             </div>
-            <p class="bpmn">Macroproceso diseñado en Bizagi para <strong>Tiendas Mass</strong> (Cumplimiento SUNAT - Costo Promedio Ponderado).</p>
+            <p class="bpmn">Macroproceso diseñado en Bizagi para <strong>Tiendas Mass</strong> (Cumplimiento SUNAT - NIC 2 / NIC 16).</p>
         </div>
 
         <button class="btn btn-outline-success" (click)="volverAAplicaciones()" style="display: flex; align-items: center; gap: 8px;">
@@ -33,7 +33,7 @@
 
         <form [formGroup]="ubicacionForm" (ngSubmit)="registrarUbicacion()" class="formulario-interno">
 
-            <!-- TRAZABILIDAD AUTOMÁTICA SIN REDIGITAR (Requisito del Profesor) -->
+            <!-- TRAZABILIDAD AUTOMÁTICA SIN REDIGITAR -->
             <div class="fila-campos" style="margin-top: 0; margin-bottom: 16px; background: #F0F9FF; padding: 12px; border-radius: 8px; border-left: 4px solid #0284C7;">
                 <div class="campo" style="width: 100%;">
                     <label>🔗 Jalar Documento Previo Aprobado (Orden de Compra / Recepción Conforme)</label>
@@ -54,7 +54,7 @@
                 <div class="campo">
                     <label>Código de Producto (SKU)<span class="requerido">*</span></label>
                     <input type="text" class="form-control" formControlName="sku" placeholder="Escanee o digite el SKU..."
-                           style="text-transform: uppercase;" (input)="formatearSKU($event)">
+                            style="text-transform: uppercase;" (input)="formatearSKU($event)">
                 </div>
             </div>
 
@@ -143,7 +143,7 @@
             </div>
         </div>
 
-        <div style="overflow-x: auto;">
+        <div class="tabla-con-scroll">
             <table class="table table-striped table-hover table-bordered" style="font-size: 13px; vertical-align: middle;">
                 <thead style="background: #1E293B; color: #ffffff;">
                     <tr>
@@ -312,6 +312,186 @@
                     Autorizar Salida por Merma e Imprimir Vale PDF
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- TAB 4: SUBMÓDULO DE ACTIVOS FIJOS (ALTA, CAPITALIZACIÓN, DEPRECIACIÓN) -->
+    <!-- ====================================================================== -->
+    <div class="panel apilado" *ngIf="tabActivo === 4">
+        <div class="titulo-fila" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h3>Control Patrimonial y Activos Fijos (NIC 16 / SUNAT)</h3>
+                <small style="color: #64748B;">Contrato 1: El Activo Fijo es independiente de Producto y nace tras la recepción conforme y validación financiera.</small>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="btn btn-warning" (click)="ejecutarDepreciacionMensual()">
+                    📉 Ejecutar Depreciación Mensual (Línea Recta)
+                </button>
+                <button class="btn btn-outline-dark" (click)="imprimirReporteActivosFijosPDF()">
+                    🖨️ Exportar Padrón Patrimonial (PDF)
+                </button>
+            </div>
+        </div>
+
+        <!-- KPIs Financieros de Activos Fijos -->
+        <div class="datos" style="margin-bottom: 20px;">
+            <div>
+                <span>Total Activos Registrados</span>
+                <strong>{{ listaActivosFijos.length }} Bienes Patrimoniales</strong>
+            </div>
+            <div>
+                <span>Valor Histórico de Adquisición</span>
+                <strong>S/ {{ totalValorAdquisicionActivos | number:'1.2-2' }}</strong>
+            </div>
+            <div>
+                <span>Valor Neto en Libros (Actual)</span>
+                <strong style="color: #0284C7;">S/ {{ totalValorNetoActivos | number:'1.2-2' }}</strong>
+            </div>
+        </div>
+
+        <!-- Formulario de Alta desde Recepción Candidata a Capitalización -->
+        <form [formGroup]="activoFijoForm" (ngSubmit)="registrarAltaActivoFijo()" class="formulario-interno" style="background: #F8FAFC; padding: 18px; border-radius: 8px; border: 1px solid #CBD5E1; margin-bottom: 24px;">
+            <h4 style="margin-top: 0; margin-bottom: 12px; color: #1E3A8A;">➕ Alta de Ficha de Activo Fijo (Desde Compra / Recepción Capitalizable)</h4>
+
+            <div class="fila-campos" style="margin-top: 0; margin-bottom: 14px; background: #EFF6FF; padding: 10px; border-radius: 6px; border-left: 4px solid #2563EB;">
+                <div class="campo" style="width: 100%;">
+                    <label>🔗 Jalar Compra de Activo Fijo Recibida (Conformidad de Recepción - Jhonatan)</label>
+                    <select class="form-control" (change)="seleccionarRecepcionCapitalizable($event)" style="background: #ffffff; font-weight: 600;">
+                        <option value="">-- Seleccione una Recepción / OC de Activo Fijo para cargar sus datos --</option>
+                        <option *ngFor="let cand of recepcionesCandidatasActivo; let idx = index" [value]="idx">
+                            {{ cand.documentoOrigen }} | {{ cand.nombre }} - Marca {{ cand.marca }} (Valor: S/ {{ cand.valorAdquisicion | number:'1.2-2' }})
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="fila-campos">
+                <div class="campo">
+                    <label>Nombre / Descripción del Bien Patrimonial<span class="requerido">*</span></label>
+                    <input type="text" formControlName="nombre" placeholder="Ej. Cámara Frigorífica Industrial 500L">
+                </div>
+                <div class="campo">
+                    <label>Clase de Activo Contable (Tasa SUNAT)<span class="requerido">*</span></label>
+                    <select formControlName="claseActivoId" style="background: #ffffff;">
+                        <option [ngValue]="1">Equipos de Refrigeración y Cámaras Frío (10% Anual - 120 meses)</option>
+                        <option [ngValue]="2">Equipos de Cómputo y Terminales POS (25% Anual - 48 meses)</option>
+                        <option [ngValue]="3">Racks Metálicos, Góndolas y Mobiliario (10% Anual - 120 meses)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="fila-campos">
+                <div class="campo">
+                    <label>Marca / Modelo / Serie<span class="requerido">*</span></label>
+                    <input type="text" formControlName="marca" placeholder="Ej. Coldex / CF-500">
+                </div>
+                <div class="campo">
+                    <label>Documento Origen (OC / Recepción)<span class="requerido">*</span></label>
+                    <input type="text" formControlName="documentoOrigen" placeholder="Ej. OC-2026-0120 / REC-0045" style="text-transform: uppercase;">
+                </div>
+            </div>
+
+            <div class="fila-campos">
+                <div class="campo">
+                    <label>Custodio Responsable<span class="requerido">*</span></label>
+                    <input type="text" formControlName="custodioResponsable" placeholder="Ej. Jefe de Tienda Huacho">
+                </div>
+                <div class="campo">
+                    <label>Sede / Ubicación Asignada<span class="requerido">*</span></label>
+                    <input type="text" formControlName="areaUbicacion" placeholder="Ej. Área de Congelados - Tienda Mass">
+                </div>
+            </div>
+
+            <div class="fila-campos">
+                <div class="campo">
+                    <label>Valor de Adquisición (S/)<span class="requerido">*</span></label>
+                    <input type="number" step="0.01" formControlName="valorAdquisicion" min="1">
+                </div>
+                <div class="campo">
+                    <label>Valor Residual Estimado (S/)</label>
+                    <input type="number" step="0.01" formControlName="valorResidual" min="0">
+                </div>
+            </div>
+
+            <div class="mensaje exito" *ngIf="mensajeActivoFijo" style="margin-top: 12px;">
+                {{ mensajeActivoFijo }}
+            </div>
+
+            <div style="margin-top: 14px;">
+                <button type="submit" class="btn btn-primary" [disabled]="activoFijoForm.invalid">
+                    Registrar Ficha de Activo Fijo
+                </button>
+            </div>
+        </form>
+
+        <!-- Tabla de Ficha de Activos Fijos -->
+        <div class="tabla-con-scroll">
+            <table class="table table-striped table-hover table-bordered" style="font-size: 13px; vertical-align: middle;">
+                <thead style="background: #1E293B; color: #ffffff;">
+                    <tr>
+                        <th>CÓD. PATRIMONIAL</th>
+                        <th>ACTIVO FIJO / CLASE</th>
+                        <th>DOC. ORIGEN</th>
+                        <th>UBICACIÓN Y CUSTODIO</th>
+                        <th class="num">VALOR ADQ. (S/)</th>
+                        <th class="num">DEPREC. ACUM. (S/)</th>
+                        <th class="num">VALOR NETO LIBROS (S/)</th>
+                        <th>ESTADO</th>
+                        <th>OPERACIONES</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let af of listaActivosFijos">
+                        <td><strong>{{ af.codigoPatrimonial }}</strong></td>
+                        <td>
+                            <strong>{{ af.nombre }}</strong><br>
+                            <small style="color: #64748B;">{{ af.claseActivo }} ({{ af.tasaAnual }}% anual)</small>
+                        </td>
+                        <td>{{ af.documentoOrigen }}</td>
+                        <td>
+                            <strong>{{ af.areaUbicacion }}</strong><br>
+                            <small>👤 {{ af.custodio }}</small>
+                        </td>
+                        <td class="num">S/ {{ af.valorAdquisicion | number:'1.2-2' }}</td>
+                        <td class="num" style="color: #DC2626;">S/ {{ af.depreciacionAcumulada | number:'1.2-2' }}</td>
+                        <td class="num"><strong>S/ {{ af.valorNetoLibros | number:'1.2-2' }}</strong></td>
+                        <td>
+                            <span class="badge"
+                                    [ngClass]="{
+                                    'bg-warning text-dark': af.estado === 'PENDIENTE_CAPITALIZAR',
+                                    'bg-success': af.estado === 'ACTIVO',
+                                    'bg-secondary': af.estado === 'DEPRECIADO_TOTAL',
+                                    'bg-danger': af.estado === 'DADO_DE_BAJA'
+                                    }">
+                                {{ af.estado }}
+                            </span>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                                <button *ngIf="af.estado === 'PENDIENTE_CAPITALIZAR'"
+                                        class="btn btn-sm btn-success"
+                                        (click)="capitalizarActivoFijo(af)"
+                                        title="Validar financieramente e iniciar depreciación">
+                                    ✅ Capitalizar
+                                </button>
+                                <button *ngIf="af.estado !== 'DADO_DE_BAJA'"
+                                        class="btn btn-sm btn-outline-primary"
+                                        (click)="transferirCustodioActivo(af)"
+                                        title="Transferir de sede o custodio">
+                                    🔄 Transferir
+                                </button>
+                                <button *ngIf="af.estado !== 'DADO_DE_BAJA'"
+                                        class="btn btn-sm btn-outline-danger"
+                                        (click)="darDeBajaActivoFijo(af)"
+                                        title="Dar de baja por obsolescencia o siniestro">
+                                    🗑️ Baja
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
