@@ -103,6 +103,11 @@ export const MENU: AppMenu[] = [
               ruta: '/inventarios/auditoria',
               proceso: 'PO.03'
             },
+            {
+              nombre: 'Control de Activos Fijos', // NUEVA OPCIÓN AGREGADA
+              ruta: '/inventarios/activos',
+              proceso: 'PO.03'
+            },
           ],
         },
       {

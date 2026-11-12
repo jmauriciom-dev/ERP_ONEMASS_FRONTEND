@@ -3,7 +3,7 @@
 
 body {
   margin: 0;
-  font-family:
+  font-family: 'Segoe UI', Arial, sans-serif;
   background: var(--fondo01);
 }
 
@@ -15,6 +15,11 @@ body {
   border-bottom: 1px solid var(--borde);
   padding: 10px 24px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  
+  /* --- NUEVO: Fija la barra blanca de ONEMASS arriba --- */
+  position: sticky;
+  top: 0;
+  z-index: 1050;
 }
 
 .app-header__brand {

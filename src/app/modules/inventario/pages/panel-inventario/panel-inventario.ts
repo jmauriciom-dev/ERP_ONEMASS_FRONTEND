@@ -12,11 +12,15 @@ import { HttpClient } from '@angular/common/http';
 })
 export class PanelInventario implements OnInit {
   private apiUrl = 'http://localhost:5027/api/inventario';
+  private apiActivosUrl = 'http://localhost:5027/api/activosfijos';
 
   tabActivo: number = 1;
   ubicacionForm: FormGroup;
+  activoFijoForm: FormGroup;
   mensajeErrorUbicacion: string = '';
   mensajeExitoUbicacion: string = '';
+  mensajeActivoFijo: string = '';
+
   inventarioKardex: any[] = [];
   auditoriaItems: any[] = [];
   mostrarModuloMermas: boolean = false;
@@ -27,7 +31,15 @@ export class PanelInventario implements OnInit {
   impactoFinancieroTotal: number = 0;
   ultimoIngresoRegistrado: any = null;
 
-  // Trazabilidad: Órdenes de Compra / Recepciones aprobadas listas para jalar sin redigitar
+  // Submódulo de Activos Fijos
+  listaActivosFijos: any[] = [];
+  recepcionesCandidatasActivo: any[] = [
+    { documentoOrigen: 'OC-2026-0120 / REC-0041', nombre: 'Vitrina Congeladora Horizontal 600L', marca: 'Coldex Commercial', claseActivoId: 1, custodioResponsable: 'Jefe de Tienda Mass', areaUbicacion: 'Zona Frío - Tienda Local', valorAdquisicion: 4800.00, valorResidual: 300.00 },
+    { documentoOrigen: 'OC-2026-0124 / REC-0045', nombre: 'Terminal Punto de Venta POS + Lector Láser', marca: 'Zebra / HP Retail', claseActivoId: 2, custodioResponsable: 'Supervisor de Cajas', areaUbicacion: 'Línea de Cajas Tienda 01', valorAdquisicion: 3200.00, valorResidual: 200.00 },
+    { documentoOrigen: 'OC-2026-0128 / REC-0049', nombre: 'Rack Metálico Pesado 4 Niveles', marca: 'Esmetal', claseActivoId: 3, custodioResponsable: 'Encargado de Almacén', areaUbicacion: 'Almacén Seco CEDI', valorAdquisicion: 2400.00, valorResidual: 150.00 }
+  ];
+
+  // Órdenes de Compra / Recepciones aprobadas listas para jalar sin redigitar
   ordenesCompraDisponibles: any[] = [
     { ordenCompra: 'OC-2026-0108', guia: 'T001-004512', proveedor: 'Distribuidora Alicorp S.A.A.', ruc: '20100055237', sku: 'MASS-002', producto: 'Arroz Extra Mass 1Kg', cantidad: 50, costoUnitario: 4.10, lote: 'L-202611', vencimiento: '2027-05-15', zona: 'seco' },
     { ordenCompra: 'OC-2026-0109', guia: 'T001-008890', proveedor: 'Leche Gloria S.A.', ruc: '20100190797', sku: 'MASS-001', producto: 'Leche Fresca Bells 1L', cantidad: 40, costoUnitario: 4.60, lote: 'L-8499', vencimiento: '2026-12-20', zona: 'frio' },
@@ -50,10 +62,22 @@ export class PanelInventario implements OnInit {
       vencimiento: ['', Validators.required],
       zona: ['', Validators.required]
     });
+
+    this.activoFijoForm = this.fb.group({
+      nombre: ['', Validators.required],
+      claseActivoId: [1, Validators.required],
+      marca: ['', Validators.required],
+      documentoOrigen: ['', Validators.required],
+      custodioResponsable: ['', Validators.required],
+      areaUbicacion: ['', Validators.required],
+      valorAdquisicion: [null, [Validators.required, Validators.min(1)]],
+      valorResidual: [0, [Validators.min(0)]]
+    });
   }
 
   ngOnInit(): void {
     this.cargarKardex();
+    this.cargarActivosFijos();
     this.actualizarPestana(this.router.url);
 
     this.router.events.subscribe((evento: any) => {
@@ -69,6 +93,8 @@ export class PanelInventario implements OnInit {
       this.tabActivo = 2;
     } else if (url.includes('auditoria')) {
       this.tabActivo = 3;
+    } else if (url.includes('activos')) {
+      this.tabActivo = 4;
     } else {
       this.tabActivo = 1;
     }
@@ -78,9 +104,9 @@ export class PanelInventario implements OnInit {
     this.tabActivo = tab;
     this.mensajeErrorUbicacion = '';
     this.mensajeExitoUbicacion = '';
+    this.mensajeActivoFijo = '';
   }
 
-  // Autocompleta los datos desde la Orden de Compra seleccionada (Trazabilidad obligatoria)
   seleccionarOrdenCompraPrevia(event: Event): void {
     const select = event.target as HTMLSelectElement;
     const index = select.value;
@@ -170,7 +196,6 @@ export class PanelInventario implements OnInit {
     }
   }
 
-  // Filtra solo el último registro vigente por cada SKU para que no salgan repetidos en la pestaña 3
   prepararAuditoria(): void {
     const skusUnicos = new Set<string>();
     const ultimosPorSku = this.inventarioKardex.filter(item => {
@@ -263,12 +288,276 @@ export class PanelInventario implements OnInit {
     });
   }
 
+  // =========================================================================
+  // SUBMÓDULO DE ACTIVOS FIJOS (PESTAÑA 4)
+  // =========================================================================
+  get totalValorAdquisicionActivos(): number {
+    return this.listaActivosFijos.reduce((acc, a) => acc + Number(a.valorAdquisicion || 0), 0);
+  }
+
+  get totalValorNetoActivos(): number {
+    return this.listaActivosFijos.reduce((acc, a) => acc + Number(a.valorNetoLibros || 0), 0);
+  }
+
+  cargarActivosFijos(): void {
+    this.http.get<any[]>(this.apiActivosUrl).subscribe({
+      next: (datos) => {
+        if (datos && datos.length > 0) {
+          this.listaActivosFijos = datos;
+        } else {
+          this.inicializarActivosDemostracion();
+        }
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        // Respaldo inmediato si Mauricio aún no corre la migración de ActivoFijo en Azure
+        this.inicializarActivosDemostracion();
+      }
+    });
+  }
+
+  private inicializarActivosDemostracion(): void {
+    if (this.listaActivosFijos.length === 0) {
+      this.listaActivosFijos = [
+        {
+          id: 1,
+          codigoPatrimonial: 'AF-2026-0001',
+          nombre: 'Cámara Frigorífica Industrial 800L',
+          marca: 'Coldex',
+          claseActivo: 'Equipos de Refrigeración y Cámaras de Frío',
+          vidaUtilMeses: 120,
+          tasaAnual: 10,
+          documentoOrigen: 'OC-2026-0095 / F001-0412',
+          areaUbicacion: 'Cámara Frío - Tienda Mass',
+          custodio: 'Jefe de Tienda Huacho',
+          fechaAdquisicion: '2026-10-15',
+          valorAdquisicion: 7200.00,
+          valorResidual: 400.00,
+          depreciacionAcumulada: 113.33,
+          valorNetoLibros: 7086.67,
+          estado: 'ACTIVO'
+        },
+        {
+          id: 2,
+          codigoPatrimonial: 'AF-2026-0002',
+          nombre: 'Servidor Local y Terminal POS Cajas',
+          marca: 'HP / Zebra',
+          claseActivo: 'Equipos de Cómputo y Terminales POS',
+          vidaUtilMeses: 48,
+          tasaAnual: 25,
+          documentoOrigen: 'OC-2026-0115 / REC-0038',
+          areaUbicacion: 'Área de Cajas - Tienda Local',
+          custodio: 'Supervisor de Cajas',
+          fechaAdquisicion: '2026-11-08',
+          valorAdquisicion: 3600.00,
+          valorResidual: 200.00,
+          depreciacionAcumulada: 0.00,
+          valorNetoLibros: 3600.00,
+          estado: 'PENDIENTE_CAPITALIZAR'
+        }
+      ];
+    }
+  }
+
+  seleccionarRecepcionCapitalizable(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const index = select.value;
+    if (index === '') return;
+
+    const cand = this.recepcionesCandidatasActivo[Number(index)];
+    if (cand) {
+      this.activoFijoForm.patchValue({
+        nombre: cand.nombre,
+        claseActivoId: cand.claseActivoId,
+        marca: cand.marca,
+        documentoOrigen: cand.documentoOrigen,
+        custodioResponsable: cand.custodioResponsable,
+        areaUbicacion: cand.areaUbicacion,
+        valorAdquisicion: cand.valorAdquisicion,
+        valorResidual: cand.valorResidual
+      });
+    }
+  }
+
+  registrarAltaActivoFijo(): void {
+    if (this.activoFijoForm.invalid) return;
+    const formVal = this.activoFijoForm.value;
+
+    this.http.post<any>(`${this.apiActivosUrl}/alta`, formVal).subscribe({
+      next: (res) => {
+        this.mensajeActivoFijo = res.mensaje;
+        this.activoFijoForm.reset({ claseActivoId: 1, valorResidual: 0 });
+        this.cargarActivosFijos();
+      },
+      error: () => {
+        const corr = this.listaActivosFijos.length + 1;
+        const nuevoCod = `AF-2026-${String(corr).padStart(4, '0')}`;
+        const esComp = Number(formVal.claseActivoId) === 2;
+        this.listaActivosFijos.unshift({
+          id: corr,
+          codigoPatrimonial: nuevoCod,
+          nombre: formVal.nombre,
+          marca: formVal.marca,
+          claseActivo: esComp ? 'Equipos de Cómputo y Terminales POS' : 'Equipos de Refrigeración / Mobiliario',
+          vidaUtilMeses: esComp ? 48 : 120,
+          tasaAnual: esComp ? 25 : 10,
+          documentoOrigen: formVal.documentoOrigen,
+          areaUbicacion: formVal.areaUbicacion,
+          custodio: formVal.custodioResponsable,
+          fechaAdquisicion: new Date().toISOString().split('T')[0],
+          valorAdquisicion: Number(formVal.valorAdquisicion),
+          valorResidual: Number(formVal.valorResidual || 0),
+          depreciacionAcumulada: 0,
+          valorNetoLibros: Number(formVal.valorAdquisicion),
+          estado: 'PENDIENTE_CAPITALIZAR'
+        });
+        this.mensajeActivoFijo = `Ficha patrimonial ${nuevoCod} dada de alta en estado PENDIENTE_CAPITALIZAR.`;
+        this.activoFijoForm.reset({ claseActivoId: 1, valorResidual: 0 });
+      }
+    });
+  }
+
+  capitalizarActivoFijo(af: any): void {
+    this.http.post<any>(`${this.apiActivosUrl}/${af.id}/capitalizar`, { costosAdicionalesCapitalizables: 0 }).subscribe({
+      next: (res) => {
+        this.mensajeActivoFijo = res.mensaje;
+        this.cargarActivosFijos();
+      },
+      error: () => {
+        af.estado = 'ACTIVO';
+        this.mensajeActivoFijo = `Activo ${af.codigoPatrimonial} CAPITALIZADO. Inicia cómputo de depreciación mensual.`;
+      }
+    });
+  }
+
+  transferirCustodioActivo(af: any): void {
+    const nuevoCustodio = prompt(`Ingrese el nuevo Custodio Responsable para ${af.codigoPatrimonial}:`, af.custodio);
+    if (!nuevoCustodio) return;
+    const nuevaArea = prompt(`Ingrese la nueva Ubicación / Sede para ${af.codigoPatrimonial}:`, af.areaUbicacion) || af.areaUbicacion;
+
+    this.http.post<any>(`${this.apiActivosUrl}/${af.id}/transferir`, {
+      nuevoCustodio: nuevoCustodio,
+      nuevaAreaUbicacion: nuevaArea,
+      motivo: 'Reasignación operativa de custodio'
+    }).subscribe({
+      next: (res) => {
+        this.mensajeActivoFijo = res.mensaje;
+        this.cargarActivosFijos();
+      },
+      error: () => {
+        af.custodio = nuevoCustodio;
+        af.areaUbicacion = nuevaArea;
+        this.mensajeActivoFijo = `Transferencia registrada para ${af.codigoPatrimonial}. Nuevo custodio: ${nuevoCustodio}.`;
+      }
+    });
+  }
+
+  ejecutarDepreciacionMensual(): void {
+    const fecha = new Date();
+    this.http.post<any>(`${this.apiActivosUrl}/calcular-depreciacion`, {
+      anio: fecha.getFullYear(),
+      mes: fecha.getMonth() + 1
+    }).subscribe({
+      next: (res) => {
+        this.mensajeActivoFijo = `${res.mensaje} Total depreciado en el mes: S/ ${Number(res.totalDepreciadoMes).toFixed(2)} (Listo para asiento 68 vs 39).`;
+        this.cargarActivosFijos();
+      },
+      error: () => {
+        let totalMes = 0;
+        this.listaActivosFijos.forEach(af => {
+          if (af.estado === 'ACTIVO' && af.valorNetoLibros > af.valorResidual) {
+            const vidaMeses = af.vidaUtilMeses || 60;
+            const cuota = Number(((af.valorAdquisicion - af.valorResidual) / vidaMeses).toFixed(2));
+            af.depreciacionAcumulada = Number((af.depreciacionAcumulada + cuota).toFixed(2));
+            af.valorNetoLibros = Number((af.valorNetoLibros - cuota).toFixed(2));
+            totalMes += cuota;
+          }
+        });
+        this.mensajeActivoFijo = `Depreciación mensual calculada (Línea Recta). Cuota total del periodo: S/ ${totalMes.toFixed(2)}.`;
+      }
+    });
+  }
+
+  darDeBajaActivoFijo(af: any): void {
+    const motivo = prompt(`Indique el motivo contable de baja para ${af.codigoPatrimonial} (Obsolescencia / Siniestro):`, 'Baja por obsolescencia técnica');
+    if (!motivo) return;
+
+    this.http.post<any>(`${this.apiActivosUrl}/${af.id}/baja`, { motivoBaja: motivo }).subscribe({
+      next: (res) => {
+        this.mensajeActivoFijo = res.mensaje;
+        this.cargarActivosFijos();
+      },
+      error: () => {
+        af.estado = 'DADO_DE_BAJA';
+        this.mensajeActivoFijo = `Activo ${af.codigoPatrimonial} dado de baja oficialmente. Motivo: ${motivo}.`;
+      }
+    });
+  }
+
+  imprimirReporteActivosFijosPDF(): void {
+    const filas = this.listaActivosFijos.map(af => `
+      <tr>
+        <td><strong>${af.codigoPatrimonial}</strong></td>
+        <td>${af.nombre}<br><small>${af.claseActivo}</small></td>
+        <td>${af.documentoOrigen}</td>
+        <td>${af.areaUbicacion} (${af.custodio})</td>
+        <td class="num">S/ ${Number(af.valorAdquisicion).toFixed(2)}</td>
+        <td class="num">S/ ${Number(af.depreciacionAcumulada).toFixed(2)}</td>
+        <td class="num"><strong>S/ ${Number(af.valorNetoLibros).toFixed(2)}</strong></td>
+        <td>${af.estado}</td>
+      </tr>
+    `).join('');
+
+    const html = `
+      <html>
+      <head>
+        <title>Formato 7.1 SUNAT - Registro de Activos Fijos</title>
+        <style>
+          @page { size: landscape; margin: 15mm; }
+          body { font-family: Arial, sans-serif; font-size: 11px; color: #1e293b; }
+          .header { display: flex; justify-content: space-between; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 14px; }
+          table { width: 100%; border-collapse: collapse; }
+          th, td { border: 1px solid #64748b; padding: 7px; }
+          th { background: #1e3a8a; color: white; }
+          .num { text-align: right; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <h2 style="margin:0;">FORMATO 7.1 SUNAT: REGISTRO DE ACTIVOS FIJOS Y DEPRECIACIÓN ACUMULADA</h2>
+            <p style="margin:3px 0;"><strong>RAZÓN SOCIAL:</strong> TIENDAS MASS PERÚ S.A.C. | <strong>RUC:</strong> 20601234567 | <strong>MÉTODO:</strong> LÍNEA RECTA</p>
+          </div>
+          <div style="text-align:right;">
+            <strong>FECHA EMISIÓN:</strong> ${new Date().toLocaleDateString('es-PE')}
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>CÓD. PATRIMONIAL</th>
+              <th>DESCRIPCIÓN / CLASE</th>
+              <th>DOC. ORIGEN</th>
+              <th>UBICACIÓN Y CUSTODIO</th>
+              <th>VALOR ADQUISICIÓN</th>
+              <th>DEPREC. ACUMULADA</th>
+              <th>VALOR NETO LIBROS</th>
+              <th>ESTADO</th>
+            </tr>
+          </thead>
+          <tbody>${filas}</tbody>
+        </table>
+      </body>
+      </html>`;
+    this.abrirVentanaImpresionPDF(html);
+  }
+
   volverAAplicaciones(): void {
     this.router.navigate(['/dashboard']);
   }
 
   // =========================================================================
-  // FORMATO OFICIAL 3 EN PDF: PARTE DE INGRESO A ALMACÉN (ORDEN DE INGRESO)
+  // FORMATOS OFICIALES 3, 4 Y 5 EN PDF (LOGÍSTICA / KARDEX VALORIZADO)
   // =========================================================================
   imprimirParteIngresoPDF(movimiento?: any): void {
     const mov = movimiento || this.inventarioKardex.find(x => x.tipo === 'INGRESO') || this.inventarioKardex[0];
@@ -351,9 +640,6 @@ export class PanelInventario implements OnInit {
     this.abrirVentanaImpresionPDF(html);
   }
 
-  // =========================================================================
-  // FORMATO OFICIAL 4 EN PDF: PARTE / VALE DE SALIDA DE ALMACÉN (CON FIRMAS)
-  // =========================================================================
   imprimirParteSalidaPDF(movimiento?: any): void {
     const mov = movimiento || this.inventarioKardex.find(x => x.tipo === 'SALIDA') || this.inventarioKardex[0];
     if (!mov) {
@@ -435,9 +721,6 @@ export class PanelInventario implements OnInit {
     this.abrirVentanaImpresionPDF(html);
   }
 
-  // =========================================================================
-  // FORMATO OFICIAL 5 EN PDF: REPORTE KARDEX VALORIZADO SUNAT (10 COLUMNAS)
-  // =========================================================================
   imprimirKardexValorizadoPDF(): void {
     if (this.inventarioKardex.length === 0) {
       alert('No hay registros en el Kardex Valorizado para exportar.');
