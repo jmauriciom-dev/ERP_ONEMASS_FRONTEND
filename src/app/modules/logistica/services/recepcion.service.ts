@@ -1,0 +1,151 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, timeout } from 'rxjs';
+import { API_CONFIG } from '../../../core/config/api.config';
+import {
+  AlmacenOpcionDto,
+  BitacoraItemDto,
+  ClasificacionLotesDto,
+  ComprobanteRegistradoDto,
+  ComprobanteValidadoDto,
+  ConteoRegistradoDto,
+  DescargaRegistradaDto,
+  DiscrepanciasRegistradasDto,
+  EmitirOrdenIngresoDto,
+  GuiaVerificadaDto,
+  InspeccionRegistradaDto,
+  OrdenIngresoEmitidaDto,
+  OrdenPendienteDto,
+  RecepcionDto,
+  RegistrarComprobanteDto,
+  RegistrarConteoDto,
+  RegistrarDescargaDto,
+  RegistrarDiscrepanciasDto,
+  RegistrarInspeccionDto,
+  RegistrarLlegadaDto,
+  VerificarGuiaDto,
+} from '../models/recepcion.model';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class RecepcionService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${API_CONFIG.baseUrl}/recepciones`;
+  private readonly requestTimeout = 30000; // 30s para arranque frío de Azure
+
+  // --- Consultas generales ---
+
+  listar(estado?: string): Observable<RecepcionDto[]> {
+    let params = new HttpParams();
+    if (estado) {
+      params = params.set('estado', estado);
+    }
+    return this.http
+      .get<RecepcionDto[]>(this.baseUrl, { params })
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  obtener(id: number): Observable<RecepcionDto> {
+    return this.http
+      .get<RecepcionDto>(`${this.baseUrl}/${id}`)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  listarOrdenesPendientes(): Observable<OrdenPendienteDto[]> {
+    return this.http
+      .get<OrdenPendienteDto[]>(`${this.baseUrl}/ordenes-pendientes`)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  listarAlmacenes(): Observable<AlmacenOpcionDto[]> {
+    return this.http
+      .get<AlmacenOpcionDto[]>(`${this.baseUrl}/almacenes`)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  obtenerBitacora(id: number): Observable<BitacoraItemDto[]> {
+    return this.http
+      .get<BitacoraItemDto[]>(`${this.baseUrl}/${id}/bitacora`)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  obtenerDiscrepancias(id: number): Observable<DiscrepanciasRegistradasDto> {
+    return this.http
+      .get<DiscrepanciasRegistradasDto>(`${this.baseUrl}/${id}/discrepancias`)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  // --- PO.02.01 Validación Documental ---
+
+  registrarLlegada(dto: RegistrarLlegadaDto): Observable<RecepcionDto> {
+    return this.http
+      .post<RecepcionDto>(this.baseUrl, dto)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  verificarGuia(id: number, dto: VerificarGuiaDto): Observable<GuiaVerificadaDto> {
+    return this.http
+      .post<GuiaVerificadaDto>(`${this.baseUrl}/${id}/guia`, dto)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  // --- PO.02.02 Conteo Físico ---
+
+  registrarDescarga(id: number, dto: RegistrarDescargaDto): Observable<DescargaRegistradaDto> {
+    return this.http
+      .post<DescargaRegistradaDto>(`${this.baseUrl}/${id}/descarga`, dto)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  registrarConteo(id: number, dto: RegistrarConteoDto): Observable<ConteoRegistradoDto> {
+    return this.http
+      .post<ConteoRegistradoDto>(`${this.baseUrl}/${id}/conteo`, dto)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  // --- PO.02.03 Calidad y Vencimiento ---
+
+  registrarInspeccion(id: number, dto: RegistrarInspeccionDto): Observable<InspeccionRegistradaDto> {
+    return this.http
+      .post<InspeccionRegistradaDto>(`${this.baseUrl}/${id}/inspeccion`, dto)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  clasificarLotes(id: number): Observable<ClasificacionLotesDto> {
+    return this.http
+      .post<ClasificacionLotesDto>(`${this.baseUrl}/${id}/clasificacion`, {})
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  // --- PO.02.04 Comprobante de Pago ---
+
+  registrarComprobante(id: number, dto: RegistrarComprobanteDto): Observable<ComprobanteRegistradoDto> {
+    return this.http
+      .post<ComprobanteRegistradoDto>(`${this.baseUrl}/${id}/comprobante`, dto)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  validarComprobante(id: number): Observable<ComprobanteValidadoDto> {
+    return this.http
+      .post<ComprobanteValidadoDto>(`${this.baseUrl}/${id}/comprobante/validar`, {})
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  // --- PO.02.05 Registro y Cierre ---
+
+  registrarDiscrepancias(
+    id: number,
+    dto: RegistrarDiscrepanciasDto
+  ): Observable<DiscrepanciasRegistradasDto> {
+    return this.http
+      .post<DiscrepanciasRegistradasDto>(`${this.baseUrl}/${id}/discrepancias`, dto)
+      .pipe(timeout(this.requestTimeout));
+  }
+
+  emitirOrdenIngreso(id: number, dto: EmitirOrdenIngresoDto): Observable<OrdenIngresoEmitidaDto> {
+    return this.http
+      .post<OrdenIngresoEmitidaDto>(`${this.baseUrl}/${id}/orden-ingreso`, dto)
+      .pipe(timeout(this.requestTimeout));
+  }
+}
