@@ -9,14 +9,21 @@
 
 <div class="barra">
   <div class="filtros">
-    @for (e of estados; track e) {
-      <button type="button" [class.activo]="filtro() === e" (click)="filtro.set(e)">
-        {{ e }} <span>{{ cantidad(e) }}</span>
+    @for (e of filtros; track e.valor) {
+      <button type="button" [class.activo]="filtro() === e.valor" (click)="filtro.set(e.valor)">
+        {{ e.etiqueta }} <span>{{ cantidad(e.valor) }}</span>
       </button>
     }
   </div>
   <a class="btn-primario" routerLink="/compras/solicitudes/nueva">Nueva solicitud</a>
 </div>
+
+@if (error()) {
+  <div class="mensaje error arriba">
+    {{ error() }}
+    <a href="javascript:void(0)" (click)="cargar()">Reintentar</a>
+  </div>
+}
 
 <div class="tarjeta">
   <table class="tabla">
@@ -32,30 +39,40 @@
       </tr>
     </thead>
     <tbody>
-      @for (f of filas(); track f.codigo) {
-        <tr>
-          <td><strong>{{ f.codigo }}</strong></td>
-          <td>{{ f.fecha }}</td>
-          <td>{{ f.area }}</td>
-          <td>{{ f.tipo }}</td>
-          <td class="num">{{ f.items }}</td>
-          <td><span [class]="'badge ' + claseEstado(f.estado)">{{ f.estado }}</span></td>
-          <td>
-            @if (f.estado === 'Pendiente de autorización') {
-              <a class="accion" routerLink="/compras/solicitudes/autorizacion">Autorizar</a>
-            } @else if (f.estado === 'Rechazada') {
-              <a class="accion" routerLink="/compras/solicitudes/nueva" [queryParams]="{ corregir: f.codigo }">Corregir</a>
-            } @else if (f.estado === 'Aprobada') {
-              <a class="accion" routerLink="/compras/cotizaciones/consolidacion">Consolidar</a>
-            } @else if (f.estado === 'En cotización') {
-              <a class="accion" routerLink="/compras/cotizaciones/comparativo">Ver cuadro</a>
-            } @else {
-              <a class="accion" routerLink="/compras/ordenes/emision">Ver orden</a>
-            }
-          </td>
-        </tr>
-      } @empty {
-        <tr><td colspan="7" class="vacio">No hay solicitudes con este estado.</td></tr>
+      @if (cargando()) {
+        <tr><td colspan="7" class="vacio">Cargando solicitudes...</td></tr>
+      } @else {
+        @for (f of filas(); track f.id) {
+          <tr>
+            <td><strong>{{ f.numero }}</strong></td>
+            <td>{{ f.fechaSolicitud | date: 'dd/MM/yyyy' }}</td>
+            <td>{{ f.areaSolicitante }}</td>
+            <td>{{ f.tipo === 'MATERIAL' ? 'Material' : 'Servicio' }}</td>
+            <td class="num">{{ f.cantidadItems }}</td>
+            <td><span [class]="'badge ' + clase(f.estado)">{{ etiqueta(f.estado) }}</span></td>
+            <td>
+              @switch (f.estado) {
+                @case ('PENDIENTE_AUTORIZACION') {
+                  <a class="accion" routerLink="/compras/solicitudes/autorizacion">Autorizar</a>
+                }
+                @case ('RECHAZADA') {
+                  <a class="accion" routerLink="/compras/solicitudes/nueva" [queryParams]="{ corregir: f.id }">Corregir</a>
+                }
+                @case ('APROBADA') {
+                  <a class="accion" routerLink="/compras/cotizaciones/consolidacion">Consolidar</a>
+                }
+                @case ('EN_COTIZACION') {
+                  <a class="accion" routerLink="/compras/cotizaciones/comparativo">Ver cuadro</a>
+                }
+                @default {
+                  <a class="accion" routerLink="/compras/ordenes/emision">Ver orden</a>
+                }
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="vacio">No hay solicitudes con este estado.</td></tr>
+        }
       }
     </tbody>
   </table>

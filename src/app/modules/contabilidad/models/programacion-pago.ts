@@ -33,6 +33,31 @@ export interface AutorizacionPago {
   fechaDecision: string | null;
   comentario: string | null;
   habilitado: boolean;
+  rowVersion?: string | null;
+}
+
+export type DecisionFinalAutorizacion =
+  | 'Aprobada'
+  | 'Rechazada'
+  | 'Observada';
+
+export interface DecidirAutorizacionPagoSolicitud {
+  decision: DecisionFinalAutorizacion;
+  comentario: string | null;
+  rowVersion: string | null;
+}
+
+export interface DecisionAutorizacionPagoRespuesta {
+  autorizacionPagoId: number;
+  programacionPagoId: number;
+  usuarioAutorizadorId: number;
+  nivelAutorizacion: number;
+  decision: DecisionFinalAutorizacion;
+  fechaDecision: string;
+  comentario: string | null;
+  estadoProgramacion: string;
+  rowVersion: string;
+  mensaje: string;
 }
 
 export interface ProgramacionPagoCuenta {

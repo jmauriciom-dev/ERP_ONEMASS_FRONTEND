@@ -1,65 +1,70 @@
-import { Component, computed, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-export type EstadoSolicitud =
-  | 'Pendiente de autorización'
-  | 'Rechazada'
-  | 'Aprobada'
-  | 'En cotización'
-  | 'Con orden de compra';
-
-export interface FilaSolicitud {
-  codigo: string;
-  fecha: string;
-  area: string;
-  tipo: 'Material' | 'Servicio';
-  items: number;
-  estado: EstadoSolicitud;
-}
+import {
+  claseEstado,
+  ESTADOS_SOLICITUD,
+  etiquetaEstado,
+} from '../../../../core/models/compras/estados-compras';
+import { SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
+import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
+import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 
 @Component({
   selector: 'app-bandeja-solicitudes',
-  imports: [RouterLink],
+  imports: [RouterLink, DatePipe],
   templateUrl: './bandeja-solicitudes.html',
   styleUrl: './bandeja-solicitudes.css',
 })
-export class BandejaSolicitudes {
-  estados: ('Todas' | EstadoSolicitud)[] = [
-    'Todas',
-    'Pendiente de autorización',
-    'Rechazada',
-    'Aprobada',
-    'En cotización',
-    'Con orden de compra',
-  ];
+export class BandejaSolicitudes implements OnInit {
+  private readonly servicio = inject(SolicitudPedidoService);
 
-  filtro = signal<'Todas' | EstadoSolicitud>('Todas');
+  readonly estados = ESTADOS_SOLICITUD;
+  readonly filtros = [{ valor: 'TODAS', etiqueta: 'Todas', clase: '' }, ...ESTADOS_SOLICITUD];
 
-  private base: FilaSolicitud[] = [
-    { codigo: 'SP-2026-0013', fecha: '28/10/2026', area: 'Sistemas', tipo: 'Material', items: 2, estado: 'Pendiente de autorización' },
-    { codigo: 'SP-2026-0012', fecha: '27/10/2026', area: 'Almacén CEDI', tipo: 'Material', items: 3, estado: 'Pendiente de autorización' },
-    { codigo: 'SP-2026-0011', fecha: '26/10/2026', area: 'Mantenimiento', tipo: 'Servicio', items: 1, estado: 'Rechazada' },
-    { codigo: 'SP-2026-0010', fecha: '23/10/2026', area: 'Almacén CEDI', tipo: 'Material', items: 2, estado: 'Aprobada' },
-    { codigo: 'SP-2026-0009', fecha: '22/10/2026', area: 'Almacén CEDI', tipo: 'Material', items: 2, estado: 'Aprobada' },
-    { codigo: 'SP-2026-0007', fecha: '20/10/2026', area: 'Sistemas', tipo: 'Material', items: 1, estado: 'En cotización' },
-    { codigo: 'SP-2026-0008', fecha: '15/10/2026', area: 'Almacén CEDI', tipo: 'Material', items: 4, estado: 'Con orden de compra' },
-  ];
+  filtro = signal('TODAS');
+  solicitudes = signal<SolicitudPedidoLista[]>([]);
+  cargando = signal(true);
+  error = signal<string | null>(null);
 
   filas = computed(() =>
-    this.filtro() === 'Todas' ? this.base : this.base.filter((f) => f.estado === this.filtro())
+    this.filtro() === 'TODAS'
+      ? this.solicitudes()
+      : this.solicitudes().filter((s) => s.estado === this.filtro())
   );
 
-  cantidad(e: 'Todas' | EstadoSolicitud): number {
-    return e === 'Todas' ? this.base.length : this.base.filter((f) => f.estado === e).length;
+  ngOnInit(): void {
+    this.cargar();
   }
 
-  claseEstado(e: EstadoSolicitud): string {
-    switch (e) {
-      case 'Pendiente de autorización': return 'pendiente';
-      case 'Rechazada': return 'rechazada';
-      case 'Aprobada': return 'aprobada';
-      case 'En cotización': return 'cotizacion';
-      default: return 'oc';
-    }
+  cargar(): void {
+    this.cargando.set(true);
+    this.error.set(null);
+
+    this.servicio.listar().subscribe({
+      next: (datos) => {
+        this.solicitudes.set(datos);
+        this.cargando.set(false);
+      },
+      error: (err) => {
+        this.error.set(mensajeDeError(err, 'No se pudieron cargar las solicitudes.'));
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  cantidad(valor: string): number {
+    return valor === 'TODAS'
+      ? this.solicitudes().length
+      : this.solicitudes().filter((s) => s.estado === valor).length;
+  }
+
+  etiqueta(estado: string): string {
+    return etiquetaEstado(this.estados, estado);
+  }
+
+  clase(estado: string): string {
+    return claseEstado(this.estados, estado);
   }
 }

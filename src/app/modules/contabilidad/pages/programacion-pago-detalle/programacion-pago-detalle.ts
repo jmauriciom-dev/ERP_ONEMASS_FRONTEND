@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -5,12 +6,14 @@ import {
   inject,
   OnInit
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 
 import {
   AutorizacionPago,
+  DecisionFinalAutorizacion,
+  DecidirAutorizacionPagoSolicitud,
   ProgramacionPagoCuenta,
   ProgramacionPagoDetalle as ProgramacionPagoDetalleModel
 } from '../../models/programacion-pago';
@@ -19,7 +22,7 @@ import { ProgramacionPagoService } from '../../services/programacion-pago.servic
 @Component({
   selector: 'app-programacion-pago-detalle',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './programacion-pago-detalle.html',
   styleUrl: './programacion-pago-detalle.css',
 })
@@ -36,6 +39,12 @@ export class ProgramacionPagoDetalle implements OnInit {
   mensajeExito = '';
   mensajeError = '';
   noEncontrada = false;
+  autorizacionSeleccionada: AutorizacionPago | null = null;
+  decisionSeleccionada: DecisionFinalAutorizacion | null = null;
+  comentarioDecision = '';
+  decidiendoAutorizacion = false;
+  mensajeExitoDecision = '';
+  mensajeErrorDecision = '';
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -85,14 +94,17 @@ export class ProgramacionPagoDetalle implements OnInit {
         next: respuesta => {
           this.programacion = respuesta;
           this.noEncontrada = !respuesta;
+
           if (
             respuesta &&
-            (forzarAutorizaciones || this.debeConsultarAutorizaciones(respuesta.estado))
+            (forzarAutorizaciones ||
+              this.debeConsultarAutorizaciones(respuesta.estado))
           ) {
             this.cargarAutorizaciones(id);
           } else {
             this.autorizaciones = [];
           }
+
           this.cdr.detectChanges();
         },
         error: (error: HttpErrorResponse) => {
@@ -100,6 +112,7 @@ export class ProgramacionPagoDetalle implements OnInit {
             'Error al consultar programación de pago:',
             error
           );
+
           if (error.status === 404) {
             this.noEncontrada = true;
           } else {
@@ -108,6 +121,7 @@ export class ProgramacionPagoDetalle implements OnInit {
               'No fue posible cargar el detalle de la programación.'
             );
           }
+
           this.cdr.detectChanges();
         },
       });
@@ -158,6 +172,165 @@ export class ProgramacionPagoDetalle implements OnInit {
             this.mensajeError =
               'No fue posible enviar la programación a autorización.';
           }
+
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  puedeDecidir(autorizacion: AutorizacionPago): boolean {
+    return (
+      this.programacion !== null &&
+      this.programacion.habilitado &&
+      this.programacion.estado === 'EnAutorizacion' &&
+      autorizacion.habilitado &&
+      autorizacion.decision === 'Pendiente' &&
+      this.programacion.programacionPagoId > 0 &&
+      autorizacion.autorizacionPagoId > 0 &&
+      !this.decidiendoAutorizacion
+    );
+  }
+
+  seleccionarDecision(
+    autorizacion: AutorizacionPago,
+    decision: DecisionFinalAutorizacion
+  ): void {
+    if (!this.puedeDecidir(autorizacion)) {
+      return;
+    }
+
+    this.autorizacionSeleccionada = autorizacion;
+    this.decisionSeleccionada = decision;
+    this.comentarioDecision = '';
+    this.mensajeErrorDecision = '';
+    this.mensajeExitoDecision = '';
+  }
+
+  cancelarDecision(): void {
+    if (this.decidiendoAutorizacion) {
+      return;
+    }
+
+    this.autorizacionSeleccionada = null;
+    this.decisionSeleccionada = null;
+    this.comentarioDecision = '';
+    this.mensajeErrorDecision = '';
+  }
+
+  confirmarDecision(): void {
+    const autorizacion = this.autorizacionSeleccionada;
+    const decision = this.decisionSeleccionada;
+    const programacion = this.programacion;
+
+    if (
+      !autorizacion ||
+      !decision ||
+      !programacion ||
+      !this.puedeDecidir(autorizacion) ||
+      this.decidiendoAutorizacion
+    ) {
+      return;
+    }
+
+    const comentario = this.comentarioDecision.trim();
+
+    if (
+      (decision === 'Rechazada' || decision === 'Observada') &&
+      comentario.length === 0
+    ) {
+      this.mensajeErrorDecision =
+        'El comentario es obligatorio para rechazar u observar una autorización.';
+      return;
+    }
+
+    if (comentario.length > 500) {
+      this.mensajeErrorDecision =
+        'El comentario no puede superar los 500 caracteres.';
+      return;
+    }
+
+    const solicitud: DecidirAutorizacionPagoSolicitud = {
+      decision,
+      comentario: comentario || null,
+      rowVersion: autorizacion.rowVersion ?? null,
+    };
+
+    this.decidiendoAutorizacion = true;
+    this.mensajeErrorDecision = '';
+    this.mensajeExitoDecision = '';
+
+    this.service
+      .decidirAutorizacion(
+        programacion.programacionPagoId,
+        autorizacion.autorizacionPagoId,
+        solicitud
+      )
+      .pipe(
+        finalize(() => {
+          this.decidiendoAutorizacion = false;
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
+        next: respuesta => {
+          this.mensajeExitoDecision = respuesta.mensaje;
+          this.programacion = {
+            ...programacion,
+            estado: respuesta.estadoProgramacion,
+          };
+          this.autorizaciones = this.autorizaciones.map(
+            autorizacionActual =>
+              autorizacionActual.autorizacionPagoId ===
+              respuesta.autorizacionPagoId
+                ? {
+                    ...autorizacionActual,
+                    decision: respuesta.decision,
+                    fechaDecision: respuesta.fechaDecision,
+                    comentario: respuesta.comentario,
+                    rowVersion: respuesta.rowVersion,
+                    habilitado: false,
+                  }
+                : autorizacionActual
+          );
+          this.autorizacionSeleccionada = null;
+          this.decisionSeleccionada = null;
+          this.comentarioDecision = '';
+          this.cargar(programacion.programacionPagoId, true, true);
+        },
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 400) {
+            this.mensajeErrorDecision = this.obtenerMensajeError(
+              error,
+              'La decisión de autorización no es válida.'
+            );
+          } else if (error.status === 403) {
+            this.mensajeErrorDecision =
+              'El usuario actual no tiene permiso para decidir esta autorización.';
+          } else if (error.status === 404) {
+            this.mensajeErrorDecision =
+              'No se encontró la programación o la autorización solicitada.';
+          } else if (error.status === 409) {
+            this.mensajeErrorDecision = this.obtenerMensajeError(
+              error,
+              'La autorización ya fue decidida o la programación cambió de estado.'
+            );
+            this.cargar(
+              programacion.programacionPagoId,
+              true,
+              true,
+              true
+            );
+          } else if (error.status === 0) {
+            this.mensajeErrorDecision =
+              'No se pudo conectar con el servidor.';
+          } else if (error.status >= 500) {
+            this.mensajeErrorDecision =
+              'No fue posible registrar la decisión de autorización.';
+          } else {
+            this.mensajeErrorDecision =
+              'No fue posible registrar la decisión de autorización.';
+          }
+
           this.cdr.detectChanges();
         },
       });
@@ -167,9 +340,13 @@ export class ProgramacionPagoDetalle implements OnInit {
     return decision || 'Pendiente';
   }
 
+  nombreDecision(decision: DecisionFinalAutorizacion): string {
+    return decision;
+  }
+
   claseDecision(decision: string): string {
     switch (decision) {
-      case 'Autorizada':
+      case 'Aprobada':
         return 'decision decision--autorizada';
       case 'Rechazada':
         return 'decision decision--rechazada';
@@ -188,9 +365,13 @@ export class ProgramacionPagoDetalle implements OnInit {
   }
 
   private debeConsultarAutorizaciones(estado: string): boolean {
-    return ['EnAutorizacion', 'Autorizada', 'Rechazada', 'Ejecutada'].includes(
-      estado
-    );
+    return [
+      'EnAutorizacion',
+      'Autorizada',
+      'Rechazada',
+      'Ejecutada',
+      'Observada',
+    ].includes(estado);
   }
 
   private cargarAutorizaciones(programacionPagoId: number): void {

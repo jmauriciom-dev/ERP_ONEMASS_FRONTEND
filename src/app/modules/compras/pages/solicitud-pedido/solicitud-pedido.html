@@ -7,10 +7,14 @@
   <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Registrar solicitud de pedido · Corregir solicitud</p>
 </div>
 
-@if (corrigiendo() && !enviada()) {
+@if (corrigiendo() && !enviada() && original(); as o) {
   <div class="mensaje aviso arriba">
-    La solicitud {{ codigo() }} fue rechazada por jefatura: «{{ observacionJefatura() }}». Corrígela y reenvíala.
+    La solicitud {{ o.numero }} fue rechazada por jefatura: «{{ o.motivoRechazo }}». Corrígela y reenvíala.
   </div>
+}
+
+@if (error()) {
+  <div class="mensaje error arriba">{{ error() }}</div>
 }
 
 <div class="layout">
@@ -19,13 +23,13 @@
     <h3>Cabecera</h3>
 
     <div class="tipos">
-      <button type="button" [class.activo]="tipo() === 'Material'" (click)="cambiarTipo('Material')">
+      <button type="button" [class.activo]="tipo() === 'MATERIAL'" (click)="cambiarTipo('MATERIAL')">
         Material
         <small>Productos e insumos del catálogo de materiales</small>
       </button>
-      <button type="button" [class.activo]="tipo() === 'Servicio'" (click)="cambiarTipo('Servicio')">
+      <button type="button" [class.activo]="tipo() === 'SERVICIO'" (click)="cambiarTipo('SERVICIO')">
         Servicio
-        <small>Servicios del catálogo de servicios</small>
+        <small>Selección temporal (aún no hay catálogo de servicios)</small>
       </button>
     </div>
 
@@ -53,11 +57,11 @@
     <h3 class="sub">Detalle</h3>
     <div class="agregar">
       <label class="campo">
-        <span>{{ tipo() === 'Material' ? 'Material' : 'Servicio' }} (catálogo)</span>
+        <span>{{ tipo() === 'MATERIAL' ? 'Material (catálogo)' : 'Servicio' }}</span>
         <select [ngModel]="itemSel()" (ngModelChange)="itemSel.set($event)">
-          <option value="">Selecciona...</option>
-          @for (c of itemsCatalogo(); track c.codigo) {
-            <option [value]="c.codigo">{{ c.codigo }} · {{ c.descripcion }}</option>
+          <option value="">{{ cargandoCatalogo() && tipo() === 'MATERIAL' ? 'Cargando catálogo...' : 'Selecciona...' }}</option>
+          @for (c of itemsCatalogo(); track c.valor) {
+            <option [value]="c.valor">{{ c.texto }}</option>
           }
         </select>
       </label>
@@ -80,14 +84,14 @@
           </tr>
         </thead>
         <tbody>
-          @for (l of lineas(); track l.codigo) {
+          @for (l of lineas(); track l.clave) {
             <tr>
-              <td>{{ l.codigo }}</td>
+              <td>{{ l.sku || '—' }}</td>
               <td>{{ l.descripcion }}</td>
               <td>{{ l.unidad }}</td>
               <td class="num">{{ l.cantidad }}</td>
               <td class="num">
-                <button type="button" class="quitar" (click)="quitar(l.codigo)">Quitar</button>
+                <button type="button" class="quitar" (click)="quitar(l.clave)">Quitar</button>
               </td>
             </tr>
           }
@@ -101,22 +105,22 @@
   <!-- Resumen -->
   <aside class="panel">
     <h3>Resumen</h3>
-    <div class="linea"><span>Código</span><strong>{{ codigo() }}</strong></div>
-    <div class="linea"><span>Tipo</span><strong>{{ tipo() }}</strong></div>
+    <div class="linea"><span>Código</span><strong>{{ enviada()?.numero ?? original()?.numero ?? 'Se asigna al registrar' }}</strong></div>
+    <div class="linea"><span>Tipo</span><strong>{{ tipo() === 'MATERIAL' ? 'Material' : 'Servicio' }}</strong></div>
     <div class="linea"><span>Área</span><strong>{{ area() || '—' }}</strong></div>
     <div class="linea"><span>Ítems</span><strong>{{ lineas().length }}</strong></div>
     <div class="linea"><span>Unidades totales</span><strong>{{ totalUnidades() }}</strong></div>
     <div class="linea"><span>Autorización de jefatura</span><strong>{{ enviada() ? 'Pendiente' : '—' }}</strong></div>
 
-    @if (enviada()) {
+    @if (enviada(); as s) {
       <div class="mensaje exito">
-        Solicitud {{ codigo() }} {{ corrigiendo() ? 'reenviada' : 'registrada' }}. Estado: Pendiente de autorización.
+        Solicitud {{ s.numero }} {{ corrigiendo() ? 'reenviada' : 'registrada' }}. Estado: Pendiente de autorización.
         <a routerLink="/compras/solicitudes/bandeja">Ver bandeja</a>
       </div>
       <button type="button" class="btn-registrar" (click)="nueva()">Nueva solicitud</button>
     } @else {
       <button type="button" class="btn-registrar" [disabled]="!puedeEnviar()" (click)="enviar()">
-        {{ corrigiendo() ? 'Reenviar solicitud' : 'Enviar a autorización' }}
+        {{ enviando() ? 'Guardando...' : corrigiendo() ? 'Reenviar solicitud' : 'Enviar a autorización' }}
       </button>
     }
   </aside>
