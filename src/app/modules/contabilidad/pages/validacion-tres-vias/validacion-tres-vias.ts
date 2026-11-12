@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -36,8 +37,13 @@ export class ValidacionTresVias implements OnInit {
 
   generandoCuenta = false;
   mensajeExito = '';
+  ejecutandoValidacion = false;
+  mensajeExitoValidacion = '';
+  mensajeErrorValidacion = '';
 
   cuentaGenerada: GenerarCuentaPorPagarRespuesta | null = null;
+
+  private comprobanteProveedorId = 0;
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -47,7 +53,17 @@ export class ValidacionTresVias implements OnInit {
       return;
     }
 
+    this.comprobanteProveedorId = id;
     this.cargar(id);
+  }
+
+  get puedeEjecutarValidacion(): boolean {
+    return (
+      this.validacion !== null &&
+      this.validacion.resultadoCodigo === 'PENDIENTE' &&
+      this.comprobanteProveedorId > 0 &&
+      !this.ejecutandoValidacion
+    );
   }
 
   generarCuentaPorPagar(): void {
@@ -165,9 +181,11 @@ export class ValidacionTresVias implements OnInit {
       });
   }
 
-  cargar(id: number): void {
+  cargar(id: number, conservarError = false): void {
     this.cargando = true;
-    this.mensajeError = '';
+    if (!conservarError) {
+      this.mensajeError = '';
+    }
 
     this.validacionService
       .obtener(id)
@@ -186,14 +204,72 @@ export class ValidacionTresVias implements OnInit {
           this.cdr.detectChanges();
         },
 
-        error: (error) => {
+        error: (error: HttpErrorResponse) => {
           console.error('Error al obtener la validación:', error);
 
-          if (error.name === 'TimeoutError') {
+          if (error.status === 0) {
             this.mensajeError =
-              'El backend tardó demasiado en responder. ' + 'Vuelve a intentarlo.';
+              'No se pudo conectar con el servidor.';
           } else {
-            this.mensajeError = error.error?.mensaje ?? 'No fue posible cargar la validación.';
+            this.mensajeError = this.obtenerMensajeError(
+              error,
+              'No fue posible cargar la validación.'
+            );
+          }
+
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  ejecutarValidacion(): void {
+    if (!this.puedeEjecutarValidacion) {
+      return;
+    }
+
+    this.ejecutandoValidacion = true;
+    this.mensajeExitoValidacion = '';
+    this.mensajeErrorValidacion = '';
+    this.mensajeError = '';
+
+    this.validacionService
+      .ejecutar(this.comprobanteProveedorId)
+      .pipe(
+        finalize(() => {
+          this.ejecutandoValidacion = false;
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
+        next: respuesta => {
+          this.validacion = respuesta;
+          this.mensajeExitoValidacion =
+            'La validación de tres vías se ejecutó correctamente.';
+          this.consultarCuentaPorPagar(respuesta.comprobanteProveedorId);
+          this.cdr.detectChanges();
+        },
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 400) {
+            this.mensajeErrorValidacion = this.obtenerMensajeError(
+              error,
+              'La solicitud de validación no es válida.'
+            );
+          } else if (error.status === 404) {
+            this.mensajeErrorValidacion =
+              'No se encontró el comprobante o su expediente de validación.';
+          } else if (error.status === 409) {
+            this.mensajeErrorValidacion =
+              'La validación ya fue ejecutada o el comprobante ya tiene un resultado definitivo.';
+            this.cargar(this.comprobanteProveedorId, true);
+          } else if (error.status === 0) {
+            this.mensajeErrorValidacion =
+              'No se pudo conectar con el servidor.';
+          } else if (error.status >= 500) {
+            this.mensajeErrorValidacion =
+              'No fue posible ejecutar la validación de tres vías.';
+          } else {
+            this.mensajeErrorValidacion =
+              'No fue posible ejecutar la validación de tres vías.';
           }
 
           this.cdr.detectChanges();
@@ -288,5 +364,30 @@ export class ValidacionTresVias implements OnInit {
 
   claseCoincidencia(coincide: boolean): string {
     return coincide ? 'coincide' : 'no-coincide';
+  }
+
+  private obtenerMensajeError(
+    error: HttpErrorResponse,
+    mensajePredeterminado: string
+  ): string {
+    if (
+      typeof error.error === 'object' &&
+      error.error !== null &&
+      'mensaje' in error.error &&
+      typeof error.error.mensaje === 'string'
+    ) {
+      return error.error.mensaje;
+    }
+
+    if (
+      typeof error.error === 'object' &&
+      error.error !== null &&
+      'detalle' in error.error &&
+      typeof error.error.detalle === 'string'
+    ) {
+      return error.error.detalle;
+    }
+
+    return mensajePredeterminado;
   }
 }
