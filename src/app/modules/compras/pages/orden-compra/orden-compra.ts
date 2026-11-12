@@ -6,6 +6,7 @@ import { CondicionPago, OrdenCompra as OrdenCompraModelo, OrdenCompraLista } fro
 import { CotizacionService } from '../../../../core/services/compras/cotizacion.service';
 import { OrdenCompraService } from '../../../../core/services/compras/orden-compra.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
+import { abrirDocumentoCompras, imprimirOrdenCompra } from '../../../../core/utils/imprimir-compras';
 
 @Component({ selector: 'app-orden-compra', imports: [DecimalPipe, FormsModule], templateUrl: './orden-compra.html', styleUrl: './orden-compra.css' })
 export class OrdenCompra implements OnInit {
@@ -19,4 +20,5 @@ export class OrdenCompra implements OnInit {
   generar() { const id = this.cotizacionId(), condicion = this.condicionId(); if (!id || !condicion) return; this.procesando.set(true); this.cotizaciones.generarOrden(id, condicion, this.tipoCambio()).subscribe({ next: x => { this.orden.set(x); this.recargar(); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo generar la orden.')); this.procesando.set(false); } }); }
   emitir() { const id = this.orden()?.ordenCompraId; if (!id) return; this.procesando.set(true); this.api.emitir(id).subscribe({ next: x => { this.orden.set(x); this.recargar(); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo emitir la orden.')); this.procesando.set(false); } }); }
   enviar() { const id = this.orden()?.ordenCompraId; if (!id) return; this.procesando.set(true); this.api.enviar(id).subscribe({ next: x => { this.orden.set(x); this.recargar(); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo enviar la orden.')); this.procesando.set(false); } }); }
+  imprimir(o: OrdenCompraModelo) { const ventana = abrirDocumentoCompras(); if (!ventana) { this.error.set('Permite las ventanas emergentes para imprimir la orden.'); return; } imprimirOrdenCompra(o, ventana); }
 }

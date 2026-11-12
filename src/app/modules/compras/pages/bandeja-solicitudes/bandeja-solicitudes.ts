@@ -10,6 +10,7 @@ import {
 import { SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
+import { abrirDocumentoCompras, imprimirSolicitudPedido } from '../../../../core/utils/imprimir-compras';
 
 @Component({
   selector: 'app-bandeja-solicitudes',
@@ -66,5 +67,21 @@ export class BandejaSolicitudes implements OnInit {
 
   clase(estado: string): string {
     return claseEstado(this.estados, estado);
+  }
+
+  imprimir(id: number): void {
+    const ventana = abrirDocumentoCompras();
+    if (!ventana) {
+      this.error.set('Permite las ventanas emergentes para imprimir la solicitud.');
+      return;
+    }
+    ventana.document.write('<p>Cargando solicitud...</p>');
+    this.servicio.obtener(id).subscribe({
+      next: solicitud => imprimirSolicitudPedido(solicitud, ventana),
+      error: err => {
+        ventana.close();
+        this.error.set(mensajeDeError(err, 'No se pudo cargar la solicitud para imprimir.'));
+      },
+    });
   }
 }
