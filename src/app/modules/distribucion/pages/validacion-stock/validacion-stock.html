@@ -1,1 +1,71 @@
-<p>validacion-stock works!</p>
+<div class="titulo">
+  <p class="miga">Distribución › Pedidos › Validación de stock</p>
+  <div class="titulo-fila">
+    <h2>Validación de stock</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 2 · Actividades:</strong> Validar stock · decisión «¿Hay stock?» · Iniciar compra</p>
+</div>
+
+<div class="layout-lista">
+  <div class="tarjeta">
+    <h3>Pedidos registrados</h3>
+    @for (p of pedidos; track p.codigo) {
+      <button type="button" class="check" [class.activo]="codigoSel() === p.codigo" (click)="seleccionar(p.codigo)">
+        <strong>{{ p.codigo }}</strong>
+        <small>{{ p.tienda }} · {{ p.lineas.length }} productos</small>
+      </button>
+    }
+  </div>
+
+  <div class="form">
+    @if (sel(); as p) {
+      <h3>Pedido {{ p.codigo }} · {{ p.tienda }}</h3>
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th class="num">Solicitado</th>
+            <th class="num">Disponible CEDI</th>
+            <th class="num">Faltante</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of filas(); track f.codigo) {
+            <tr>
+              <td>{{ f.descripcion }} <small>({{ f.unidad }})</small></td>
+              <td class="num">{{ f.solicitado }}</td>
+              <td class="num">{{ f.disponible }}</td>
+              <td class="num">{{ f.faltante }}</td>
+              <td><span class="badge" [class.aprobada]="f.ok" [class.rechazada]="!f.ok">{{ f.ok ? 'Con stock' : 'Faltante' }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="nota">Fuente: Kardex del módulo Inventario (PO.03). Distribución solo consulta el saldo, no lo modifica.</p>
+
+      <h3 class="sub">¿Hay stock?</h3>
+      @if (hayStock()) {
+        @if (confirmado()) {
+          <div class="mensaje exito">
+            Disponibilidad confirmada. El pedido pasa a Generar hoja de picking.
+            <a routerLink="/inventarios/distribucion/picking/hoja">Ir a la hoja de picking</a>
+          </div>
+        } @else {
+          <div class="mensaje exito">Hay stock para todos los productos del pedido.</div>
+          <div class="acciones">
+            <button type="button" class="btn-primario" (click)="confirmar()">Confirmar disponibilidad</button>
+          </div>
+        }
+      } @else {
+        <div class="mensaje error">Stock insuficiente en uno o más productos. No se puede preparar el pedido completo.</div>
+        <div class="acciones">
+          <a class="btn-primario" routerLink="/compras/solicitudes/nueva">Iniciar compra</a>
+        </div>
+      }
+    } @else {
+      <p class="vacio">Selecciona un pedido para validar su stock.</p>
+    }
+  </div>
+</div>

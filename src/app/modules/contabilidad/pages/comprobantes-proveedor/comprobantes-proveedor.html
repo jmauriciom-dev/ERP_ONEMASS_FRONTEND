@@ -1,0 +1,143 @@
+<section class="pagina-facturas">
+  <header class="encabezado-pagina">
+    <div>
+      <p class="ruta-pagina">Contabilidad y Finanzas / Cuentas por pagar</p>
+
+      <h1>Facturas recibidas</h1>
+
+      <p class="descripcion">
+        Revisa las facturas XML recibidas desde los sistemas de los proveedores.
+      </p>
+    </div>
+
+    <button type="button" class="btn btn-outline-primary" [disabled]="cargando" (click)="listar()">
+      <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>
+
+      {{ cargando ? 'Actualizando...' : 'Actualizar' }}
+    </button>
+  </header>
+
+  <!-- Carga inicial: solo aparece cuando aún no hay datos -->
+  <section *ngIf="cargando && facturas.length === 0" class="estado-panel" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden"> Cargando facturas </span>
+    </div>
+
+    <p>Cargando facturas recibidas...</p>
+  </section>
+
+  <!-- Actualización: conserva visible la tabla existente -->
+  <div *ngIf="cargando && facturas.length > 0" class="alert alert-info py-2" aria-live="polite">
+    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+
+    Actualizando bandeja...
+  </div>
+
+  <!-- Error -->
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    {{ mensajeError }}
+
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-danger ms-3"
+      [disabled]="cargando"
+      (click)="listar()"
+    >
+      Reintentar
+    </button>
+  </div>
+
+  <!-- Estado vacío -->
+  <section *ngIf="!cargando && !mensajeError && facturas.length === 0" class="estado-panel">
+    <i class="bi bi-inbox fs-1" aria-hidden="true"></i>
+
+    <h2>No hay facturas recibidas</h2>
+
+    <p>Los documentos enviados a la API de OneMASS aparecerán en esta bandeja.</p>
+  </section>
+
+  <!-- Tabla -->
+  <section *ngIf="!mensajeError && facturas.length > 0" class="tabla-contenedor">
+    <div class="d-flex justify-content-between mb-3">
+      <strong>
+        Documentos encontrados:
+        {{ facturas.length }}
+      </strong>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Fecha de recepción</th>
+
+            <th scope="col">Proveedor</th>
+
+            <th scope="col">Archivo</th>
+
+            <th scope="col">Canal</th>
+
+            <th scope="col">Estado</th>
+
+            <th scope="col" class="text-end">Acción</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr *ngFor="let factura of facturas; trackBy: identificarFactura">
+            <td>
+              {{ factura.fechaRecepcionUtc | date: 'dd/MM/yyyy HH:mm' }}
+            </td>
+
+            <td>
+              <strong>
+                {{ factura.proveedorNombre || 'Pendiente de identificar' }}
+              </strong>
+
+              <small class="d-block text-secondary">
+                {{ factura.proveedorRuc || 'RUC no identificado' }}
+              </small>
+            </td>
+
+            <td>
+              {{ factura.nombreArchivoOriginal }}
+
+              <small class="d-block text-secondary">
+                {{ factura.tamanoBytes / 1024 | number: '1.1-1' }}
+                KB
+              </small>
+            </td>
+
+            <td>
+              {{ factura.canalRecepcion }}
+            </td>
+
+            <td>
+              <span class="estado-badge" [ngClass]="claseEstado(factura.estadoProcesamiento)">
+                {{ formatearEstado(factura.estadoProcesamiento) }}
+              </span>
+
+              <small *ngIf="factura.mensajeError" class="d-block text-danger mt-1">
+                {{ factura.mensajeError }}
+              </small>
+            </td>
+
+            <td class="text-end">
+              <a
+                class="btn btn-sm btn-primary"
+                [routerLink]="[
+                  '/contabilidad/cuentas-por-pagar/facturas',
+                  factura.documentoProveedorRecibidoId,
+                ]"
+              >
+                <i class="bi bi-eye me-1" aria-hidden="true"></i>
+
+                Revisar
+              </a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>

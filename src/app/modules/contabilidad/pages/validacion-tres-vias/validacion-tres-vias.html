@@ -1,0 +1,542 @@
+<section class="pagina-validacion">
+  <a routerLink="/contabilidad/cuentas-por-pagar/comprobantes" class="btn btn-link px-0 mb-3">
+    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+
+    Volver a facturas recibidas
+  </a>
+
+  <section *ngIf="cargando" class="estado-panel">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden"> Cargando validación </span>
+    </div>
+
+    <p>Cargando conciliación de tres vías...</p>
+  </section>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    {{ mensajeError }}
+  </div>
+
+  <div
+    *ngIf="mensajeErrorValidacion"
+    class="alert alert-danger"
+    role="alert"
+  >
+    {{ mensajeErrorValidacion }}
+  </div>
+
+  <div
+    *ngIf="mensajeExitoValidacion"
+    class="alert alert-success"
+    role="alert"
+  >
+    {{ mensajeExitoValidacion }}
+  </div>
+
+  <ng-container *ngIf="validacion">
+    <header class="encabezado-validacion">
+      <div>
+        <p class="ruta-pagina">
+          Contabilidad y Finanzas / Cuentas por pagar / Validación documentaria
+        </p>
+
+        <h1>Validación de tres vías</h1>
+
+        <p class="descripcion">
+          Comparación entre orden de compra, recepción logística y factura del proveedor.
+        </p>
+      </div>
+
+      <div class="text-end">
+        <span class="resultado-general" [ngClass]="claseResultado(validacion.resultadoCodigo)">
+          <i
+            class="bi me-2"
+            [ngClass]="
+              validacion.resultadoCodigo === 'CONFORME'
+                ? 'bi-check-circle-fill'
+                : 'bi-exclamation-triangle-fill'
+            "
+            aria-hidden="true"
+          ></i>
+
+          {{ formatearResultado(validacion.resultadoCodigo) }}
+        </span>
+
+        <small class="d-block text-secondary mt-2">
+          Validado:
+          {{ validacion.fechaValidacion | date: 'dd/MM/yyyy HH:mm' }}
+        </small>
+      </div>
+    </header>
+
+    <section class="resumen-operacion">
+      <article class="tarjeta-resumen">
+        <span>Factura</span>
+
+        <strong> {{ validacion.factura.serie }}-{{ validacion.factura.numero }} </strong>
+      </article>
+
+      <article class="tarjeta-resumen">
+        <span>Orden de compra</span>
+
+        <strong>
+          {{ validacion.ordenCompra?.numero || 'Sin relación' }}
+        </strong>
+      </article>
+
+      <article class="tarjeta-resumen">
+        <span>Recepción</span>
+
+        <strong>
+          {{ validacion.recepcion?.numero || 'Sin relación' }}
+        </strong>
+      </article>
+
+      <article class="tarjeta-resumen">
+        <span>Total factura</span>
+
+        <strong>
+          {{ validacion.factura.monedaCodigo }}
+          {{ validacion.factura.importeTotal | number: '1.2-2' }}
+        </strong>
+      </article>
+    </section>
+
+    <section class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Resultado automático</h2>
+
+        <div class="indicadores-grid">
+          <article class="indicador">
+            <i
+              class="bi"
+              [ngClass]="
+                validacion.expedienteCompleto
+                  ? 'bi-check-circle-fill text-success'
+                  : 'bi-x-circle-fill text-danger'
+              "
+            ></i>
+
+            <div>
+              <strong>Expediente completo</strong>
+
+              <span>
+                {{ validacion.expedienteCompleto ? 'Sí' : 'No' }}
+              </span>
+            </div>
+          </article>
+
+          <article class="indicador">
+            <i
+              class="bi"
+              [ngClass]="
+                validacion.proveedorValido
+                  ? 'bi-check-circle-fill text-success'
+                  : 'bi-x-circle-fill text-danger'
+              "
+            ></i>
+
+            <div>
+              <strong>Proveedor válido</strong>
+
+              <span>
+                {{ validacion.proveedorValido ? 'Coincide' : 'No coincide' }}
+              </span>
+            </div>
+          </article>
+
+          <article class="indicador">
+            <i
+              class="bi"
+              [ngClass]="
+                validacion.comprobanteValido
+                  ? 'bi-check-circle-fill text-success'
+                  : 'bi-x-circle-fill text-danger'
+              "
+            ></i>
+
+            <div>
+              <strong>Comprobante válido</strong>
+
+              <span>
+                {{ validacion.comprobanteValido ? 'Sí' : 'No' }}
+              </span>
+            </div>
+          </article>
+
+          <article class="indicador">
+            <i
+              class="bi"
+              [ngClass]="
+                !validacion.comprobanteDuplicado
+                  ? 'bi-check-circle-fill text-success'
+                  : 'bi-x-circle-fill text-danger'
+              "
+            ></i>
+
+            <div>
+              <strong>Control de duplicidad</strong>
+
+              <span>
+                {{ validacion.comprobanteDuplicado ? 'Duplicado' : 'Sin duplicidad' }}
+              </span>
+            </div>
+          </article>
+
+          <article class="indicador">
+            <i
+              class="bi"
+              [ngClass]="
+                validacion.documentosCoincidentes
+                  ? 'bi-check-circle-fill text-success'
+                  : 'bi-x-circle-fill text-danger'
+              "
+            ></i>
+
+            <div>
+              <strong>Documentos coincidentes</strong>
+
+              <span>
+                {{ validacion.documentosCoincidentes ? 'Coinciden' : 'Existen diferencias' }}
+              </span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Comparación por producto</h2>
+
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th class="text-end">Ordenado</th>
+                <th class="text-end">Recibido</th>
+                <th class="text-end">Facturado</th>
+                <th class="text-end">Precio OC</th>
+                <th class="text-end">Precio factura</th>
+                <th>Resultado</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr *ngFor="let linea of validacion.lineas">
+                <td>
+                  <strong>
+                    {{ linea.codigoProductoProveedor || linea.productoId }}
+                  </strong>
+
+                  <small class="d-block text-secondary">
+                    {{ linea.descripcion }}
+                  </small>
+                </td>
+
+                <td class="text-end">
+                  {{ linea.cantidadOrdenada | number: '1.2-4' }}
+                </td>
+
+                <td class="text-end">
+                  {{ linea.cantidadRecibida | number: '1.2-4' }}
+                </td>
+
+                <td class="text-end">
+                  {{ linea.cantidadFacturada | number: '1.2-4' }}
+                </td>
+
+                <td class="text-end">
+                  {{ validacion.factura.monedaCodigo }}
+                  {{ linea.precioOrden | number: '1.2-6' }}
+                </td>
+
+                <td class="text-end">
+                  {{ validacion.factura.monedaCodigo }}
+                  {{ linea.precioFactura | number: '1.2-6' }}
+                </td>
+
+                <td>
+                  <span
+                    class="estado-coincidencia"
+                    [ngClass]="
+                      claseCoincidencia(
+                        linea.productoCoincide && linea.cantidadCoincide && linea.precioCoincide
+                      )
+                    "
+                  >
+                    {{
+                      linea.productoCoincide && linea.cantidadCoincide && linea.precioCoincide
+                        ? 'Coincide'
+                        : 'Revisar'
+                    }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Totales de factura</h2>
+
+        <div class="totales">
+          <div>
+            <span>Subtotal</span>
+
+            <strong>
+              {{ validacion.factura.monedaCodigo }}
+              {{ validacion.factura.subtotal | number: '1.2-2' }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Impuesto</span>
+
+            <strong>
+              {{ validacion.factura.monedaCodigo }}
+              {{ validacion.factura.impuesto | number: '1.2-2' }}
+            </strong>
+          </div>
+
+          <div class="total-final">
+            <span>Total</span>
+
+            <strong>
+              {{ validacion.factura.monedaCodigo }}
+              {{ validacion.factura.importeTotal | number: '1.2-2' }}
+            </strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Resultado de la conciliación -->
+    <div
+      *ngIf="validacion.observacionGeneral"
+      class="alert mt-4"
+      [ngClass]="validacion.resultadoCodigo === 'CONFORME' ? 'alert-success' : 'alert-warning'"
+    >
+      {{ validacion.observacionGeneral }}
+    </div>
+
+    <!-- Confirmación de cuenta creada o existente -->
+<div
+  *ngIf="mensajeExito"
+  class="alert alert-success mt-4"
+  role="alert"
+>
+  <i
+    class="bi bi-check-circle me-2"
+    aria-hidden="true"
+  ></i>
+
+  {{ mensajeExito }}
+</div>
+    <!-- Consulta automática de la cuenta por pagar -->
+<div
+  *ngIf="consultandoCuenta"
+  class="alert alert-info mt-4"
+  aria-live="polite"
+>
+  <span
+    class="spinner-border spinner-border-sm me-2"
+    role="status"
+    aria-hidden="true"
+  ></span>
+
+  Consultando si existe una cuenta por pagar...
+</div>
+
+<!-- Información de la cuenta por pagar -->
+<section
+  *ngIf="cuentaGenerada"
+  class="card border-success shadow-sm mt-4"
+>
+  <div class="card-body">
+    <div
+      class="d-flex justify-content-between align-items-start gap-3"
+    >
+      <div>
+        <h2 class="h5 fw-bold text-success mb-1">
+          Cuenta por pagar registrada
+        </h2>
+
+        <p class="text-secondary mb-0">
+          La obligación financiera ya fue generada.
+        </p>
+      </div>
+
+      <span class="badge text-bg-success">
+        {{
+          cuentaGenerada.estado ||
+          'Pendiente'
+        }}
+      </span>
+    </div>
+
+    <div class="row g-3 mt-2">
+      <div class="col-md-3">
+        <small class="text-secondary d-block">
+          Código
+        </small>
+
+        <strong>
+          {{ cuentaGenerada.codigo }}
+        </strong>
+      </div>
+
+      <div class="col-md-3">
+        <small class="text-secondary d-block">
+          Importe
+        </small>
+
+        <strong>
+          {{
+            cuentaGenerada.monedaCodigo ||
+            validacion.factura.monedaCodigo
+          }}
+
+          {{
+            (
+              cuentaGenerada.importeOriginal ??
+              validacion.factura.importeTotal
+            ) | number:'1.2-2'
+          }}
+        </strong>
+      </div>
+
+      <div class="col-md-3">
+        <small class="text-secondary d-block">
+          Saldo pendiente
+        </small>
+
+        <strong>
+          {{
+            cuentaGenerada.monedaCodigo ||
+            validacion.factura.monedaCodigo
+          }}
+
+          {{
+            (
+              cuentaGenerada.saldoPendiente ??
+              validacion.factura.importeTotal
+            ) | number:'1.2-2'
+          }}
+        </strong>
+      </div>
+
+      <div class="col-md-3">
+        <small class="text-secondary d-block">
+          Fecha de vencimiento
+        </small>
+
+        <strong>
+          <ng-container
+            *ngIf="
+              cuentaGenerada.fechaVencimiento;
+              else sinFechaVencimiento
+            "
+          >
+            {{
+              cuentaGenerada.fechaVencimiento
+                | date:'dd/MM/yyyy'
+            }}
+          </ng-container>
+
+          <ng-template #sinFechaVencimiento>
+            No disponible
+          </ng-template>
+        </strong>
+      </div>
+
+      <div class="col-md-3">
+        <small class="text-secondary d-block">
+          Número de cuotas
+        </small>
+
+        <strong>
+          {{
+            cuentaGenerada.cantidadCuotas ||
+            1
+          }}
+        </strong>
+      </div>
+
+      <div class="col-md-3">
+        <small class="text-secondary d-block">
+          Situación
+        </small>
+
+        <strong class="text-success">
+          Registrada
+        </strong>
+      </div>
+    </div>
+  </div>
+</section>
+    <!-- Acciones -->
+    <section class="acciones-validacion">
+      <a
+        routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+        class="btn btn-outline-secondary"
+      >
+        Volver
+      </a>
+
+      <button
+        *ngIf="validacion.resultadoCodigo === 'PENDIENTE'"
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!puedeEjecutarValidacion"
+        (click)="ejecutarValidacion()"
+      >
+        <span
+          *ngIf="ejecutandoValidacion"
+          class="spinner-border spinner-border-sm me-2"
+          role="status"
+          aria-hidden="true"
+        ></span>
+
+        <i
+          *ngIf="!ejecutandoValidacion"
+          class="bi bi-arrow-repeat me-2"
+          aria-hidden="true"
+        ></i>
+
+        {{
+          ejecutandoValidacion
+            ? 'Validando...'
+            : 'Ejecutar validación de tres vías'
+        }}
+      </button>
+
+      <button
+        *ngIf="
+  validacion.resultadoCodigo === 'CONFORME' &&
+  !cuentaGenerada &&
+  !consultandoCuenta
+"
+        type="button"
+        class="btn btn-primary"
+        [disabled]="generandoCuenta"
+        (click)="generarCuentaPorPagar()"
+      >
+        <span
+          *ngIf="generandoCuenta"
+          class="spinner-border spinner-border-sm me-2"
+          role="status"
+          aria-hidden="true"
+        ></span>
+
+        <i *ngIf="!generandoCuenta" class="bi bi-cash-coin me-2" aria-hidden="true"></i>
+
+        {{ generandoCuenta ? 'Generando cuenta...' : 'Aprobar y generar cuenta por pagar' }}
+      </button>
+    </section>
+  </ng-container>
+</section>

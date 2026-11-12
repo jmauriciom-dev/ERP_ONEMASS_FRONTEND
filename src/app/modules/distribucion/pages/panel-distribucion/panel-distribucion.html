@@ -1,1 +1,58 @@
-<p>panel-distribucion works!</p>
+<div class="titulo">
+  <p class="miga">Distribución › Pedidos de reposición</p>
+  <div class="titulo-fila">
+    <h2>Pedidos de reposición CEDI → Tiendas</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 2 · Punto de entrada:</strong> estado de cada pedido y acceso a la siguiente actividad (Etapa 5: distribución, picking y despacho).</p>
+</div>
+
+<div class="barra">
+  <div class="filtros">
+    @for (e of estados; track e) {
+      <button type="button" [class.activo]="filtro() === e" (click)="filtro.set(e)">
+        {{ e }} <span>{{ cantidad(e) }}</span>
+      </button>
+    }
+  </div>
+  <a class="btn-primario" routerLink="/inventarios/distribucion/pedidos/nuevo">Nuevo pedido</a>
+</div>
+
+<div class="tarjeta">
+  <table class="tabla">
+    <thead>
+      <tr>
+        <th>Pedido</th>
+        <th>Fecha</th>
+        <th>Tienda</th>
+        <th class="num">Ítems</th>
+        <th>Estado</th>
+        <th>Acción</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (f of filas(); track f.codigo) {
+        <tr>
+          <td><strong>{{ f.codigo }}</strong></td>
+          <td>{{ f.fecha }}</td>
+          <td>{{ f.tienda }}</td>
+          <td class="num">{{ f.items }}</td>
+          <td><span [class]="'badge ' + claseEstado(f.estado)">{{ f.estado }}</span></td>
+          <td>
+            @switch (f.estado) {
+              @case ('Registrado') { <a class="accion" routerLink="/inventarios/distribucion/pedidos/validacion">Validar stock</a> }
+              @case ('Compra requerida') { <a class="accion" routerLink="/compras/solicitudes/nueva">Iniciar compra</a> }
+              @case ('En picking') { <a class="accion" routerLink="/inventarios/distribucion/picking/hoja">Hoja de picking</a> }
+              @case ('En empaque') { <a class="accion" routerLink="/inventarios/distribucion/picking/packing">Empaque y verificación</a> }
+              @case ('Por despachar') { <a class="accion" routerLink="/inventarios/distribucion/despacho/guia">Emitir guía</a> }
+              @case ('En ruta') { <a class="accion" routerLink="/inventarios/distribucion/despacho/transporte">Monitorear ruta</a> }
+              @default { <a class="accion" routerLink="/inventarios/distribucion/recepcion/tienda">Ver recepción</a> }
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6" class="vacio">No hay pedidos con este estado.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

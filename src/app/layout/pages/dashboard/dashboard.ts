@@ -73,6 +73,13 @@ export class Dashboard {
       imagen: '/imagenes/contabilidad.png'
     },
     {
+      id: 'planeamiento',
+      titulo: 'Planeamiento y Demanda',
+      grupos: 1,
+      ruta: '/planeamiento',
+      imagen: '/imagenes/demanda.png'
+    },
+    {
       id: 'rrhh',
       titulo: 'Recursos Humanos',
       grupos: 6,

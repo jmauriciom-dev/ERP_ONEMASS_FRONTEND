@@ -1,10 +1,13 @@
 import { Component } from '@angular/core';
-import { Header } from "../../../../layout/components/header/header";
+import { RouterLink } from '@angular/router';
 
 @Component({
-  imports: [Header],
   selector: 'app-panel-contabilidad',
-  styleUrl: './panel-contabilidad.css',
+  standalone: true,
+  imports: [
+    RouterLink
+  ],
   templateUrl: './panel-contabilidad.html',
+  styleUrl: './panel-contabilidad.css',
 })
 export class PanelContabilidad {}

@@ -1,69 +1,111 @@
-import { Component, computed, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-export interface ItemSolicitud {
-  descripcion: string;
-  unidad: string;
-  cantidad: number;
-}
-
-export interface SolPendiente {
-  codigo: string;
-  fecha: string;
-  area: string;
-  solicitante: string;
-  items: ItemSolicitud[];
-}
+import {
+  SolicitudPedido,
+  SolicitudPedidoLista,
+} from '../../../../core/models/compras/solicitud-pedido';
+import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
+import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 
 @Component({
   selector: 'app-autorizacion-solicitudes',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DatePipe],
   templateUrl: './autorizacion-solicitudes.html',
   styleUrl: './autorizacion-solicitudes.css',
 })
-export class AutorizacionSolicitudes {
-  pendientes: SolPendiente[] = [
-    {
-      codigo: 'SP-2026-0012', fecha: '27/10/2026', area: 'Almacén CEDI', solicitante: 'Jefe de Almacén',
-      items: [
-        { descripcion: 'Aceite Primor 1 L', unidad: 'Caja', cantidad: 100 },
-        { descripcion: 'Atún Florida 170 g', unidad: 'Caja', cantidad: 150 },
-        { descripcion: 'Arroz Costeño 750 g', unidad: 'Saco', cantidad: 100 },
-      ],
-    },
-    {
-      codigo: 'SP-2026-0013', fecha: '28/10/2026', area: 'Sistemas', solicitante: 'Jefe de Sistemas',
-      items: [
-        { descripcion: 'Disco duro 1 TB', unidad: 'Unidad', cantidad: 6 },
-        { descripcion: 'Detergente Bolívar 800 g', unidad: 'Caja', cantidad: 20 },
-      ],
-    },
-  ];
+export class AutorizacionSolicitudes implements OnInit {
+  private readonly servicio = inject(SolicitudPedidoService);
 
-  codigoSel = signal('');
+  pendientes = signal<SolicitudPedidoLista[]>([]);
+  cargando = signal(true);
+
+  seleccionadaId = signal<number | null>(null);
+  detalle = signal<SolicitudPedido | null>(null);
+  cargandoDetalle = signal(false);
+
   motivo = signal('');
-  decisiones = signal<Record<string, 'Aprobada' | 'Rechazada'>>({});
-  rechazos = signal<Record<string, string>>({});
+  procesando = signal(false);
+  resultado = signal<SolicitudPedido | null>(null); // decisión ya tomada sobre la solicitud abierta
+  error = signal<string | null>(null);
 
-  sel = computed(() => this.pendientes.find((p) => p.codigo === this.codigoSel()) ?? null);
-  puedeRechazar = computed(() => this.motivo().trim().length >= 10);
+  puedeRechazar = computed(() => this.motivo().trim().length >= 10 && !this.procesando());
 
-  seleccionar(codigo: string) {
-    this.codigoSel.set(codigo);
+  ngOnInit(): void {
+    this.cargarPendientes();
+  }
+
+  private cargarPendientes(): void {
+    this.cargando.set(true);
+
+    this.servicio.listar('PENDIENTE_AUTORIZACION').subscribe({
+      next: (datos) => {
+        this.pendientes.set(datos);
+        this.cargando.set(false);
+      },
+      error: (err) => {
+        this.error.set(mensajeDeError(err, 'No se pudieron cargar las solicitudes pendientes.'));
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  seleccionar(id: number): void {
+    this.seleccionadaId.set(id);
+    this.detalle.set(null);
+    this.resultado.set(null);
     this.motivo.set('');
+    this.error.set(null);
+    this.cargandoDetalle.set(true);
+
+    this.servicio.obtener(id).subscribe({
+      next: (s) => {
+        this.detalle.set(s);
+        this.cargandoDetalle.set(false);
+      },
+      error: (err) => {
+        this.error.set(mensajeDeError(err, 'No se pudo cargar la solicitud.'));
+        this.cargandoDetalle.set(false);
+      },
+    });
   }
 
-  aprobar() {
-    const c = this.codigoSel();
-    if (!c) return;
-    this.decisiones.update((d) => ({ ...d, [c]: 'Aprobada' }));
+  aprobar(): void {
+    const id = this.seleccionadaId();
+    if (id === null || this.procesando()) return;
+
+    this.procesando.set(true);
+    this.error.set(null);
+
+    this.servicio.aprobar(id).subscribe({
+      next: (s) => this.alTerminar(s),
+      error: (err) => this.alFallar(err, 'No se pudo aprobar la solicitud.'),
+    });
   }
 
-  rechazar() {
-    const c = this.codigoSel();
-    if (!c || !this.puedeRechazar()) return;
-    this.decisiones.update((d) => ({ ...d, [c]: 'Rechazada' }));
-    this.rechazos.update((r) => ({ ...r, [c]: this.motivo().trim() }));
+  rechazar(): void {
+    const id = this.seleccionadaId();
+    if (id === null || !this.puedeRechazar()) return;
+
+    this.procesando.set(true);
+    this.error.set(null);
+
+    this.servicio.rechazar(id, this.motivo().trim()).subscribe({
+      next: (s) => this.alTerminar(s),
+      error: (err) => this.alFallar(err, 'No se pudo rechazar la solicitud.'),
+    });
+  }
+
+  private alTerminar(s: SolicitudPedido): void {
+    this.resultado.set(s);
+    this.procesando.set(false);
+    this.cargarPendientes(); // la solicitud decidida sale de la lista
+  }
+
+  private alFallar(err: unknown, defecto: string): void {
+    this.error.set(mensajeDeError(err, defecto));
+    this.procesando.set(false);
   }
 }

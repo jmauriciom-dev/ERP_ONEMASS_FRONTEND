@@ -1,0 +1,194 @@
+<section class="pagina-cuentas">
+  <header class="encabezado-pagina">
+    <div>
+      <p class="ruta-pagina">
+        Contabilidad y Finanzas / Cuentas por pagar
+      </p>
+      <h1>Cuentas por pagar</h1>
+      <p class="descripcion">
+        Consulta las obligaciones registradas y su saldo pendiente.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-outline-primary"
+      [disabled]="cargando"
+      (click)="listar()"
+    >
+      <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>
+      {{ cargando ? 'Actualizando...' : 'Actualizar' }}
+    </button>
+  </header>
+
+  <section class="panel-filtros" aria-label="Filtros de cuentas">
+    <div class="row g-3">
+      <div class="col-lg-5">
+        <label class="form-label" for="textoFiltro">Buscar</label>
+        <input
+          id="textoFiltro"
+          type="search"
+          class="form-control"
+          [(ngModel)]="textoFiltro"
+          placeholder="Código, proveedor, RUC o comprobante"
+        />
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <label class="form-label" for="estadoFiltro">Estado</label>
+        <select
+          id="estadoFiltro"
+          class="form-select"
+          [(ngModel)]="estadoFiltro"
+        >
+          <option value="">Todos los estados</option>
+          <option *ngFor="let estado of estados" [value]="estado">
+            {{ formatearEstado(estado) }}
+          </option>
+        </select>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <label class="form-label" for="vencimientoFiltro">
+          Vencimiento
+        </label>
+        <select
+          id="vencimientoFiltro"
+          class="form-select"
+          [(ngModel)]="vencimientoFiltro"
+        >
+          <option value="todas">Todas</option>
+          <option value="vencidas">Vencidas</option>
+          <option value="proximas">Próximas a vencer (7 días)</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section *ngIf="cargando && cuentas.length === 0" class="estado-panel">
+    <div class="spinner-border spinner-morado" role="status">
+      <span class="visually-hidden">Cargando cuentas</span>
+    </div>
+    <p>Cargando cuentas por pagar...</p>
+  </section>
+
+  <div *ngIf="cargando && cuentas.length > 0" class="alert alert-info py-2">
+    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+    Actualizando bandeja...
+  </div>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    {{ mensajeError }}
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-danger ms-3"
+      [disabled]="cargando"
+      (click)="listar()"
+    >
+      Reintentar
+    </button>
+  </div>
+
+  <section
+    *ngIf="!cargando && !mensajeError && cuentas.length === 0"
+    class="estado-panel"
+  >
+    <i class="bi bi-wallet2 estado-panel__icono" aria-hidden="true"></i>
+    <h2>No hay cuentas por pagar</h2>
+    <p>Las cuentas generadas desde la validación aparecerán aquí.</p>
+  </section>
+
+  <section
+    *ngIf="!mensajeError && cuentas.length > 0 && cuentasFiltradas.length === 0"
+    class="estado-panel"
+  >
+    <i class="bi bi-search estado-panel__icono" aria-hidden="true"></i>
+    <h2>No hay resultados</h2>
+    <p>Ninguna cuenta coincide con los filtros seleccionados.</p>
+  </section>
+
+  <section
+    *ngIf="!mensajeError && cuentasFiltradas.length > 0"
+    class="tabla-panel"
+  >
+    <div class="tabla-panel__encabezado">
+      <div>
+        <h2>Cuentas registradas</h2>
+        <p>{{ cuentasFiltradas.length }} cuenta(s) encontrada(s)</p>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Proveedor</th>
+            <th>Comprobante</th>
+            <th>Registro</th>
+            <th>Vencimiento</th>
+            <th>Moneda</th>
+            <th class="text-end">Importe original</th>
+            <th class="text-end">Saldo pendiente</th>
+            <th class="text-center">Cuotas</th>
+            <th>Estado</th>
+            <th>Bloqueo</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="
+              let cuenta of cuentasFiltradas;
+              trackBy: identificarCuenta
+            "
+          >
+            <td class="dato-principal">{{ cuenta.codigo }}</td>
+            <td>
+              <span class="dato-principal">{{ cuenta.proveedorNombre }}</span>
+              <small class="dato-secundario">{{ cuenta.proveedorRuc }}</small>
+            </td>
+            <td>{{ cuenta.comprobante }}</td>
+            <td>{{ cuenta.fechaRegistro | date:'dd/MM/yyyy' }}</td>
+            <td [class.text-danger]="esVencida(cuenta)">
+              {{ cuenta.fechaVencimiento | date:'dd/MM/yyyy' }}
+            </td>
+            <td><span class="etiqueta-moneda">{{ cuenta.monedaCodigo }}</span></td>
+            <td class="text-end">
+              {{ cuenta.importeOriginal | number:'1.2-2' }}
+            </td>
+            <td class="text-end fw-semibold">
+              {{ cuenta.saldoPendiente | number:'1.2-2' }}
+            </td>
+            <td class="text-center">{{ cuenta.cantidadCuotas }}</td>
+            <td>
+              <span class="estado estado--activo">
+                {{ formatearEstado(cuenta.estado) }}
+              </span>
+            </td>
+            <td>
+              <span
+                class="estado"
+                [ngClass]="cuenta.bloqueada
+                  ? 'estado--bloqueado'
+                  : 'estado--inactivo'"
+              >
+                {{ cuenta.bloqueada ? 'Bloqueada' : 'Sin bloqueo' }}
+              </span>
+            </td>
+            <td class="text-end">
+              <a
+                class="btn btn-sm btn-outline-primary"
+                [routerLink]="[
+                  '/contabilidad/cuentas-por-pagar/cuentas',
+                  cuenta.cuentaPorPagarId
+                ]"
+              >
+                <i class="bi bi-eye me-1" aria-hidden="true"></i>
+                Ver detalle
+              </a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>

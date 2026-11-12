@@ -1,1 +1,76 @@
-<p>packing-verificacion works!</p>
+<div class="titulo">
+  <p class="miga">Distribución › Picking › Empaque y verificación</p>
+  <div class="titulo-fila">
+    <h2>Empaque y verificación</h2>
+    <span class="codigo">Proceso PO.01</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 2 · Actividades:</strong> Empaquetar pedido · Verificar pedido</p>
+</div>
+
+<div class="layout">
+  <div class="apilado">
+    <!-- Empaque -->
+    <div class="form">
+      <h3>1. Empaquetar pedido {{ pedido }}</h3>
+      <div class="fila-campos">
+        <label class="campo">
+          <span>Tipo de embalaje</span>
+          <select [ngModel]="embalaje()" (ngModelChange)="embalaje.set($event)" [disabled]="empacado()">
+            <option value="">Selecciona...</option>
+            @for (e of embalajes; track e) {
+              <option [value]="e">{{ e }}</option>
+            }
+          </select>
+        </label>
+        <label class="campo">
+          <span>N.º de bultos</span>
+          <input type="number" min="1" placeholder="0" [ngModel]="bultos()" (ngModelChange)="bultos.set($event)" [disabled]="empacado()" />
+        </label>
+        <label class="campo">
+          <span>Peso total (kg)</span>
+          <input type="text" [value]="pesoTotal" readonly />
+        </label>
+      </div>
+      @if (!empacado()) {
+        <div class="acciones">
+          <button type="button" class="btn-primario" [disabled]="!puedeEmpacar()" (click)="empacar()">Confirmar empaque</button>
+        </div>
+      } @else {
+        <div class="mensaje exito">Pedido empaquetado: {{ bultos() }} bultos ({{ embalaje() }}), {{ pesoTotal }} kg.</div>
+      }
+    </div>
+
+    <!-- Verificación -->
+    <div class="form">
+      <h3>2. Verificar pedido</h3>
+      <p class="vacio">Contrasta cada producto empacado con la hoja de picking.</p>
+      @for (l of lineas; track l.codigo) {
+        <button type="button" class="check" [class.activo]="verificados().includes(l.codigo)" [disabled]="!empacado()" (click)="toggle(l.codigo)">
+          <input type="checkbox" [checked]="verificados().includes(l.codigo)" tabindex="-1" [disabled]="!empacado()" />
+          <span><strong>{{ l.descripcion }}</strong> <small>{{ l.cantidad }} {{ l.unidad }} · {{ l.cantidad * l.pesoUnit }} kg</small></span>
+        </button>
+      }
+
+      @if (conforme()) {
+        <div class="mensaje exito">
+          Pedido verificado y conforme. Listo para Emitir guía de remisión.
+          <a routerLink="/inventarios/distribucion/despacho/guia">Ir a la guía de remisión</a>
+        </div>
+      } @else {
+        <div class="acciones">
+          <button type="button" class="btn-primario" [disabled]="!empacado() || !todoVerificado()" (click)="verificar()">Confirmar verificación</button>
+        </div>
+      }
+    </div>
+  </div>
+
+  <aside class="panel">
+    <h3>Resumen</h3>
+    <div class="linea"><span>Pedido</span><strong>{{ pedido }}</strong></div>
+    <div class="linea"><span>Tienda</span><strong>{{ tienda }}</strong></div>
+    <div class="linea"><span>Productos</span><strong>{{ lineas.length }}</strong></div>
+    <div class="linea"><span>Peso total</span><strong>{{ pesoTotal }} kg</strong></div>
+    <div class="linea"><span>Empaque</span><strong>{{ empacado() ? 'Confirmado' : 'Pendiente' }}</strong></div>
+    <div class="linea"><span>Verificación</span><strong>{{ conforme() ? 'Conforme' : verificados().length + ' de ' + lineas.length }}</strong></div>
+  </aside>
+</div>

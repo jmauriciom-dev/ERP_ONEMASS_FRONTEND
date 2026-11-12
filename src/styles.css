@@ -1,24 +1,27 @@
-:root{
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import 'bootstrap-icons/font/bootstrap-icons.min.css';
+:root {
   /* Identidad Mass */
-  --color-identidad01: #FFC400;
-  --color-identidad02: #403B96;
+  --color-identidad01: #ffc400;
+  --color-identidad02: #403b96;
 
   /* Fondos */
-  --fondo01: #F5F6FA;
-  --fondo02: #FFFFFF;
+  --fondo01: #f5f6fa;
+  --fondo02: #ffffff;
 
   /* Textos */
   --texto-primario: #252525;
-  --texto-secundario: #6B7280;
+  --texto-secundario: #6b7280;
 
   /* Estados */
-  --exito: #2E7D32;
-  --advertencia: #F59E0B;
-  --peligro: #D32F2F;
-  --info: #2563EB;
+  --exito: #2e7d32;
+  --advertencia: #f59e0b;
+  --peligro: #d32f2f;
+  --info: #2563eb;
 
   /* Bordes */
-  --borde: #E5E7EB;
+  --borde: #e5e7eb;
 }
 
 body {
@@ -26,4 +29,13 @@ body {
   font-family: 'Segoe UI', Tahoma, sans-serif;
   background-color: var(--fondo01);
   color: var(--texto-primario);
+}
+
+/* --- NUEVO: Fija la barra azul de navegación del ERP --- */
+app-menu,
+app-navbar,
+nav {
+  position: sticky;
+  top: 61px; /* Esta es la altura aproximada de tu barra blanca. Si notas que se monta o queda un hueco, ajusta este número (ej. 60px o 65px) */
+  z-index: 1040;
 }

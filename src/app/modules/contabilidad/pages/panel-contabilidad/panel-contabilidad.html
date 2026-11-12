@@ -1,2 +1,281 @@
-<app-header></app-header>
-<p>panel-contabilidad works!</p>
+<section class="panel-financiero">
+  <div class="container-fluid px-4 py-4">
+    <!-- Encabezado -->
+    <header
+      class="encabezado d-flex flex-column flex-lg-row
+             justify-content-between align-items-lg-center
+             gap-3 mb-4"
+    >
+      <div>
+        <h1 class="titulo-pagina mb-1">
+          Contabilidad y Finanzas
+        </h1>
+
+        <p class="subtitulo-pagina mb-0">
+          Gestión financiera, control contable y pagos a proveedores
+        </p>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <a
+          class="btn btn-outline-secondary"
+          routerLink="/contabilidad/cuentas-por-pagar/cuentas"
+        >
+          <i class="bi bi-list-check me-2"></i>
+          Cuentas pendientes
+        </a>
+
+        <a
+          class="btn boton-principal"
+          routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+        >
+          <i class="bi bi-receipt me-2"></i>
+          Registrar comprobante
+        </a>
+      </div>
+    </header>
+
+    <!-- Sección principal -->
+    <section>
+      <div class="mb-3">
+        <h2 class="seccion-titulo mb-1">
+          Áreas de trabajo
+        </h2>
+
+        <p class="seccion-descripcion mb-0">
+          Selecciona una función para continuar
+        </p>
+      </div>
+
+      <div class="row g-4">
+        <!-- Cuentas por pagar -->
+        <div class="col-12 col-xl-6">
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-receipt-cutoff"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Cuentas por pagar</h3>
+
+                <p>
+                  Registra comprobantes, valida documentos y
+                  controla obligaciones, cuotas y movimientos.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a
+                    routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+                  >
+                    <i class="bi bi-file-earmark-text"></i>
+                    Comprobantes
+                  </a>
+
+                  <a
+                    routerLink="/contabilidad/cuentas-por-pagar/validaciones"
+                  >
+                    <i class="bi bi-patch-check"></i>
+                    Validaciones
+                  </a>
+
+                  <a
+                    routerLink="/contabilidad/cuentas-por-pagar/cuentas"
+                  >
+                    <i class="bi bi-wallet2"></i>
+                    Cuentas pendientes
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+                aria-label="Abrir cuentas por pagar"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Pagos -->
+        <div class="col-12 col-xl-6">
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-bank"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Pagos a proveedores</h3>
+
+                <p>
+                  Programa, autoriza y registra pagos,
+                  transferencias y respuestas bancarias.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a
+                    routerLink="/contabilidad/cuentas-por-pagar/programaciones"
+                  >
+                    <i class="bi bi-calendar-check"></i>
+                    Programaciones
+                  </a>
+
+                  <a
+                    routerLink="/contabilidad/pagos/autorizaciones"
+                  >
+                    <i class="bi bi-person-check"></i>
+                    Autorizaciones
+                  </a>
+
+                  <a
+                    routerLink="/contabilidad/pagos/ordenes"
+                  >
+                    <i class="bi bi-credit-card"></i>
+                    Órdenes de pago
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/cuentas-por-pagar/programaciones"
+                aria-label="Abrir pagos a proveedores"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Costos -->
+        <div class="col-12 col-xl-6">
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-box-seam"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Costos y valorización</h3>
+
+                <p>
+                  Determina costos de adquisición y consulta
+                  la valorización económica del inventario.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a
+                    routerLink="/contabilidad/costos/adquisicion"
+                  >
+                    <i class="bi bi-calculator"></i>
+                    Costos de adquisición
+                  </a>
+
+                  <a
+                    routerLink="/contabilidad/costos/kardex-valorizado"
+                  >
+                    <i class="bi bi-journal-text"></i>
+                    Kardex valorizado
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/costos/adquisicion"
+                aria-label="Abrir costos y valorización"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Registro contable -->
+        <div class="col-12 col-xl-6">
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-journal-check"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Registro contable</h3>
+
+                <p>
+                  Gestiona el plan de cuentas, las reglas
+                  contables y los asientos del ERP.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a
+                    routerLink="/contabilidad/contable/plan-cuentas"
+                  >
+                    <i class="bi bi-diagram-3"></i>
+                    Plan de cuentas
+                  </a>
+
+                  <a
+                    routerLink="/contabilidad/contable/parametrizacion"
+                  >
+                    <i class="bi bi-sliders"></i>
+                    Parametrización
+                  </a>
+
+                  <a
+                    routerLink="/contabilidad/contable/asientos"
+                  >
+                    <i class="bi bi-book"></i>
+                    Asientos
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/contable/asientos"
+                aria-label="Abrir registro contable"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Actividad futura -->
+    <section class="actividad-reciente mt-4">
+      <div
+        class="d-flex justify-content-between
+               align-items-center mb-3"
+      >
+        <div>
+          <h2 class="seccion-titulo mb-1">
+            Actividad reciente
+          </h2>
+
+          <p class="seccion-descripcion mb-0">
+            Últimas operaciones financieras
+          </p>
+        </div>
+      </div>
+
+      <div class="actividad-vacia">
+        <i class="bi bi-clock-history"></i>
+
+        <div>
+          <strong>Sin actividad disponible</strong>
+
+          <p class="mb-0">
+            Las operaciones recientes aparecerán cuando
+            se registren comprobantes, cuentas y pagos.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>

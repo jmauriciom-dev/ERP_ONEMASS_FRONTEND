@@ -1,1 +1,78 @@
-<p>guia-remision works!</p>
+<div class="titulo">
+  <p class="miga">Distribución › Despacho › Guía de remisión</p>
+  <div class="titulo-fila">
+    <h2>Guía de remisión electrónica</h2>
+    <span class="codigo">Proceso PO.01</span>
+    <span class="badge" [class.aprobada]="emitida()" [class.pendiente]="!emitida()">{{ emitida() ? 'Aceptada por SUNAT' : 'Borrador' }}</span>
+  </div>
+  <p class="bpmn"><strong>Diagrama 2 · Actividad:</strong> Emitir guía de remisión</p>
+</div>
+
+<div class="datos">
+  <div><span>Serie y número</span><strong>{{ emitida() ? serie : 'Se asigna al emitir' }}</strong></div>
+  <div><span>Fecha de emisión</span><strong>{{ fecha }}</strong></div>
+  <div><span>Pedido origen</span><strong>{{ pedido }}</strong></div>
+  <div><span>Remitente</span><strong>{{ remitente.razon }}</strong></div>
+  <div><span>RUC</span><strong>{{ remitente.ruc }}</strong></div>
+</div>
+
+<div class="layout">
+  <div class="apilado">
+    <div class="form">
+      <h3>Datos del traslado</h3>
+      <label class="campo">
+        <span>Motivo de traslado</span>
+        <select [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" [disabled]="emitida()">
+          @for (m of motivos; track m) {
+            <option [value]="m">{{ m }}</option>
+          }
+        </select>
+      </label>
+      <div class="fila-campos">
+        <label class="campo"><span>Modalidad de transporte</span><input type="text" value="Transporte privado" readonly /></label>
+        <label class="campo"><span>Fecha de inicio del traslado</span><input type="text" [value]="fecha" readonly /></label>
+        <label class="campo"><span>Punto de partida</span><input type="text" [value]="partida" readonly /></label>
+        <label class="campo"><span>Punto de llegada</span><input type="text" [value]="llegada" readonly /></label>
+        <label class="campo"><span>Vehículo y conductor</span><input type="text" value="Se asignan en el paso Asignar camión" readonly /></label>
+      </div>
+    </div>
+
+    <div class="tarjeta">
+      <h3>Bienes a trasladar</h3>
+      <table class="tabla">
+        <thead>
+          <tr><th>Descripción</th><th>Unidad</th><th class="num">Cantidad</th></tr>
+        </thead>
+        <tbody>
+          @for (l of lineas; track l.descripcion) {
+            <tr>
+              <td>{{ l.descripcion }}</td>
+              <td>{{ l.unidad }}</td>
+              <td class="num">{{ l.cantidad }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr><td colspan="2">Bultos / Peso bruto total</td><td class="num">{{ bultos }} / {{ pesoTotal }} kg</td></tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <h3>Emisión</h3>
+    <div class="linea"><span>Documento</span><strong>Guía de remisión remitente</strong></div>
+    <div class="linea"><span>Productos</span><strong>{{ lineas.length }}</strong></div>
+    <div class="linea"><span>Estado SUNAT</span><strong>{{ emitida() ? 'Aceptada (simulado)' : 'Sin emitir' }}</strong></div>
+
+    @if (emitida()) {
+      <div class="mensaje exito">
+        Guía {{ serie }} emitida. El pedido no puede salir sin guía electrónica.
+        <a routerLink="/inventarios/distribucion/despacho/transporte">Asignar camión</a>
+      </div>
+    } @else {
+      <button type="button" class="btn-registrar" (click)="emitir()">Emitir guía electrónica</button>
+    }
+    <p class="nota">Sin guía de remisión electrónica la mercadería no puede trasladarse ni será recepcionada en la tienda.</p>
+  </aside>
+</div>
