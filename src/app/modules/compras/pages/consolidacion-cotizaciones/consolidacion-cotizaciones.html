@@ -1,80 +1,8 @@
-<div class="titulo">
-  <p class="miga">Compras › Cotizaciones › Consolidación y solicitud de cotizaciones</p>
-  <div class="titulo-fila">
-    <h2>Consolidación y solicitud de cotizaciones</h2>
-    <span class="codigo">Proceso PO.01</span>
-  </div>
-  <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Consolidar solicitudes · Solicitar cotizaciones</p>
-</div>
-
-<div class="layout">
-  <div class="apilado">
-    <!-- Paso 1 -->
-    <div class="form">
-      <h3>1. Solicitudes aprobadas</h3>
-      @for (s of aprobadas; track s.codigo) {
-        <button type="button" class="check" [class.activo]="solSel().includes(s.codigo)" (click)="toggleSol(s.codigo)">
-          <input type="checkbox" [checked]="solSel().includes(s.codigo)" tabindex="-1" />
-          <span><strong>{{ s.codigo }}</strong> <small>{{ s.area }} · {{ s.items.length }} ítems</small></span>
-        </button>
-      }
-
-      <h3 class="sub">Consolidado</h3>
-      @if (consolidado().length > 0) {
-        <table class="tabla">
-          <thead>
-            <tr><th>Código</th><th>Descripción</th><th>Unidad</th><th class="num">Cantidad total</th></tr>
-          </thead>
-          <tbody>
-            @for (i of consolidado(); track i.codigo) {
-              <tr>
-                <td>{{ i.codigo }}</td>
-                <td>{{ i.descripcion }}</td>
-                <td>{{ i.unidad }}</td>
-                <td class="num">{{ i.cantidad }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      } @else {
-        <p class="vacio">Selecciona una o más solicitudes para consolidarlas.</p>
-      }
-    </div>
-
-    <!-- Paso 2 -->
-    <div class="form">
-      <h3>2. Proveedores a cotizar</h3>
-      @for (p of proveedores; track p.id) {
-        <button type="button" class="check" [class.activo]="provSel().includes(p.id)" (click)="toggleProv(p.id)">
-          <input type="checkbox" [checked]="provSel().includes(p.id)" tabindex="-1" />
-          <span><strong>{{ p.nombre }}</strong> <small>RUC {{ p.ruc }} · {{ p.rubro }}</small></span>
-        </button>
-      }
-      @if (faltan() > 0) {
-        <div class="mensaje aviso">
-          Selecciona mínimo {{ minimoProveedores }} proveedores (control interno y auditoría). Faltan {{ faltan() }}.
-        </div>
-      }
-    </div>
-  </div>
-
-  <!-- Resumen -->
-  <aside class="panel">
-    <h3>Resumen</h3>
-    <div class="linea"><span>Solicitudes</span><strong>{{ solSel().length }}</strong></div>
-    <div class="linea"><span>Ítems consolidados</span><strong>{{ consolidado().length }}</strong></div>
-    <div class="linea"><span>Proveedores</span><strong>{{ provSel().length }} de {{ minimoProveedores }} mínimo</strong></div>
-    <div class="linea"><span>Plazo de respuesta</span><strong>3 días</strong></div>
-
-    @if (solicitadas()) {
-      <div class="mensaje exito">
-        Cotizaciones solicitadas a {{ provSel().length }} proveedores. Las solicitudes pasan a En cotización.
-        <a routerLink="/compras/cotizaciones/registro">Registrar cotizaciones</a>
-      </div>
-    } @else {
-      <button type="button" class="btn-registrar" [disabled]="!puedeSolicitar()" (click)="solicitar()">
-        Solicitar cotizaciones
-      </button>
-    }
-  </aside>
-</div>
+<div class="titulo"><p class="miga">Compras › Cotizaciones</p><h2>Consolidación y solicitud de cotizaciones</h2><p class="bpmn">Selecciona solicitudes aprobadas y al menos tres proveedores.</p></div>
+@if (error()) { <div class="mensaje error arriba">{{ error() }}</div> }
+<div class="layout"><div class="apilado"><div class="form"><h3>Solicitudes aprobadas</h3>
+@for (s of aprobadas(); track s.id) { <button type="button" class="check" [class.activo]="solSel().includes(s.id)" (click)="toggleSol(s.id)"><strong>{{ s.numero }}</strong><span>{{ s.areaSolicitante }} · {{ s.cantidadItems }} ítems</span></button> } @empty { <p class="vacio">No hay solicitudes aprobadas.</p> }
+<h3>Consolidado</h3><table class="tabla"><thead><tr><th>Descripción</th><th>Unidad</th><th>Cantidad</th></tr></thead><tbody>@for (i of consolidado(); track i.descripcion) { <tr><td>{{ i.descripcion }}</td><td>{{ i.unidad }}</td><td>{{ i.cantidad }}</td></tr> }</tbody></table></div>
+<div class="form"><h3>Proveedores a cotizar</h3>@for (p of proveedores(); track p.proveedorId) { <button type="button" class="check" [class.activo]="provSel().includes(p.proveedorId)" (click)="toggleProv(p.proveedorId)"><strong>{{ p.razonSocial }}</strong><span>RUC {{ p.ruc }}</span></button> }</div></div>
+<aside class="panel"><h3>Resumen</h3><div class="linea"><span>Solicitudes</span><strong>{{ solSel().length }}</strong></div><div class="linea"><span>Proveedores</span><strong>{{ provSel().length }}</strong></div>
+@if (creadaId()) { <div class="mensaje exito">Solicitud de cotización registrada. <a routerLink="/compras/cotizaciones/registro" [queryParams]="{ id: creadaId() }">Registrar respuestas</a></div> } @else { <button type="button" class="btn-registrar" [disabled]="!solSel().length || provSel().length < 3 || guardando()" (click)="solicitar()">{{ guardando() ? 'Guardando...' : 'Solicitar cotizaciones' }}</button> }</aside></div>
