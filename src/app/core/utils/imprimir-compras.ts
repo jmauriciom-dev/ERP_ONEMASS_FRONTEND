@@ -61,6 +61,7 @@ export function imprimirOrdenCompra(o: OrdenCompra, ventana: Window): void {
     <div class="datos"><div><small>Proveedor</small>${escapar(o.proveedorRazonSocial)}</div><div><small>RUC</small>${escapar(o.proveedorRuc)}</div>
     <div><small>Dirección del proveedor</small>${escapar(o.proveedorDireccion)}</div><div><small>Fecha de emisión</small>${fecha(o.fechaEmision)}</div>
     <div><small>Entrega esperada</small>${fecha(o.fechaEntregaEsperada)}</div><div><small>Moneda</small>${escapar(o.monedaCodigo)}</div>
+    <div><small>Tipo de compra</small>${escapar(o.tipoCompra)}</div><div><small>Conformidad de servicio</small>${fecha(o.fechaConformidadServicio)}</div>
     <div><small>Solicitud de cotización</small>${escapar(o.solicitudCotizacionNumero)}</div><div><small>Solicitudes de pedido</small>${escapar(o.solicitudesPedido?.join(', '))}</div></div>
     <h2>Detalle de la orden</h2><table><thead><tr><th>N.º</th><th>SKU</th><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio</th><th class="num">Importe</th></tr></thead><tbody>${filas}</tbody></table>
     <div class="totales"><div><span>Subtotal</span><span>${importe(o.subtotal)}</span></div><div><span>Impuestos</span><span>${importe(o.impuestoTotal)}</span></div><div class="final"><span>Total ${escapar(o.monedaCodigo)}</span><span>${importe(o.importeTotal)}</span></div></div>

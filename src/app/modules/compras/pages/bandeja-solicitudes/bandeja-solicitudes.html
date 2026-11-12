@@ -47,7 +47,7 @@
             <td><strong>{{ f.numero }}</strong></td>
             <td>{{ f.fechaSolicitud | date: 'dd/MM/yyyy' }}</td>
             <td>{{ f.areaSolicitante }}</td>
-            <td>{{ f.tipo === 'MATERIAL' ? 'Material' : 'Servicio' }}</td>
+            <td>{{ f.tipo === 'MATERIAL' ? 'Material' : f.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</td>
             <td class="num">{{ f.cantidadItems }}</td>
             <td><span [class]="'badge ' + clase(f.estado)">{{ etiqueta(f.estado) }}</span></td>
             <td>

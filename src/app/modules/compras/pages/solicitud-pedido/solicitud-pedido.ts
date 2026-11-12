@@ -9,10 +9,11 @@ import {
 } from '../../../../core/models/compras/solicitud-pedido';
 import { CatalogosService } from '../../../../core/services/compras/catalogos.service';
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
+import { CatalogoServicioService, ServicioCatalogo } from '../../../../core/services/compras/catalogo-servicio.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 import { abrirDocumentoCompras, imprimirSolicitudPedido } from '../../../../core/utils/imprimir-compras';
 
-type TipoSolicitud = 'MATERIAL' | 'SERVICIO';
+type TipoSolicitud = 'MATERIAL' | 'ACTIVO' | 'SERVICIO';
 
 interface LineaForm {
   clave: string; // identifica la línea para sumar o quitar
@@ -28,14 +29,6 @@ interface OpcionCatalogo {
   texto: string;
 }
 
-// TEMPORAL: aún no existe un maestro de servicios en el backend.
-const SERVICIOS_TEMPORALES = [
-  'Mantenimiento de cámara de frío',
-  'Transporte de carga',
-  'Mantenimiento de equipos de cómputo',
-  'Limpieza y desinfección',
-];
-
 @Component({
   selector: 'app-solicitud-pedido',
   imports: [FormsModule, RouterLink],
@@ -46,12 +39,16 @@ export class SolicitudPedido implements OnInit {
   private readonly ruta = inject(ActivatedRoute);
   private readonly catalogos = inject(CatalogosService);
   private readonly solicitudes = inject(SolicitudPedidoService);
+  private readonly serviciosApi = inject(CatalogoServicioService);
 
   readonly areas = ['Almacén CEDI', 'Sistemas', 'Mantenimiento', 'Finanzas', 'Comercial'];
   readonly fecha = new Date().toLocaleDateString('es-PE');
 
   // Catálogo real de productos
   productos = signal<ProductoCatalogo[]>([]);
+  servicios = signal<ServicioCatalogo[]>([]);
+  nuevoServicioCodigo = signal('');
+  nuevoServicioNombre = signal('');
   cargandoCatalogo = signal(true);
 
   // Cabecera
@@ -74,9 +71,9 @@ export class SolicitudPedido implements OnInit {
   corrigiendo = computed(() => this.corrigiendoId() !== null);
 
   itemsCatalogo = computed<OpcionCatalogo[]>(() =>
-    this.tipo() === 'MATERIAL'
+    this.tipo() !== 'SERVICIO'
       ? this.productos().map((p) => ({ valor: String(p.id), texto: `${p.sku} · ${p.nombre}` }))
-      : SERVICIOS_TEMPORALES.map((s) => ({ valor: s, texto: s }))
+      : this.servicios().map((s) => ({ valor: s.nombre, texto: `${s.codigo} · ${s.nombre}` }))
   );
 
   puedeAgregar = computed(() => this.itemSel() !== '' && (this.cantidad() ?? 0) > 0);
@@ -86,6 +83,7 @@ export class SolicitudPedido implements OnInit {
   totalUnidades = computed(() => this.lineas().reduce((s, l) => s + l.cantidad, 0));
 
   ngOnInit(): void {
+    this.cargarServicios();
     this.catalogos.productos().subscribe({
       next: (datos) => {
         this.productos.set(datos);
@@ -114,7 +112,7 @@ export class SolicitudPedido implements OnInit {
 
         this.corrigiendoId.set(s.id);
         this.original.set(s);
-        this.tipo.set(s.tipo === 'SERVICIO' ? 'SERVICIO' : 'MATERIAL');
+        this.tipo.set(s.tipo === 'SERVICIO' ? 'SERVICIO' : s.tipo === 'ACTIVO' ? 'ACTIVO' : 'MATERIAL');
         this.area.set(s.areaSolicitante);
         this.observacion.set(s.observacion ?? '');
         this.lineas.set(
@@ -147,7 +145,7 @@ export class SolicitudPedido implements OnInit {
 
     let nueva: LineaForm;
 
-    if (this.tipo() === 'MATERIAL') {
+    if (this.tipo() !== 'SERVICIO') {
       const p = this.productos().find((x) => String(x.id) === this.itemSel());
       if (!p) return;
 
@@ -180,6 +178,28 @@ export class SolicitudPedido implements OnInit {
 
     this.itemSel.set('');
     this.cantidad.set(null);
+  }
+
+  cargarServicios(): void {
+    this.serviciosApi.listar().subscribe({
+      next: datos => this.servicios.set(datos),
+      error: err => this.error.set(mensajeDeError(err, 'No se pudo cargar el catálogo de servicios.')),
+    });
+  }
+
+  crearServicio(): void {
+    const codigo = this.nuevoServicioCodigo().trim();
+    const nombre = this.nuevoServicioNombre().trim();
+    if (!codigo || !nombre) return;
+    this.serviciosApi.crear(codigo, nombre).subscribe({
+      next: s => {
+        this.servicios.update(lista => [...lista, s].sort((a, b) => a.nombre.localeCompare(b.nombre)));
+        this.itemSel.set(s.nombre);
+        this.nuevoServicioCodigo.set('');
+        this.nuevoServicioNombre.set('');
+      },
+      error: err => this.error.set(mensajeDeError(err, 'No se pudo registrar el servicio.')),
+    });
   }
 
   quitar(clave: string): void {

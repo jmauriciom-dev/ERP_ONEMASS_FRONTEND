@@ -11,5 +11,6 @@ export class OrdenCompraService {
   obtener(id: number) { return this.http.get<OrdenCompra>(`${this.url}/${id}`); }
   emitir(id: number) { return this.http.post<OrdenCompra>(`${this.url}/${id}/emitir`, {}); }
   enviar(id: number) { return this.http.post<OrdenCompra>(`${this.url}/${id}/enviar`, {}); }
+  registrarConformidad(id: number, observacion: string) { return this.http.post<OrdenCompra>(`${this.url}/${id}/conformidad-servicio`, { observacion }); }
   condiciones() { return this.http.get<CondicionPago[]>(`${API_CONFIG.baseUrl}/condiciones-pago`); }
 }

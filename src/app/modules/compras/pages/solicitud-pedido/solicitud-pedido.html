@@ -29,7 +29,11 @@
       </button>
       <button type="button" [class.activo]="tipo() === 'SERVICIO'" (click)="cambiarTipo('SERVICIO')">
         Servicio
-        <small>Selección temporal (aún no hay catálogo de servicios)</small>
+        <small>Catálogo de servicios</small>
+      </button>
+      <button type="button" [class.activo]="tipo() === 'ACTIVO'" (click)="cambiarTipo('ACTIVO')">
+        Activo fijo
+        <small>Bienes capitalizables del catálogo</small>
       </button>
     </div>
 
@@ -55,11 +59,18 @@
     </label>
 
     <h3 class="sub">Detalle</h3>
+    @if (tipo() === 'SERVICIO') {
+      <div class="agregar">
+        <label class="campo"><span>Código de nuevo servicio</span><input [ngModel]="nuevoServicioCodigo()" (ngModelChange)="nuevoServicioCodigo.set($event)" /></label>
+        <label class="campo"><span>Nombre de nuevo servicio</span><input [ngModel]="nuevoServicioNombre()" (ngModelChange)="nuevoServicioNombre.set($event)" /></label>
+        <button type="button" class="btn-primario" (click)="crearServicio()">Registrar servicio</button>
+      </div>
+    }
     <div class="agregar">
       <label class="campo">
-        <span>{{ tipo() === 'MATERIAL' ? 'Material (catálogo)' : 'Servicio' }}</span>
+        <span>{{ tipo() === 'SERVICIO' ? 'Servicio (catálogo)' : tipo() === 'ACTIVO' ? 'Activo (catálogo)' : 'Material (catálogo)' }}</span>
         <select [ngModel]="itemSel()" (ngModelChange)="itemSel.set($event)">
-          <option value="">{{ cargandoCatalogo() && tipo() === 'MATERIAL' ? 'Cargando catálogo...' : 'Selecciona...' }}</option>
+          <option value="">{{ cargandoCatalogo() && tipo() !== 'SERVICIO' ? 'Cargando catálogo...' : 'Selecciona...' }}</option>
           @for (c of itemsCatalogo(); track c.valor) {
             <option [value]="c.valor">{{ c.texto }}</option>
           }
@@ -106,7 +117,7 @@
   <aside class="panel">
     <h3>Resumen</h3>
     <div class="linea"><span>Código</span><strong>{{ enviada()?.numero ?? original()?.numero ?? 'Se asigna al registrar' }}</strong></div>
-    <div class="linea"><span>Tipo</span><strong>{{ tipo() === 'MATERIAL' ? 'Material' : 'Servicio' }}</strong></div>
+    <div class="linea"><span>Tipo</span><strong>{{ tipo() === 'MATERIAL' ? 'Material' : tipo() === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</strong></div>
     <div class="linea"><span>Área</span><strong>{{ area() || '—' }}</strong></div>
     <div class="linea"><span>Ítems</span><strong>{{ lineas().length }}</strong></div>
     <div class="linea"><span>Unidades totales</span><strong>{{ totalUnidades() }}</strong></div>

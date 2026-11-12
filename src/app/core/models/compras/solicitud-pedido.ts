@@ -34,7 +34,7 @@ export interface SolicitudPedidoLista {
 
 export interface SolicitudPedidoGuardar {
   areaSolicitante: string;
-  tipo: 'MATERIAL' | 'SERVICIO';
+  tipo: 'MATERIAL' | 'ACTIVO' | 'SERVICIO';
   fechaSolicitud?: string;
   observacion?: string;
   detalles: Array<{
