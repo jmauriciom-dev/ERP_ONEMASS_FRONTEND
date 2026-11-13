@@ -34,6 +34,12 @@ export const routes: Routes = [
           import('./modules/logistica/operacion/operacion-logistica').then((m) => m.OperacionLogistica),
       },
       {
+        path: 'cadena-frio',
+        data: { cadenaFrio: true },
+        loadComponent: () =>
+          import('./modules/logistica/operacion/operacion-logistica').then((m) => m.OperacionLogistica),
+      },
+      {
         path: 'distribucion',
         loadChildren: () =>
           import('./modules/distribucion/distribucion.routes').then((m) => m.DISTRIBUCION_ROUTES),

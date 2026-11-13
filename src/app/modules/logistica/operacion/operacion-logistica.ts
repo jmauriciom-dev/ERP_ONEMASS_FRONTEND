@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { LogisticaApi } from './logistica-api';
 
 type Catalogo = 'vehiculos' | 'conductores' | 'rutas' | 'camaras';
@@ -55,6 +56,13 @@ const CAMPOS: Record<Catalogo, Campo[]> = {
   ],
 };
 
+const COLUMNAS: Record<Catalogo, string[]> = {
+  vehiculos: ['placa', 'marca', 'modelo', 'tipoVehiculo', 'capacidadKg', 'esRefrigerado', 'estado'],
+  conductores: ['nombres', 'apellidos', 'numeroLicencia', 'categoriaLicencia', 'fechaVencimientoLicencia', 'estado'],
+  rutas: ['codigoRuta', 'nombreRuta', 'origen', 'destino', 'distanciaKm', 'estado'],
+  camaras: ['codigoCamara', 'nombreCamara', 'ubicacion', 'temperaturaMinima', 'temperaturaMaxima', 'estado'],
+};
+
 @Component({
   selector: 'app-operacion-logistica',
   imports: [FormsModule],
@@ -63,16 +71,17 @@ const CAMPOS: Record<Catalogo, Campo[]> = {
 })
 export class OperacionLogistica {
   private readonly api = inject(LogisticaApi);
-  readonly secciones: { id: Seccion; titulo: string }[] = [
-    { id: 'viajes', titulo: 'Viajes' }, { id: 'vehiculos', titulo: 'Vehículos' },
-    { id: 'conductores', titulo: 'Conductores' }, { id: 'rutas', titulo: 'Rutas' },
-    { id: 'camaras', titulo: 'Cadena de frío' },
+  readonly cadenaFrio = inject(ActivatedRoute).snapshot.data['cadenaFrio'] === true;
+  readonly secciones: { id: Seccion; titulo: string; icono: string }[] = [
+    { id: 'viajes', titulo: 'Viajes', icono: 'truck' }, { id: 'vehiculos', titulo: 'Vehículos', icono: 'truck-front' },
+    { id: 'conductores', titulo: 'Conductores', icono: 'person-vcard' }, { id: 'rutas', titulo: 'Rutas', icono: 'signpost-split' },
+
   ];
   readonly ids: Record<Seccion, string> = {
     viajes: 'idProgramacionTransporte', vehiculos: 'idVehiculo', conductores: 'idConductor',
     rutas: 'idRuta', camaras: 'idCamaraFrio',
   };
-  readonly seccion = signal<Seccion>('viajes');
+  readonly seccion = signal<Seccion>(this.cadenaFrio ? 'camaras' : 'viajes');
   readonly registros = signal<Registro[]>([]);
   readonly solicitudes = signal<Registro[]>([]);
   readonly detalle = signal<Registro | null>(null);
@@ -90,12 +99,23 @@ export class OperacionLogistica {
   acciones: Record<number, string> = {};
 
   constructor() {
-    void this.abrir('viajes');
+    void this.abrir(this.seccion());
   }
 
   get campos(): Campo[] {
     const seccion = this.seccion();
     return seccion === 'viajes' ? [] : CAMPOS[seccion];
+  }
+
+  get seccionActiva() {
+    return this.cadenaFrio
+      ? 'Cámaras frigoríficas'
+      : this.secciones.find((opcion) => opcion.id === this.seccion())?.titulo;
+  }
+
+  get columnas(): Campo[] {
+    const seccion = this.seccion();
+    return seccion === 'viajes' ? [] : this.campos.filter(([nombre]) => COLUMNAS[seccion].includes(nombre));
   }
 
   private get ruta(): string {
