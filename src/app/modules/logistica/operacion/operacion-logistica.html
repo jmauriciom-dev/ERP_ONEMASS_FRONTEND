@@ -1,0 +1,335 @@
+<section class="logistica">
+  <header class="cabecera">
+    <div class="identidad">
+      <span class="icono-modulo" aria-hidden="true">
+        <i class="bi" [class]="cadenaFrio ? 'bi-snow' : 'bi-truck'"></i>
+      </span>
+      <h1>{{ cadenaFrio ? 'Cadena de frío' : 'Transporte' }}</h1>
+    </div>
+    <button class="actualizar" type="button" (click)="abrir(seccion())" [disabled]="ocupado()">
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar
+    </button>
+  </header>
+  @if (!cadenaFrio) {
+    <nav class="secciones" aria-label="Secciones de transporte">
+      @for (opcion of secciones; track opcion.id) {
+        <button
+          type="button"
+          [attr.aria-pressed]="seccion() === opcion.id"
+          [disabled]="ocupado()"
+          (click)="abrir(opcion.id)"
+        >
+          <i class="bi" [class]="'bi-' + opcion.icono" aria-hidden="true"></i>
+          {{ opcion.titulo }}
+        </button>
+      }
+    </nav>
+  }
+  @if (ocupado()) {
+    <p class="aviso" role="status">Procesando…</p>
+  }
+  @if (error()) {
+    <p class="aviso error" role="alert">{{ error() }}</p>
+  }
+  @if (mensaje()) {
+    <p class="aviso exito" role="status">{{ mensaje() }}</p>
+  }
+
+  @if (formulario(); as datos) {
+    <section class="panel formulario">
+      <h2>{{ idEdicion() === null ? 'Nuevo registro' : 'Editar registro' }}</h2>
+      <form #edicion="ngForm" (ngSubmit)="guardar()">
+        @for (campo of campos; track campo[0]) {
+          <label
+            >{{ campo[1] }}
+            @if (opciones(campo[2]).length) {
+              <select [name]="campo[0]" [(ngModel)]="datos[campo[0]]">
+                @for (opcion of opciones(campo[2]); track opcion) {
+                  <option [value]="opcion">{{ opcion }}</option>
+                }
+              </select>
+            } @else if (campo[2] === 'number' || campo[2] === 'integer') {
+              <input
+                type="number"
+                [step]="campo[2] === 'integer' ? 1 : 0.01"
+                [name]="campo[0]"
+                [required]="campo[3] !== false"
+                [(ngModel)]="datos[campo[0]]"
+              />
+            } @else if (campo[2] === 'checkbox') {
+              <input type="checkbox" [name]="campo[0]" [(ngModel)]="datos[campo[0]]" />
+            } @else {
+              <input
+                [type]="tipo(campo[2])"
+                [name]="campo[0]"
+                [required]="campo[3] !== false"
+                [attr.maxlength]="tipo(campo[2]) === 'text' ? campo[2] : null"
+                [(ngModel)]="datos[campo[0]]"
+              />
+            }
+          </label>
+        }
+        <div class="acciones">
+          <button type="submit" [disabled]="edicion.invalid || ocupado()">Guardar</button>
+          <button type="button" [disabled]="ocupado()" (click)="formulario.set(null)">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="panel">
+    <div class="barra">
+      <div>
+        <h2>
+          {{ seccion() === 'viajes' ? 'Programaciones de transporte' : seccionActiva }}
+        </h2>
+        @if (!ocupado() && !error()) {
+          <p class="secundario">
+            {{ registros().length }} {{ registros().length === 1 ? 'registro' : 'registros' }}
+          </p>
+        }
+      </div>
+      @if (seccion() !== 'viajes') {
+        <button class="primario" type="button" [disabled]="ocupado()" (click)="editar()">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo registro
+        </button>
+      }
+    </div>
+
+    @if (seccion() === 'viajes') {
+      <div class="tabla">
+        <table>
+          <thead>
+            <tr>
+              <th>Solicitud</th>
+              <th>Trayecto</th>
+              <th>Vehículo y conductor</th>
+              <th>Salida</th>
+              <th>Llegada</th>
+              <th>Recepción en tienda</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (viaje of registros(); track id(viaje)) {
+              <tr>
+                <td>
+                  <strong>{{ viaje['codigoSolicitud'] }}</strong>
+                  <span class="estado viaje-estado" [attr.data-estado]="viaje['estado']">{{
+                    viaje['estado']
+                  }}</span>
+                </td>
+                <td>
+                  {{ viaje['origen'] }} → {{ viaje['destino'] }}<br />{{ viaje['nombreRuta'] }}
+                </td>
+                <td>{{ viaje['placa'] }}<br />{{ viaje['conductor'] }}</td>
+                <td>
+                  {{ fecha(viaje['fechaSalidaReal'] ?? viaje['fechaSalidaProgramada']) }} <br />{{
+                    viaje['fechaSalidaReal'] ? 'Real' : 'Programada'
+                  }}
+                </td>
+                <td>
+                  {{ fecha(viaje['fechaLlegadaReal'] ?? viaje['fechaLlegadaEstimada']) }} <br />{{
+                    viaje['fechaLlegadaReal'] ? 'Real' : 'Estimada'
+                  }}
+                </td>
+                <td>
+                  {{ viaje['estadoRecepcion'] ?? 'Sin recepción registrada' }}
+                  @if (viaje['fechaRecepcion']) {
+                    <br />{{ fecha(viaje['fechaRecepcion']) }}
+                  }
+                </td>
+                <td>
+                  <button type="button" [disabled]="ocupado()" (click)="ver(viaje)">
+                    Incidencias
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="vacio" colspan="7">
+                  @if (!ocupado() && !error()) {
+                    <i class="bi bi-truck" aria-hidden="true"></i>
+                    <strong>Sin viajes programados</strong>
+                    <span>Los viajes aparecerán cuando Distribución asigne el transporte.</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <details>
+        <summary>Solicitudes de transporte ({{ solicitudes().length }})</summary>
+        <ul>
+          @for (solicitud of solicitudes(); track solicitud['idSolicitudTransporte']) {
+            <li>
+              {{ solicitud['codigoSolicitud'] }} · {{ solicitud['origen'] }} →
+              {{ solicitud['destino'] }} · {{ solicitud['estado'] }}
+            </li>
+          } @empty {
+            <li>Sin solicitudes para mostrar.</li>
+          }
+        </ul>
+      </details>
+    } @else {
+      <div class="tabla">
+        <table>
+          <thead>
+            <tr>
+              @for (campo of columnas; track campo[0]) {
+                <th>{{ campo[1] }}</th>
+              }
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (registro of registros(); track id(registro)) {
+              <tr>
+                @for (campo of columnas; track campo[0]) {
+                  <td [class.clave]="campo === columnas[0]">
+                    @if (campo[0] === 'estado') {
+                      <span class="estado" [attr.data-estado]="registro[campo[0]]">{{
+                        registro[campo[0]]
+                      }}</span>
+                    } @else if (campo[2] === 'checkbox') {
+                      {{ registro[campo[0]] ? 'Sí' : 'No' }}
+                    } @else if (campo[2] === 'date') {
+                      {{ (registro[campo[0]] ?? '—').toString().slice(0, 10) }}
+                    } @else {
+                      {{ registro[campo[0]] ?? '—' }}
+                    }
+                  </td>
+                }
+                <td>
+                  <div class="acciones">
+                    <button type="button" [disabled]="ocupado()" (click)="editar(registro)">
+                      Editar
+                    </button>
+                    @if (seccion() === 'camaras') {
+                      <button type="button" [disabled]="ocupado()" (click)="ver(registro)">
+                        Lecturas y alertas
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="vacio" [attr.colspan]="columnas.length + 1">
+                  @if (!ocupado() && !error()) {
+                    <i class="bi bi-inbox" aria-hidden="true"></i><strong>Sin registros</strong>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (detalle(); as registro) {
+    <section class="panel detalle">
+      @if (seccion() === 'viajes') {
+        <h2>Incidencias de {{ registro['codigoSolicitud'] }}</h2>
+        <form #inc="ngForm" (ngSubmit)="registrarEvento(registro)">
+          <label
+            >Tipo
+            <input name="tipo" required maxlength="50" [(ngModel)]="incidencia.tipoIncidencia"
+          /></label>
+          <label
+            >Gravedad
+            <select name="gravedad" [(ngModel)]="incidencia.nivelGravedad">
+              <option>Baja</option>
+              <option>Media</option>
+              <option>Alta</option>
+            </select></label
+          >
+          <label
+            >Descripción
+            <textarea
+              name="descripcion"
+              required
+              maxlength="500"
+              [(ngModel)]="incidencia.descripcion"
+            ></textarea>
+          </label>
+          <button type="submit" [disabled]="inc.invalid || ocupado()">Registrar incidencia</button>
+        </form>
+      } @else {
+        <h2>Lecturas de {{ registro['nombreCamara'] }}</h2>
+        <p>
+          Rango permitido {{ registro['temperaturaMinima'] }} a
+          {{ registro['temperaturaMaxima'] }} °C
+        </p>
+        @if (registro['estado'] === 'Operativa' && registro['habilitado']) {
+          <form #medicion="ngForm" (ngSubmit)="registrarEvento(registro)">
+            <label
+              >Temperatura (°C)
+              <input
+                type="number"
+                step="0.01"
+                name="temperatura"
+                required
+                min="-999.99"
+                max="999.99"
+                [(ngModel)]="lectura.temperaturaRegistrada"
+            /></label>
+            <label
+              >Observaciones
+              <input name="observaciones" maxlength="300" [(ngModel)]="lectura.observaciones"
+            /></label>
+            <button type="submit" [disabled]="medicion.invalid || ocupado()">
+              Registrar lectura
+            </button>
+          </form>
+        }
+        <ul class="lecturas">
+          @for (medicion of lecturas(); track medicion['idRegistroTemperatura']) {
+            <li>
+              {{ fecha(medicion['fechaLecturaUtc']) }} · {{ medicion['temperaturaRegistrada'] }} °C
+              @if (medicion['observaciones']) {
+                · {{ medicion['observaciones'] }}
+              }
+            </li>
+          } @empty {
+            <li>Sin lecturas.</li>
+          }
+        </ul>
+        <h3>Alertas de temperatura</h3>
+      }
+
+      @for (evento of eventos(); track idEvento(evento)) {
+        <article>
+          <div class="evento-cabecera">
+            <strong>{{ evento['tipoIncidencia'] ?? evento['tipoAlerta'] }}</strong>
+            <span class="secundario">Gravedad {{ evento['nivelGravedad'] }}</span>
+            <span class="estado" [attr.data-estado]="evento['estado']">{{ evento['estado'] }}</span>
+          </div>
+          <p>{{ evento['descripcion'] }}</p>
+          @if (evento['estado'] === 'Pendiente') {
+            <form #accion="ngForm" (ngSubmit)="cerrarEvento(idEvento(evento))">
+              <label
+                >Acción correctiva
+                <input
+                  name="accion"
+                  required
+                  maxlength="500"
+                  [(ngModel)]="acciones[idEvento(evento)]"
+                />
+              </label>
+              <button type="submit" [disabled]="accion.invalid || ocupado()">Guardar acción</button>
+            </form>
+          } @else if (evento['accionCorrectiva']) {
+            <p>Acción correctiva · {{ evento['accionCorrectiva'] }}</p>
+          }
+        </article>
+      } @empty {
+        <p class="secundario">Sin eventos registrados.</p>
+      }
+    </section>
+  }
+</section>
