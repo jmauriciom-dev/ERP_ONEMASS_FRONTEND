@@ -1,0 +1,115 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      <h2>Datasets logísticos</h2>
+      <p>PE.01.01.01 · Extracción y consolidación de datos de ventas e inventarios</p>
+    </div>
+
+    <button type="button" class="btn-primario" (click)="abrirModal()">+ Nuevo dataset</button>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando datasets desde el servidor...</div>
+  } @else if (errorMensaje()) {
+    <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else {
+    <div class="tabla-contenedor">
+      <table class="tabla-erp">
+        <thead>
+          <tr>
+            <th>Ciclo</th>
+            <th>Versión</th>
+            <th>Ventana histórica</th>
+            <th>Alcance</th>
+            <th>Cobertura</th>
+            <th>Filas</th>
+            <th>Estado</th>
+            <th class="texto-centro">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of datasets(); track item.id) {
+            <tr>
+              <td><strong>{{ item.cicloCodigo }}</strong></td>
+              <td>v{{ item.version }}</td>
+              <td>
+                {{ item.ventanaDesde | date: 'dd/MM/yyyy' }} –
+                {{ item.ventanaHasta | date: 'dd/MM/yyyy' }}
+              </td>
+              <td>{{ item.alcanceCategoria }}</td>
+              <td>{{ item.coberturaPct | number: '1.0-2' }}%</td>
+              <td>{{ item.filasConsolidadas | number }}</td>
+              <td>
+                <span [class]="claseEstado(item)">{{ etiquetaEstado(item) }}</span>
+              </td>
+              <td class="texto-centro">
+                <a class="btn-enlace" [routerLink]="['/planeamiento/datasets', item.id]">Ver datos</a>
+                @if (esEditable(item)) {
+                  <button type="button" class="btn-icono" (click)="abrirModal(item)" title="Editar">
+                    ✏️
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="sin-datos">No hay datasets logísticos registrados.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (modalAbierto()) {
+    <div class="modal-overlay">
+      <div class="modal-card">
+        <h3>{{ datasetSeleccionadoId() ? 'Editar dataset' : 'Registrar nuevo dataset' }}</h3>
+
+        @if (errorModal()) {
+          <div class="estado-error modal-error">{{ errorModal() }}</div>
+        }
+
+        <form [formGroup]="datasetForm" (ngSubmit)="guardarDataset()">
+          <div class="form-group">
+            <label>Ciclo de planeamiento *</label>
+            <select formControlName="cicloPlaneamientoId">
+              <option [ngValue]="null">Seleccione un ciclo</option>
+              @for (c of ciclos(); track c.id) {
+                <option [ngValue]="c.id">{{ c.codigo }} · {{ c.descripcion || 'Sin descripción' }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ventana desde *</label>
+              <input type="date" formControlName="ventanaDesde" />
+            </div>
+            <div class="form-group">
+              <label>Ventana hasta *</label>
+              <input type="date" formControlName="ventanaHasta" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Alcance de productos</label>
+            <select formControlName="alcanceCategoriaProductoId">
+              <option value="">Todos los productos</option>
+              @for (cat of categorias(); track cat.id) {
+                <option [value]="cat.id">{{ cat.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="modal-acciones">
+            <button type="button" class="btn-secundario" (click)="cerrarModal()">Cancelar</button>
+            <button type="submit" class="btn-primario" [disabled]="datasetForm.invalid || guardando()">
+              {{ datasetSeleccionadoId() ? 'Actualizar cambios' : 'Guardar dataset' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>
