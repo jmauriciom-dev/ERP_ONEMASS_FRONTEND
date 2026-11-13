@@ -1,68 +1,44 @@
 <div class="erp-page">
   <!-- ============ HERO BANNER CORPORATIVO ============ -->
   <header class="hero-banner">
-  <div class="hero-accent"></div>
-  <div class="hero-content">
-    <div class="hero-left">
-      <nav class="breadcrumb">
-        <svg viewBox="0 0 24 24" class="icon-xs" fill="currentColor">
-          <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
-        </svg>
-        <span>Inventarios y Logística</span>
-        <span class="sep">›</span>
-        <span>Recepción de Mercadería</span>
-        <span class="sep">›</span>
-        <strong>{{ pasos[pasoActual() - 1].titulo }}</strong>
-      </nav>
-      
-      <div class="hero-title-row">
-        <h1>Recepción de Mercadería</h1>
-        <span class="badge-sede">CEDI HUACHO</span>
-        @if (recepcionActual(); as rec) {
-          <span class="badge-expediente">{{ rec.numero }} · {{ rec.estado }}</span>
+    <div class="hero-accent"></div>
+    <div class="hero-content">
+      <div class="hero-left">
+        <nav class="breadcrumb">
+          <svg viewBox="0 0 24 24" class="icon-xs" fill="currentColor">
+            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
+          </svg>
+          <span>Inventarios y Logística</span>
+          <span class="sep">›</span>
+          <span>Recepción de Mercadería</span>
+          @if (!vistaBandeja()) {
+            <span class="sep">›</span>
+            <strong>{{ pasos[pasoActual() - 1].titulo }}</strong>
+          }
+        </nav>
+        
+        <div class="hero-title-row">
+          <h1>Recepción de Mercadería</h1>
+          <span class="badge-sede">CEDI HUACHO</span>
+          @if (!vistaBandeja() && recepcionActual(); as rec) {
+            <span class="badge-expediente">{{ rec.numero }} · {{ rec.estado }}</span>
+          }
+        </div>
+        
+        <p class="hero-subtitle">
+          Registra, verifica y controla el ingreso de mercadería al centro de distribución de manera eficiente.
+        </p>
+      </div>
+      <div class="hero-right">
+        @if (!vistaBandeja()) {
+          <button type="button" class="btn-secondary-outline" (click)="volverABandeja()">
+            ← Volver a Bandeja
+          </button>
         }
       </div>
-      
-      <p class="hero-subtitle">
-        Registra, verifica y controla el ingreso de mercadería al centro de distribución de manera eficiente.
-      </p>
     </div>
+  </header>
 
-    <div class="hero-right">
-      <div class="expediente-selector">
-        <span class="selector-label">EXPEDIENTE DE RECEPCIÓN</span>
-        <select
-          [value]="recepcionId() ?? ''"
-          (change)="seleccionarRecepcionExistente($any($event.target).value)"
-        >
-          <option value="">+ Nueva recepción (Llegada)</option>
-          @for (r of recepcionesActivas(); track r.id) {
-            <option [value]="r.id">{{ r.numero }} — {{ r.numeroOC }} ({{ r.estado }})</option>
-          }
-        </select>
-      </div>
-    </div>
-  </div>
-</header>
-  <!-- ============ STEPPER HORIZONTAL DE 5 ETAPAS ============ -->
-  <section class="stepper-bar">
-    @for (p of pasos; track p.numero; let last = $last) {
-      <button
-        type="button"
-        class="step-item"
-        [class.active]="pasoActual() === p.numero"
-        [class.completed]="pasoActual() > p.numero"
-        [disabled]="p.numero > 1 && !recepcionId()"
-        (click)="irAPaso(p.numero)"
-      >
-        <span class="step-circle">{{ p.numero }}</span>
-        <span class="step-text">{{ p.titulo }}</span>
-      </button>
-      @if (!last) {
-        <div class="step-line" [class.filled]="pasoActual() > p.numero"></div>
-      }
-    }
-  </section>
   @if (errorApi()) {
     <div class="alert-banner error">
       <svg viewBox="0 0 24 24" class="icon-sm" fill="currentColor">
@@ -71,319 +47,1056 @@
       <span>{{ errorApi() }}</span>
     </div>
   }
-  <!-- ============ GRID PRINCIPAL (FORMULARIO + PANEL LATERAL) ============ -->
-  <div class="erp-grid">
-    <main class="main-column">
-      @switch (pasoActual()) {
-        <!-- ============ PASO 1: Validación documental ============ -->
-        @case (1) {
-          <section class="erp-card">
-            <div class="card-header-dark">
-              <div class="card-title-group">
-                <span class="header-icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z" />
-                  </svg>
-                </span>
-                <h2>Registro de llegada</h2>
-              </div>
-              <div class="header-meta">
-                <span>Fecha de registro: {{ fechaLlegada() }}</span>
-              </div>
-              <div class="header-gold-accent"></div>
+
+  <!-- ============================================================== -->
+  <!-- VISTA 1: BANDEJA MAESTRA DE RECEPCIONES (LA NUEVA TABLA RETAIL) -->
+  <!-- ============================================================== -->
+  @if (vistaBandeja()) {
+    <section class="erp-card" style="margin-top: 20px;">
+      <div class="card-header-dark" style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="card-title-group">
+          <h2>Bandeja de Entradas al CEDI</h2>
+        </div>
+        <div>
+          <button type="button" class="btn-primary-gold" (click)="iniciarNuevaRecepcion()">
+            <span>+ Nueva Recepción (Llegada)</span>
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="fields-grid-3">
+          <div class="field-box" style="grid-column: span 2;">
+            <div class="field-content">
+              <input 
+                type="text" 
+                placeholder="Buscar por OC, Guía o Proveedor..." 
+                [value]="bandejaFiltroTexto()"
+                (keyup.enter)="buscarEnBandeja($any($event.target).value)"
+                (blur)="buscarEnBandeja($any($event.target).value)"
+              />
             </div>
-            <div class="card-body">
-              <div class="fields-grid-3">
-                <!-- Orden de Compra -->
-                <div class="field-box">
-                  <div class="field-icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z" />
-                    </svg>
-                  </div>
-                  <div class="field-content">
-                    <label>Orden de Compra (OC)</label>
-                    @if (ordenesPendientes().length > 0 && !recepcionId()) {
-                      <select
-                        [value]="ordenCompra()"
-                        (change)="seleccionarOrdenPendiente($any($event.target).value)"
-                      >
-                        <option value="">Seleccione OC pendiente...</option>
-                        @for (oc of ordenesPendientes(); track oc.ordenCompraId) {
-                          <option [value]="oc.numero">
-                            {{ oc.numero }} — {{ oc.proveedor }}
-                          </option>
-                        }
-                      </select>
-                    } @else {
-                      <input
-                        type="text"
-                        placeholder="OC-2026-000001"
-                        [value]="ordenCompra()"
-                        [disabled]="recepcionId() !== null"
-                        (input)="ordenCompra.set($any($event.target).value)"
-                      />
-                    }
-                  </div>
-                </div>
-                <!-- Placa -->
-                <div class="field-box">
-                  <div class="field-icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z" />
-                    </svg>
-                  </div>
-                  <div class="field-content">
-                    <label>Placa del vehículo</label>
-                    <input
-                      type="text"
-                      maxlength="7"
-                      placeholder="ABC-123"
-                      [value]="placa()"
-                      [disabled]="recepcionId() !== null"
-                      (input)="placa.set($any($event.target).value.toUpperCase())"
-                    />
-                  </div>
-                </div>
-                <!-- Empresa transportista -->
-                <div class="field-box">
-                  <div class="field-icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10z" />
-                    </svg>
-                  </div>
-                  <div class="field-content">
-                    <label>Empresa transportista</label>
-                    <input
-                      type="text"
-                      placeholder="Transportes del Norte S.A."
-                      [value]="transportista()"
-                      [disabled]="recepcionId() !== null"
-                      (input)="transportista.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <!-- RUC transportista -->
-                <div class="field-box">
-                  <div class="field-icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                    </svg>
-                  </div>
-                  <div class="field-content">
-                    <label>RUC transportista</label>
-                    <input
-                      type="text"
-                      maxlength="11"
-                      placeholder="20123456789"
-                      [value]="rucTransportista()"
-                      [disabled]="recepcionId() !== null"
-                      (input)="rucTransportista.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <!-- Nombre del conductor -->
-                <div class="field-box">
-                  <div class="field-icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
-                    </svg>
-                  </div>
-                  <div class="field-content">
-                    <label>Nombre del conductor</label>
-                    <input
-                      type="text"
-                      placeholder="Juan Pérez"
-                      [value]="conductorNombre()"
-                      [disabled]="recepcionId() !== null"
-                      (input)="conductorNombre.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <!-- DNI / Licencia -->
-                <div class="field-box">
-                  <div class="field-icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM8 9c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm4 8H4v-1c0-1.33 2.67-2 4-2s4 .67 4 2v1zm8-2h-6v-2h6v2zm0-4h-6V9h6v2z" />
-                    </svg>
-                  </div>
-                  <div class="field-content">
-                    <label>DNI / Licencia</label>
-                    <input
-                      type="text"
-                      maxlength="15"
-                      placeholder="45678912"
-                      [value]="conductorDocumento()"
-                      [disabled]="recepcionId() !== null"
-                      (input)="conductorDocumento.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <!-- Fecha de llegada -->
-                <div class="field-box">
-                  <div class="field-icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z" />
-                    </svg>
-                  </div>
-                  <div class="field-content">
-                    <label>Fecha de llegada</label>
-                    <input
-                      type="date"
-                      [value]="fechaLlegada()"
-                      [disabled]="recepcionId() !== null"
-                      (input)="fechaLlegada.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <!-- Hora de llegada -->
-                <div class="field-box">
-                  <div class="field-icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
-                    </svg>
-                  </div>
-                  <div class="field-content">
-                    <label>Hora de llegada</label>
-                    <input
-                      type="time"
-                      [value]="horaLlegada()"
-                      [disabled]="recepcionId() !== null"
-                      (input)="horaLlegada.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-              </div>
-              @if (placa() !== '' && !placaValida()) {
-                <div class="alert-banner warning">La placa debe respetar el formato ABC-123.</div>
+          </div>
+          <div class="field-box" style="display: flex; align-items: flex-end;">
+            <button class="btn-secondary-outline" (click)="cargarBandeja()" [disabled]="cargando()">
+              ↻ Actualizar Grilla
+            </button>
+          </div>
+        </div>
+
+        <div class="erp-table-wrap" style="margin-top: 20px;">
+          <table class="erp-table">
+            <thead>
+              <tr>
+                <th>Expediente</th>
+                <th>Orden de Compra</th>
+                <th>Proveedor</th>
+                <th>Fecha Llegada</th>
+                <th>Guía Remisión</th>
+                <th>Estado</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (rec of bandejaDatos(); track rec.id) {
+                <tr>
+                  <td><strong>{{ rec.numero }}</strong></td>
+                  <td>{{ rec.numeroOC }}</td>
+                  <td>{{ rec.proveedor }}</td>
+                  <td>{{ rec.fechaLlegada | date:'short' }}</td>
+                  <td>{{ rec.guia || 'Pendiente' }}</td>
+                  <td>
+                    <span class="badge-table" [class]="rec.estado === 'EnProceso' ? 'proceso' : 'completa'">
+                      {{ rec.estado }}
+                    </span>
+                  </td>
+                  <td>
+                    <button class="btn-primary-navy" style="padding: 4px 12px; font-size: 12px;" (click)="seleccionarRecepcionExistente(rec.id)">
+                      Abrir
+                    </button>
+                  </td>
+                </tr>
               }
-              @if (rucTransportista() !== '' && !rucTransportistaValido()) {
-                <div class="alert-banner warning">El RUC del transportista debe tener exactamente 11 dígitos.</div>
+              @if (bandejaDatos().length === 0) {
+                <tr>
+                  <td colspan="7" class="center muted-text" style="padding: 30px;">
+                    No se encontraron recepciones con los filtros actuales.
+                  </td>
+                </tr>
               }
-              @if (!recepcionId()) {
-                <div class="card-actions-split">
-                  <button type="button" class="btn-secondary-outline" (click)="reiniciar()">
-                    ↻ Limpiar
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-primary-gold"
-                    [disabled]="!llegadaCompleta() || cargando()"
-                    (click)="registrarLlegada()"
-                  >
-                    <span>✓ {{ cargando() ? 'Registrando llegada...' : 'Registrar llegada' }}</span>
-                    <span class="arrow">›</span>
-                  </button>
-                </div>
-              } @else {
-                <div class="alert-banner success">
-                  Expediente <strong>{{ recepcionActual()!.numero }}</strong> creado para la OC
-                  <strong>{{ recepcionActual()!.numeroOC }}</strong> ({{ recepcionActual()!.proveedor }}).
-                </div>
-              }
-            </div>
-          </section>
-          <!-- Tarjeta 1.2: Validación de Guía de Remisión -->
-          @if (recepcionId()) {
+            </tbody>
+          </table>
+        </div>
+        
+        <!-- Paginador -->
+        <div style="display: flex; justify-content: flex-end; align-items: center; gap: 15px; margin-top: 15px;">
+          <button class="btn-secondary-outline" [disabled]="bandejaPagina() <= 1" (click)="cambiarPagina(-1)">Anterior</button>
+          <span style="font-size: 13px; font-weight: 600;">Página {{ bandejaPagina() }} de {{ bandejaTotalPaginas() }}</span>
+          <button class="btn-secondary-outline" [disabled]="bandejaPagina() >= bandejaTotalPaginas()" (click)="cambiarPagina(1)">Siguiente</button>
+        </div>
+      </div>
+    </section>
+  } 
+  
+  <!-- ============================================================== -->
+  <!-- VISTA 2: FLUJO DE TRABAJO (STEPPER + DETALLES) -->
+  <!-- ============================================================== -->
+  @else {
+    <!-- STEPPER HORIZONTAL DE 5 ETAPAS -->
+    <section class="stepper-bar">
+      @for (p of pasos; track p.numero; let last = $last) {
+        <button
+          type="button"
+          class="step-item"
+          [class.active]="pasoActual() === p.numero"
+          [class.completed]="pasoActual() > p.numero"
+          [disabled]="p.numero > 1 && !recepcionId()"
+          (click)="irAPaso(p.numero)"
+        >
+          <span class="step-circle">{{ p.numero }}</span>
+          <span class="step-text">{{ p.titulo }}</span>
+        </button>
+        @if (!last) {
+          <div class="step-line" [class.filled]="pasoActual() > p.numero"></div>
+        }
+      }
+    </section>
+
+    <!-- GRID PRINCIPAL (FORMULARIO + PANEL LATERAL) -->
+    <div class="erp-grid">
+      <main class="main-column">
+        @switch (pasoActual()) {
+          <!-- PASO 1: Validación documental -->
+          @case (1) {
             <section class="erp-card">
               <div class="card-header-dark">
                 <div class="card-title-group">
                   <span class="header-icon">
                     <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z" />
                     </svg>
                   </span>
-                  <h2>Validación de Guía de Remisión</h2>
+                  <h2>Registro de llegada</h2>
                 </div>
                 <div class="header-meta">
-                  <span class="status-pill" [class]="guiaVerificada()?.documentosConformes ? 'ok' : 'pending'">
-                    {{ guiaVerificada()?.estadoGuia ?? recepcionActual()?.estadoGuia ?? 'Pendiente' }}
-                  </span>
+                  <span>Fecha de registro: {{ fechaLlegada() }}</span>
                 </div>
                 <div class="header-gold-accent"></div>
               </div>
               <div class="card-body">
                 <div class="fields-grid-3">
+                  <!-- Orden de Compra -->
                   <div class="field-box">
                     <div class="field-icon">
-                      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5v14h18V5H3zm4 2v2H5V7h2zm-2 6v-2h2v2H5zm0 2h2v2H5v-2zm14 2H9v-2h10v2zm0-4H9v-2h10v2zm0-4H9V7h10v2z"/></svg>
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z" />
+                      </svg>
                     </div>
                     <div class="field-content">
-                      <label>Serie de la guía</label>
+                      <label>Orden de Compra (OC)</label>
+                      @if (ordenesPendientes().length > 0 && !recepcionId()) {
+                        <select
+                          [value]="ordenCompra()"
+                          (change)="seleccionarOrdenPendiente($any($event.target).value)"
+                        >
+                          <option value="">Seleccione OC pendiente...</option>
+                          @for (oc of ordenesPendientes(); track oc.ordenCompraId) {
+                            <option [value]="oc.numero">
+                              {{ oc.numero }} — {{ oc.proveedor }}
+                            </option>
+                          }
+                        </select>
+                      } @else {
+                        <input
+                          type="text"
+                          placeholder="OC-2026-000001"
+                          [value]="ordenCompra()"
+                          [disabled]="recepcionId() !== null"
+                          (input)="ordenCompra.set($any($event.target).value)"
+                        />
+                      }
+                    </div>
+                  </div>
+                  <!-- Placa -->
+                  <div class="field-box">
+                    <div class="field-icon">
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z" />
+                      </svg>
+                    </div>
+                    <div class="field-content">
+                      <label>Placa del vehículo</label>
                       <input
                         type="text"
-                        maxlength="4"
-                        placeholder="T001"
-                        [value]="serieGuia()"
-                        (input)="serieGuia.set($any($event.target).value.toUpperCase())"
+                        maxlength="7"
+                        placeholder="ABC-123"
+                        [value]="placa()"
+                        [disabled]="recepcionId() !== null"
+                        (input)="placa.set($any($event.target).value.toUpperCase())"
                       />
                     </div>
                   </div>
+                  <!-- Empresa transportista -->
                   <div class="field-box">
                     <div class="field-icon">
-                      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10z" />
+                      </svg>
                     </div>
                     <div class="field-content">
-                      <label>Número correlativo</label>
+                      <label>Empresa transportista</label>
                       <input
                         type="text"
-                        maxlength="8"
-                        placeholder="0004562"
-                        [value]="numeroGuia()"
-                        (input)="numeroGuia.set($any($event.target).value)"
+                        placeholder="Transportes del Norte S.A."
+                        [value]="transportista()"
+                        [disabled]="recepcionId() !== null"
+                        (input)="transportista.set($any($event.target).value)"
                       />
                     </div>
                   </div>
+                  <!-- RUC transportista -->
                   <div class="field-box">
                     <div class="field-icon">
-                      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                      </svg>
                     </div>
                     <div class="field-content">
-                      <label>Fecha de emisión</label>
+                      <label>RUC transportista</label>
+                      <input
+                        type="text"
+                        maxlength="11"
+                        placeholder="20123456789"
+                        [value]="rucTransportista()"
+                        [disabled]="recepcionId() !== null"
+                        (input)="rucTransportista.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                  <!-- Nombre del conductor -->
+                  <div class="field-box">
+                    <div class="field-icon">
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
+                      </svg>
+                    </div>
+                    <div class="field-content">
+                      <label>Nombre del conductor</label>
+                      <input
+                        type="text"
+                        placeholder="Juan Pérez"
+                        [value]="conductorNombre()"
+                        [disabled]="recepcionId() !== null"
+                        (input)="conductorNombre.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                  <!-- DNI / Licencia -->
+                  <div class="field-box">
+                    <div class="field-icon">
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM8 9c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm4 8H4v-1c0-1.33 2.67-2 4-2s4 .67 4 2v1zm8-2h-6v-2h6v2zm0-4h-6V9h6v2z" />
+                      </svg>
+                    </div>
+                    <div class="field-content">
+                      <label>DNI / Licencia</label>
+                      <input
+                        type="text"
+                        maxlength="15"
+                        placeholder="45678912"
+                        [value]="conductorDocumento()"
+                        [disabled]="recepcionId() !== null"
+                        (input)="conductorDocumento.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                  <!-- Fecha de llegada -->
+                  <div class="field-box">
+                    <div class="field-icon">
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z" />
+                      </svg>
+                    </div>
+                    <div class="field-content">
+                      <label>Fecha de llegada</label>
                       <input
                         type="date"
-                        [value]="fechaEmisionGuia()"
-                        (input)="fechaEmisionGuia.set($any($event.target).value)"
+                        [value]="fechaLlegada()"
+                        [disabled]="recepcionId() !== null"
+                        (input)="fechaLlegada.set($any($event.target).value)"
                       />
                     </div>
                   </div>
+                  <!-- Hora de llegada -->
+                  <div class="field-box">
+                    <div class="field-icon">
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+                      </svg>
+                    </div>
+                    <div class="field-content">
+                      <label>Hora de llegada</label>
+                      <input
+                        type="time"
+                        [value]="horaLlegada()"
+                        [disabled]="recepcionId() !== null"
+                        (input)="horaLlegada.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                </div>
+                @if (placa() !== '' && !placaValida()) {
+                  <div class="alert-banner warning">La placa debe respetar el formato ABC-123.</div>
+                }
+                @if (rucTransportista() !== '' && !rucTransportistaValido()) {
+                  <div class="alert-banner warning">El RUC del transportista debe tener exactamente 11 dígitos.</div>
+                }
+                @if (!recepcionId()) {
+                  <div class="card-actions-split">
+                    <button type="button" class="btn-secondary-outline" (click)="reiniciar()">
+                      ↻ Limpiar
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-primary-gold"
+                      [disabled]="!llegadaCompleta() || cargando()"
+                      (click)="registrarLlegada()"
+                    >
+                      <span>✓ {{ cargando() ? 'Registrando llegada...' : 'Registrar llegada' }}</span>
+                      <span class="arrow">›</span>
+                    </button>
+                  </div>
+                } @else {
+                  <div class="alert-banner success">
+                    Expediente <strong>{{ recepcionActual()!.numero }}</strong> creado para la OC
+                    <strong>{{ recepcionActual()!.numeroOC }}</strong> ({{ recepcionActual()!.proveedor }}).
+                  </div>
+                }
+              </div>
+            </section>
+
+            <!-- Tarjeta 1.2: Validación de Guía de Remisión -->
+            @if (recepcionId()) {
+              <section class="erp-card">
+                <div class="card-header-dark">
+                  <div class="card-title-group">
+                    <span class="header-icon">
+                      <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                      </svg>
+                    </span>
+                    <h2>Validación de Guía de Remisión</h2>
+                  </div>
+                  <div class="header-meta">
+                    <span class="status-pill" [class]="guiaVerificada()?.documentosConformes ? 'ok' : 'pending'">
+                      {{ guiaVerificada()?.estadoGuia ?? recepcionActual()?.estadoGuia ?? 'Pendiente' }}
+                    </span>
+                  </div>
+                  <div class="header-gold-accent"></div>
+                </div>
+                <div class="card-body">
+                  <div class="fields-grid-3">
+                    <div class="field-box">
+                      <div class="field-icon">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5v14h18V5H3zm4 2v2H5V7h2zm-2 6v-2h2v2H5zm0 2h2v2H5v-2zm14 2H9v-2h10v2zm0-4H9v-2h10v2zm0-4H9V7h10v2z"/></svg>
+                      </div>
+                      <div class="field-content">
+                        <label>Serie de la guía</label>
+                        <input
+                          type="text"
+                          maxlength="4"
+                          placeholder="T001"
+                          [value]="serieGuia()"
+                          (input)="serieGuia.set($any($event.target).value.toUpperCase())"
+                        />
+                      </div>
+                    </div>
+                    <div class="field-box">
+                      <div class="field-icon">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+                      </div>
+                      <div class="field-content">
+                        <label>Número correlativo</label>
+                        <input
+                          type="text"
+                          maxlength="8"
+                          placeholder="0004562"
+                          [value]="numeroGuia()"
+                          (input)="numeroGuia.set($any($event.target).value)"
+                        />
+                      </div>
+                    </div>
+                    <div class="field-box">
+                      <div class="field-icon">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
+                      </div>
+                      <div class="field-content">
+                        <label>Fecha de emisión</label>
+                        <input
+                          type="date"
+                          [value]="fechaEmisionGuia()"
+                          (input)="fechaEmisionGuia.set($any($event.target).value)"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div class="card-actions-right">
+                    <button
+                      type="button"
+                      class="btn-primary-navy"
+                      [disabled]="!guiaCompleta() || cargando()"
+                      (click)="consultarSunat()"
+                    >
+                      {{ cargando() ? 'Validando guía...' : 'Verificar guía y cotejar con OC' }}
+                    </button>
+                  </div>
+                  @if (guiaVerificada(); as gv) {
+                    <div class="alert-banner" [class]="gv.documentosConformes ? 'success' : 'warning'">
+                      {{ gv.mensaje }}
+                    </div>
+                    <div class="erp-table-wrap">
+                      <table class="erp-table">
+                        <thead>
+                          <tr>
+                            <th>SKU</th>
+                            <th>Producto</th>
+                            <th class="right">Cant. OC</th>
+                            <th class="right">Cant. Guía</th>
+                            <th class="right">Diferencia</th>
+                            <th>Estado Documental</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (item of gv.cotejo; track item.sku) {
+                            <tr>
+                              <td><strong>{{ item.sku }}</strong></td>
+                              <td>{{ item.producto }}</td>
+                              <td class="right">{{ item.cantidadOC }}</td>
+                              <td class="right">{{ item.cantidadGuia }}</td>
+                              <td class="right">{{ item.diferencia }}</td>
+                              <td>
+                                <span class="badge-table" [class]="claseEstadoCotejo(item.estado)">
+                                  {{ item.estado }}
+                                </span>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="card-actions-right">
+                      <button type="button" class="btn-primary-gold" (click)="irAPaso(2)">
+                        <span>Continuar al conteo físico</span>
+                        <span class="arrow">›</span>
+                      </button>
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+          }
+
+          <!-- PASO 2: Conteo físico -->
+          @case (2) {
+            <section class="erp-card">
+              <div class="card-header-dark">
+                <div class="card-title-group">
+                  <span class="header-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4z"/></svg>
+                  </span>
+                  <h2>Hoja de descarga en muelle</h2>
+                </div>
+                <div class="header-gold-accent"></div>
+              </div>
+              <div class="card-body">
+                <div class="fields-grid-4">
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Muelle asignado</label>
+                      <select (change)="muelle.set($any($event.target).value)">
+                        @for (m of muelles; track m) {
+                          <option [value]="m" [selected]="m === muelle()">{{ m }}</option>
+                        }
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Hora de inicio</label>
+                      <input type="time" [value]="horaInicio()" (input)="horaInicio.set($any($event.target).value)" />
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Hora de fin</label>
+                      <input type="time" [value]="horaFin()" (input)="horaFin.set($any($event.target).value)" />
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Cantidad de bultos</label>
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="48"
+                        [value]="bultos() ?? ''"
+                        (input)="bultos.set($any($event.target).value === '' ? null : +$any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                </div>
+                @if (!horasValidas()) {
+                  <div class="alert-banner warning">La hora de fin debe ser posterior a la hora de inicio.</div>
+                }
+                <div class="card-actions-right">
+                  <button
+                    type="button"
+                    class="btn-primary-navy"
+                    [disabled]="!descargaCompleta() || cargando()"
+                    (click)="registrarDescarga()"
+                  >
+                    {{ cargando() ? 'Guardando descarga...' : 'Registrar descarga' }}
+                  </button>
+                </div>
+                @if (descargaResultado(); as dr) {
+                  <div class="alert-banner success">
+                    {{ dr.mensaje }} (Duración registrada: {{ dr.duracionMinutos }} min).
+                  </div>
+                }
+              </div>
+            </section>
+            <section class="erp-card">
+              <div class="card-header-dark">
+                <div class="card-title-group">
+                  <span class="header-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                  </span>
+                  <h2>Conteo ciego por SKU</h2>
+                </div>
+                <div class="header-gold-accent"></div>
+              </div>
+              <div class="card-body">
+                <div class="alert-banner info">
+                  Conteo ciego: ingrese la cantidad física contada por SKU antes de contrastar con la guía.
+                </div>
+                <div class="erp-table-wrap">
+                  <table class="erp-table">
+                    <thead>
+                      <tr>
+                        <th>SKU</th>
+                        <th>Producto</th>
+                        <th>Unidad</th>
+                        <th class="right">Cant. Contada</th>
+                        @if (conteoResultado()?.contraste) {
+                          <th class="right">Cant. Guía</th>
+                          <th class="right">Diferencia</th>
+                          <th>Estado</th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of skusParaConteo(); track item.sku) {
+                        <tr>
+                          <td><strong>{{ item.sku }}</strong></td>
+                          <td>{{ item.producto }}</td>
+                          <td>{{ item.unidad }}</td>
+                          <td class="right">
+                            <input
+                              class="table-input"
+                              type="number"
+                              min="0"
+                              [step]="item.permiteDecimales ? '0.01' : '1'"
+                              [value]="conteoForm()[item.sku] ?? ''"
+                              (input)="actualizarCantidadContada(item.sku, $any($event.target).value)"
+                            />
+                          </td>
+                          @if (conteoResultado()?.contraste; as contraste) {
+                            @for (fila of contraste.filas; track fila.sku) {
+                              @if (fila.sku === item.sku) {
+                                <td class="right">{{ fila.cantidadGuia }}</td>
+                                <td class="right">{{ fila.diferencia }}</td>
+                                <td>
+                                  <span class="badge-table" [class]="fila.diferencia === 0 ? 'completa' : 'observada'">
+                                    {{ fila.estado }}
+                                  </span>
+                                </td>
+                              }
+                            }
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
                 </div>
                 <div class="card-actions-right">
                   <button
                     type="button"
                     class="btn-primary-navy"
-                    [disabled]="!guiaCompleta() || cargando()"
-                    (click)="consultarSunat()"
+                    [disabled]="!conteoCompleto() || cargando()"
+                    (click)="enviarConteo()"
                   >
-                    {{ cargando() ? 'Validando guía...' : 'Verificar guía y cotejar con OC' }}
+                    {{ cargando() ? 'Contrastando conteo...' : 'Registrar y contrastar conteo' }}
                   </button>
                 </div>
-                @if (guiaVerificada(); as gv) {
-                  <div class="alert-banner" [class]="gv.documentosConformes ? 'success' : 'warning'">
-                    {{ gv.mensaje }}
+                @if (conteoResultado(); as cr) {
+                  <div class="alert-banner" [class]="cr.contraste?.hayDiferencias ? 'warning' : 'success'">
+                    {{ cr.contraste?.mensaje || cr.mensaje }}
                   </div>
+                  <div class="card-actions-right">
+                    <button type="button" class="btn-primary-gold" (click)="irAPaso(3)">
+                      <span>Continuar a calidad y vencimiento</span>
+                      <span class="arrow">›</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- PASO 3: Calidad y vencimiento -->
+          @case (3) {
+            <section class="erp-card">
+              <div class="card-header-dark">
+                <div class="card-title-group">
+                  <span class="header-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+                  </span>
+                  <h2>Inspección de calidad y clasificación FEFO</h2>
+                </div>
+                <div class="header-gold-accent"></div>
+              </div>
+              <div class="card-body">
+                <div class="alert-banner info">
+                  Regla FEFO: primero en vencer, primero en salir. Se evalúa vida útil restante, integridad de empaque y daños físicos.
+                </div>
+                <div class="fields-grid-2">
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Temperatura de recepción (°C)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        placeholder="Ej. 18.5"
+                        [value]="temperatura() ?? ''"
+                        (input)="temperatura.set($any($event.target).value === '' ? null : +$any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Evidencia fotográfica (código o enlace)</label>
+                      <input
+                        type="text"
+                        placeholder="Ej. FOTO-REC-001"
+                        [value]="evidenciaFoto()"
+                        (input)="evidenciaFoto.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div class="erp-table-wrap">
+                  <table class="erp-table">
+                    <thead>
+                      <tr>
+                        <th>SKU</th>
+                        <th>Producto</th>
+                        <th>Lote *</th>
+                        <th>Vencimiento *</th>
+                        <th class="right">Cant. Dañada</th>
+                        <th class="center">Empaque íntegro</th>
+                        <th class="center">Sin daños</th>
+                        @if (clasificacionResultado()) {
+                          <th class="right">Vida útil</th>
+                          <th>Resultado</th>
+                          <th>Orden FEFO</th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of listaInspeccion(); track item.sku) {
+                        <tr>
+                          <td><strong>{{ item.sku }}</strong></td>
+                          <td>{{ item.producto }}</td>
+                          <td>
+                            <input
+                              class="table-input text"
+                              type="text"
+                              placeholder="L-001"
+                              [value]="item.lote"
+                              (input)="actualizarInspeccionCampo(item.sku, { lote: $any($event.target).value })"
+                            />
+                          </td>
+                          <td>
+                            <input
+                              class="table-input text"
+                              type="date"
+                              [value]="item.fechaVencimiento"
+                              (input)="actualizarInspeccionCampo(item.sku, { fechaVencimiento: $any($event.target).value })"
+                            />
+                          </td>
+                          <td class="right">
+                            <input
+                              class="table-input"
+                              type="number"
+                              min="0"
+                              [value]="item.cantidadDanada"
+                              (input)="actualizarInspeccionCampo(item.sku, { cantidadDanada: +$any($event.target).value || 0 })"
+                            />
+                          </td>
+                          <td class="center">
+                            <input
+                              type="checkbox"
+                              [checked]="item.empaqueIntegro"
+                              (change)="actualizarInspeccionCampo(item.sku, { empaqueIntegro: $any($event.target).checked })"
+                            />
+                          </td>
+                          <td class="center">
+                            <input
+                              type="checkbox"
+                              [checked]="item.sinDanos"
+                              (change)="actualizarInspeccionCampo(item.sku, { sinDanos: $any($event.target).checked })"
+                            />
+                          </td>
+                          @if (clasificacionResultado(); as clas) {
+                            @for (lote of clas.lotes; track lote.sku) {
+                              @if (lote.sku === item.sku) {
+                                <td class="right">
+                                  {{ lote.vidaUtilPct !== null && lote.vidaUtilPct !== undefined ? lote.vidaUtilPct + '%' : '—' }}
+                                  ({{ lote.diasRestantes }}d)
+                                </td>
+                                <td>
+                                  <span class="badge-table" [class]="claseLote(lote.resultado)">
+                                    {{ lote.resultado }}
+                                  </span>
+                                </td>
+                                <td>{{ lote.fefo }}</td>
+                              }
+                            }
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="card-actions-right">
+                  <button
+                    type="button"
+                    class="btn-primary-navy"
+                    [disabled]="!inspeccionCompleta() || cargando()"
+                    (click)="ejecutarInspeccionYClasificacion()"
+                  >
+                    {{ cargando() ? 'Evaluando calidad...' : 'Registrar inspección y clasificar lotes' }}
+                  </button>
+                </div>
+                @if (clasificacionResultado(); as clas) {
+                  <div class="alert-banner" [class]="clas.todosAprobados ? 'success' : 'warning'">
+                    {{ clas.mensaje }}
+                  </div>
+                  <div class="card-actions-right">
+                    <button type="button" class="btn-primary-gold" (click)="irAPaso(4)">
+                      <span>Continuar al comprobante de pago</span>
+                      <span class="arrow">›</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- PASO 4: Comprobante de pago -->
+          @case (4) {
+            <section class="erp-card">
+              <div class="card-header-dark">
+                <div class="card-title-group">
+                  <span class="header-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg>
+                  </span>
+                  <h2>Registro y validación de factura del proveedor</h2>
+                </div>
+                <div class="header-gold-accent"></div>
+              </div>
+              <div class="card-body">
+                <div class="alert-banner info">
+                  Control de orden de compra: el proveedor no puede facturar más unidades de las autorizadas en la OC.
+                </div>
+                <div class="fields-grid-4">
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Serie y número</label>
+                      <input
+                        type="text"
+                        placeholder="E001-000456"
+                        [value]="serieComprobante()"
+                        (input)="serieComprobante.set($any($event.target).value.toUpperCase())"
+                      />
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>RUC del proveedor</label>
+                      <input
+                        type="text"
+                        maxlength="11"
+                        [value]="rucProveedor()"
+                        (input)="rucProveedor.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Fecha de emisión</label>
+                      <input
+                        type="date"
+                        [value]="fechaEmision()"
+                        (input)="fechaEmision.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Importe total (S/)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        placeholder="0.00"
+                        [value]="importeComprobante() ?? ''"
+                        (input)="importeComprobante.set($any($event.target).value === '' ? null : +$any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div class="erp-table-wrap">
+                  <table class="erp-table">
+                    <thead>
+                      <tr>
+                        <th>SKU</th>
+                        <th>Producto</th>
+                        <th class="right">Cant. OC</th>
+                        <th class="right">Cant. Facturada *</th>
+                        @if (comprobanteValidado()) {
+                          <th class="right">Cant. Guía</th>
+                          <th class="right">Cant. Contada</th>
+                          <th>Cotejo</th>
+                          <th>Control vs. OC</th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of recepcionActual()?.items ?? []; track item.sku) {
+                        <tr>
+                          <td><strong>{{ item.sku }}</strong></td>
+                          <td>{{ item.producto }}</td>
+                          <td class="right">{{ item.cantidadOC }}</td>
+                          <td class="right">
+                            <input
+                              class="table-input"
+                              type="number"
+                              min="0"
+                              [value]="facturadoForm()[item.sku] ?? ''"
+                              (input)="actualizarCantidadFacturada(item.sku, $any($event.target).value)"
+                            />
+                          </td>
+                          @if (comprobanteValidado(); as cv) {
+                            @for (fila of cv.filas; track fila.sku) {
+                              @if (fila.sku === item.sku) {
+                                <td class="right">{{ fila.cantidadGuia }}</td>
+                                <td class="right">{{ fila.cantidadContada }}</td>
+                                <td>
+                                  <span class="badge-table" [class]="fila.cotejo === 'Coincide' ? 'completa' : 'proceso'">
+                                    {{ fila.cotejo }}
+                                  </span>
+                                </td>
+                                <td>
+                                  <span class="badge-table" [class]="fila.exceso > 0 ? 'observada' : 'completa'">
+                                    {{ fila.controlOC }}
+                                  </span>
+                                </td>
+                              }
+                            }
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="card-actions-right">
+                  <button
+                    type="button"
+                    class="btn-primary-navy"
+                    [disabled]="!comprobanteCompleto() || cargando()"
+                    (click)="registrarYValidarComprobante()"
+                  >
+                    {{ cargando() ? 'Validando factura...' : 'Registrar y validar comprobante' }}
+                  </button>
+                </div>
+                @if (comprobanteValidado(); as cv) {
+                  <div class="alert-banner" [class]="cv.excedeOC ? 'error' : 'success'">
+                    {{ cv.mensaje }} (Facturado: S/ {{ cv.importeFacturado | number: '1.2-2' }} · Esperado OC: S/
+                    {{ cv.importeEsperado | number: '1.2-2' }})
+                  </div>
+                  <div class="card-actions-right">
+                    <button type="button" class="btn-primary-gold" (click)="irAPaso(5)">
+                      <span>Continuar al registro y cierre</span>
+                      <span class="arrow">›</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- PASO 5: Registro y cierre -->
+          @case (5) {
+            <section class="erp-card">
+              <div class="card-header-dark">
+                <div class="card-title-group">
+                  <span class="header-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+                  </span>
+                  <h2>Discrepancias consolidadas</h2>
+                </div>
+                <div class="header-gold-accent"></div>
+              </div>
+              <div class="card-body">
+                @if (!resumenDiscrepancias()?.hayDiscrepancias) {
+                  <p class="muted-text">No se detectaron discrepancias en las validaciones realizadas.</p>
+                } @else {
+                  <div class="erp-table-wrap">
+                    <table class="erp-table">
+                      <thead>
+                        <tr>
+                          <th>Etapa</th>
+                          <th>SKU</th>
+                          <th>Producto</th>
+                          <th>Tipo</th>
+                          <th class="right">Cant.</th>
+                          <th>Detalle</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (d of resumenDiscrepancias()!.discrepancias; track d.id) {
+                          <tr>
+                            <td>{{ d.etapa }}</td>
+                            <td><strong>{{ d.sku }}</strong></td>
+                            <td>{{ d.producto }}</td>
+                            <td><span class="badge-table observada">{{ d.tipo }}</span></td>
+                            <td class="right">{{ d.cantidad }}</td>
+                            <td>{{ d.detalle }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+                <div class="fields-grid-2">
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>
+                        Referencia de evidencia
+                        @if (resumenDiscrepancias()?.requiereEvidencia) {
+                          <span class="req">* obligatoria</span>
+                        }
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ej. ACTA-REC-0456"
+                        [value]="evidenciaCierre()"
+                        [disabled]="ordenEmitida() !== null"
+                        (input)="evidenciaCierre.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Observaciones de cierre</label>
+                      <input
+                        type="text"
+                        placeholder="Comentarios adicionales del cierre..."
+                        [value]="observacionesCierre()"
+                        [disabled]="ordenEmitida() !== null"
+                        (input)="observacionesCierre.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                </div>
+                @if (!ordenEmitida()) {
+                  <div class="card-actions-right">
+                    <button
+                      type="button"
+                      class="btn-secondary-outline"
+                      [disabled]="cargando()"
+                      (click)="guardarDiscrepancias()"
+                    >
+                      Guardar observaciones y evidencia
+                    </button>
+                  </div>
+                }
+              </div>
+            </section>
+            <section class="erp-card">
+              <div class="card-header-dark">
+                <div class="card-title-group">
+                  <span class="header-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                  </span>
+                  <h2>Emisión de Orden de Ingreso</h2>
+                </div>
+                <div class="header-gold-accent"></div>
+              </div>
+              <div class="card-body">
+                <div class="fields-grid-2">
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Almacén de destino</label>
+                      <select
+                        [value]="almacenId()"
+                        [disabled]="ordenEmitida() !== null"
+                        (change)="almacenId.set(+$any($event.target).value)"
+                      >
+                        @for (a of almacenes(); track a.id) {
+                          <option [value]="a.id">{{ a.codigo }} — {{ a.nombre }}</option>
+                        }
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field-box">
+                    <div class="field-content">
+                      <label>Autorizado por (Jefe de Almacén) *</label>
+                      <input
+                        type="text"
+                        placeholder="Nombre completo del Jefe de Almacén"
+                        [value]="autorizadoPor()"
+                        [disabled]="ordenEmitida() !== null"
+                        (input)="autorizadoPor.set($any($event.target).value)"
+                      />
+                    </div>
+                  </div>
+                </div>
+                @if (resumenDiscrepancias()?.itemsIngreso; as itemsIng) {
                   <div class="erp-table-wrap">
                     <table class="erp-table">
                       <thead>
                         <tr>
                           <th>SKU</th>
                           <th>Producto</th>
+                          <th>Lote</th>
                           <th class="right">Cant. OC</th>
-                          <th class="right">Cant. Guía</th>
-                          <th class="right">Diferencia</th>
-                          <th>Estado Documental</th>
+                          <th class="right">Cant. Contada</th>
+                          <th class="right">Cant. Aceptada</th>
+                          <th>Estado</th>
                         </tr>
                       </thead>
                       <tbody>
-                        @for (item of gv.cotejo; track item.sku) {
+                        @for (item of itemsIng; track item.sku) {
                           <tr>
                             <td><strong>{{ item.sku }}</strong></td>
                             <td>{{ item.producto }}</td>
+                            <td>{{ item.lote }}</td>
                             <td class="right">{{ item.cantidadOC }}</td>
-                            <td class="right">{{ item.cantidadGuia }}</td>
-                            <td class="right">{{ item.diferencia }}</td>
+                            <td class="right">{{ item.cantidadContada ?? '—' }}</td>
+                            <td class="right"><strong>{{ item.cantidadAceptada }}</strong></td>
                             <td>
-                              <span class="badge-table" [class]="claseEstadoCotejo(item.estado)">
+                              <span class="badge-table" [class]="claseIngreso(item.estado)">
                                 {{ item.estado }}
                               </span>
                             </td>
@@ -392,9 +1105,36 @@
                       </tbody>
                     </table>
                   </div>
+                }
+                @if (ordenEmitida(); as orden) {
+                  <div class="alert-banner success">{{ orden.mensaje }}</div>
+                  <div class="summary-kpis">
+                    <div class="kpi-box"><span>N.° Orden Ingreso</span><strong>{{ orden.numero }}</strong></div>
+                    <div class="kpi-box"><span>Fecha y Hora</span><strong>{{ orden.fecha }} {{ orden.hora }}</strong></div>
+                    <div class="kpi-box"><span>Almacén Destino</span><strong>{{ orden.almacenDestino }}</strong></div>
+                    <div class="kpi-box"><span>Autorizado Por</span><strong>{{ orden.autorizadoPor }}</strong></div>
+                    <div class="kpi-box"><span>Estado OC</span><strong>{{ orden.estadoOC }}</strong></div>
+                  </div>
+                  <h4 class="sub-heading">Notificaciones enviadas</h4>
+                  <ul class="notif-list">
+                    @for (n of orden.notificaciones; track $index) {
+                      <li>✔ <strong>{{ n.destino }}:</strong> {{ n.mensaje }}</li>
+                    }
+                  </ul>
                   <div class="card-actions-right">
-                    <button type="button" class="btn-primary-gold" (click)="irAPaso(2)">
-                      <span>Continuar al conteo físico</span>
+                    <button type="button" class="btn-primary-navy" (click)="volverABandeja()">
+                      Volver a la Bandeja
+                    </button>
+                  </div>
+                } @else {
+                  <div class="card-actions-right">
+                    <button
+                      type="button"
+                      class="btn-primary-gold"
+                      [disabled]="!puedeEmitirOrden() || cargando()"
+                      (click)="emitirOrdenIngreso()"
+                    >
+                      <span>{{ cargando() ? 'Emitiendo Orden de Ingreso...' : 'Autorizar y emitir Orden de Ingreso' }}</span>
                       <span class="arrow">›</span>
                     </button>
                   </div>
@@ -403,721 +1143,78 @@
             </section>
           }
         }
-        <!-- ============ PASO 2: Conteo físico ============ -->
-        @case (2) {
-          <section class="erp-card">
-            <div class="card-header-dark">
-              <div class="card-title-group">
-                <span class="header-icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4z"/></svg>
-                </span>
-                <h2>Hoja de descarga en muelle</h2>
-              </div>
-              <div class="header-gold-accent"></div>
+      </main>
+      
+      <!-- PANEL LATERAL DE RESUMEN Y AUDITORÍA -->
+      <aside class="side-column">
+        <section class="erp-card">
+          <div class="card-header-dark">
+            <div class="card-title-group">
+              <span class="header-icon gold">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+              </span>
+              <h2>Datos de Recepción</h2>
             </div>
-            <div class="card-body">
-              <div class="fields-grid-4">
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Muelle asignado</label>
-                    <select (change)="muelle.set($any($event.target).value)">
-                      @for (m of muelles; track m) {
-                        <option [value]="m" [selected]="m === muelle()">{{ m }}</option>
-                      }
-                    </select>
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Hora de inicio</label>
-                    <input type="time" [value]="horaInicio()" (input)="horaInicio.set($any($event.target).value)" />
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Hora de fin</label>
-                    <input type="time" [value]="horaFin()" (input)="horaFin.set($any($event.target).value)" />
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Cantidad de bultos</label>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="48"
-                      [value]="bultos() ?? ''"
-                      (input)="bultos.set($any($event.target).value === '' ? null : +$any($event.target).value)"
-                    />
-                  </div>
-                </div>
-              </div>
-              @if (!horasValidas()) {
-                <div class="alert-banner warning">La hora de fin debe ser posterior a la hora de inicio.</div>
-              }
-              <div class="card-actions-right">
-                <button
-                  type="button"
-                  class="btn-primary-navy"
-                  [disabled]="!descargaCompleta() || cargando()"
-                  (click)="registrarDescarga()"
-                >
-                  {{ cargando() ? 'Guardando descarga...' : 'Registrar descarga' }}
-                </button>
-              </div>
-              @if (descargaResultado(); as dr) {
-                <div class="alert-banner success">
-                  {{ dr.mensaje }} (Duración registrada: {{ dr.duracionMinutos }} min).
-                </div>
-              }
-            </div>
-          </section>
-          <section class="erp-card">
-            <div class="card-header-dark">
-              <div class="card-title-group">
-                <span class="header-icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-                </span>
-                <h2>Conteo ciego por SKU</h2>
-              </div>
-              <div class="header-gold-accent"></div>
-            </div>
-            <div class="card-body">
-              <div class="alert-banner info">
-                Conteo ciego: ingrese la cantidad física contada por SKU antes de contrastar con la guía.
-              </div>
-              <div class="erp-table-wrap">
-                <table class="erp-table">
-                  <thead>
-                    <tr>
-                      <th>SKU</th>
-                      <th>Producto</th>
-                      <th>Unidad</th>
-                      <th class="right">Cant. Contada</th>
-                      @if (conteoResultado()?.contraste) {
-                        <th class="right">Cant. Guía</th>
-                        <th class="right">Diferencia</th>
-                        <th>Estado</th>
-                      }
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (item of skusParaConteo(); track item.sku) {
-                      <tr>
-                        <td><strong>{{ item.sku }}</strong></td>
-                        <td>{{ item.producto }}</td>
-                        <td>{{ item.unidad }}</td>
-                        <td class="right">
-                          <input
-                            class="table-input"
-                            type="number"
-                            min="0"
-                            [step]="item.permiteDecimales ? '0.01' : '1'"
-                            [value]="conteoForm()[item.sku] ?? ''"
-                            (input)="actualizarCantidadContada(item.sku, $any($event.target).value)"
-                          />
-                        </td>
-                        @if (conteoResultado()?.contraste; as contraste) {
-                          @for (fila of contraste.filas; track fila.sku) {
-                            @if (fila.sku === item.sku) {
-                              <td class="right">{{ fila.cantidadGuia }}</td>
-                              <td class="right">{{ fila.diferencia }}</td>
-                              <td>
-                                <span class="badge-table" [class]="fila.diferencia === 0 ? 'completa' : 'observada'">
-                                  {{ fila.estado }}
-                                </span>
-                              </td>
-                            }
-                          }
-                        }
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              <div class="card-actions-right">
-                <button
-                  type="button"
-                  class="btn-primary-navy"
-                  [disabled]="!conteoCompleto() || cargando()"
-                  (click)="enviarConteo()"
-                >
-                  {{ cargando() ? 'Contrastando conteo...' : 'Registrar y contrastar conteo' }}
-                </button>
-              </div>
-              @if (conteoResultado(); as cr) {
-                <div class="alert-banner" [class]="cr.contraste?.hayDiferencias ? 'warning' : 'success'">
-                  {{ cr.contraste?.mensaje || cr.mensaje }}
-                </div>
-                <div class="card-actions-right">
-                  <button type="button" class="btn-primary-gold" (click)="irAPaso(3)">
-                    <span>Continuar a calidad y vencimiento</span>
-                    <span class="arrow">›</span>
-                  </button>
-                </div>
-              }
-            </div>
-          </section>
-        }
-        <!-- ============ PASO 3: Calidad y vencimiento ============ -->
-        @case (3) {
-          <section class="erp-card">
-            <div class="card-header-dark">
-              <div class="card-title-group">
-                <span class="header-icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
-                </span>
-                <h2>Inspección de calidad y clasificación FEFO</h2>
-              </div>
-              <div class="header-gold-accent"></div>
-            </div>
-            <div class="card-body">
-              <div class="alert-banner info">
-                Regla FEFO: primero en vencer, primero en salir. Se evalúa vida útil restante, integridad de empaque y daños físicos.
-              </div>
-              <div class="fields-grid-2">
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Temperatura de recepción (°C)</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      placeholder="Ej. 18.5"
-                      [value]="temperatura() ?? ''"
-                      (input)="temperatura.set($any($event.target).value === '' ? null : +$any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Evidencia fotográfica (código o enlace)</label>
-                    <input
-                      type="text"
-                      placeholder="Ej. FOTO-REC-001"
-                      [value]="evidenciaFoto()"
-                      (input)="evidenciaFoto.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div class="erp-table-wrap">
-                <table class="erp-table">
-                  <thead>
-                    <tr>
-                      <th>SKU</th>
-                      <th>Producto</th>
-                      <th>Lote *</th>
-                      <th>Vencimiento *</th>
-                      <th class="right">Cant. Dañada</th>
-                      <th class="center">Empaque íntegro</th>
-                      <th class="center">Sin daños</th>
-                      @if (clasificacionResultado()) {
-                        <th class="right">Vida útil</th>
-                        <th>Resultado</th>
-                        <th>Orden FEFO</th>
-                      }
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (item of listaInspeccion(); track item.sku) {
-                      <tr>
-                        <td><strong>{{ item.sku }}</strong></td>
-                        <td>{{ item.producto }}</td>
-                        <td>
-                          <input
-                            class="table-input text"
-                            type="text"
-                            placeholder="L-001"
-                            [value]="item.lote"
-                            (input)="actualizarInspeccionCampo(item.sku, { lote: $any($event.target).value })"
-                          />
-                        </td>
-                        <td>
-                          <input
-                            class="table-input text"
-                            type="date"
-                            [value]="item.fechaVencimiento"
-                            (input)="actualizarInspeccionCampo(item.sku, { fechaVencimiento: $any($event.target).value })"
-                          />
-                        </td>
-                        <td class="right">
-                          <input
-                            class="table-input"
-                            type="number"
-                            min="0"
-                            [value]="item.cantidadDanada"
-                            (input)="actualizarInspeccionCampo(item.sku, { cantidadDanada: +$any($event.target).value || 0 })"
-                          />
-                        </td>
-                        <td class="center">
-                          <input
-                            type="checkbox"
-                            [checked]="item.empaqueIntegro"
-                            (change)="actualizarInspeccionCampo(item.sku, { empaqueIntegro: $any($event.target).checked })"
-                          />
-                        </td>
-                        <td class="center">
-                          <input
-                            type="checkbox"
-                            [checked]="item.sinDanos"
-                            (change)="actualizarInspeccionCampo(item.sku, { sinDanos: $any($event.target).checked })"
-                          />
-                        </td>
-                        @if (clasificacionResultado(); as clas) {
-                          @for (lote of clas.lotes; track lote.sku) {
-                            @if (lote.sku === item.sku) {
-                              <td class="right">
-                                {{ lote.vidaUtilPct !== null && lote.vidaUtilPct !== undefined ? lote.vidaUtilPct + '%' : '—' }}
-                                ({{ lote.diasRestantes }}d)
-                              </td>
-                              <td>
-                                <span class="badge-table" [class]="claseLote(lote.resultado)">
-                                  {{ lote.resultado }}
-                                </span>
-                              </td>
-                              <td>{{ lote.fefo }}</td>
-                            }
-                          }
-                        }
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              <div class="card-actions-right">
-                <button
-                  type="button"
-                  class="btn-primary-navy"
-                  [disabled]="!inspeccionCompleta() || cargando()"
-                  (click)="ejecutarInspeccionYClasificacion()"
-                >
-                  {{ cargando() ? 'Evaluando calidad...' : 'Registrar inspección y clasificar lotes' }}
-                </button>
-              </div>
-              @if (clasificacionResultado(); as clas) {
-                <div class="alert-banner" [class]="clas.todosAprobados ? 'success' : 'warning'">
-                  {{ clas.mensaje }}
-                </div>
-                <div class="card-actions-right">
-                  <button type="button" class="btn-primary-gold" (click)="irAPaso(4)">
-                    <span>Continuar al comprobante de pago</span>
-                    <span class="arrow">›</span>
-                  </button>
-                </div>
-              }
-            </div>
-          </section>
-        }
-        <!-- ============ PASO 4: Comprobante de pago ============ -->
-        @case (4) {
-          <section class="erp-card">
-            <div class="card-header-dark">
-              <div class="card-title-group">
-                <span class="header-icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg>
-                </span>
-                <h2>Registro y validación de factura del proveedor</h2>
-              </div>
-              <div class="header-gold-accent"></div>
-            </div>
-            <div class="card-body">
-              <div class="alert-banner info">
-                Control de orden de compra: el proveedor no puede facturar más unidades de las autorizadas en la OC.
-              </div>
-              <div class="fields-grid-4">
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Serie y número</label>
-                    <input
-                      type="text"
-                      placeholder="E001-000456"
-                      [value]="serieComprobante()"
-                      (input)="serieComprobante.set($any($event.target).value.toUpperCase())"
-                    />
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>RUC del proveedor</label>
-                    <input
-                      type="text"
-                      maxlength="11"
-                      [value]="rucProveedor()"
-                      (input)="rucProveedor.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Fecha de emisión</label>
-                    <input
-                      type="date"
-                      [value]="fechaEmision()"
-                      (input)="fechaEmision.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Importe total (S/)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      placeholder="0.00"
-                      [value]="importeComprobante() ?? ''"
-                      (input)="importeComprobante.set($any($event.target).value === '' ? null : +$any($event.target).value)"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div class="erp-table-wrap">
-                <table class="erp-table">
-                  <thead>
-                    <tr>
-                      <th>SKU</th>
-                      <th>Producto</th>
-                      <th class="right">Cant. OC</th>
-                      <th class="right">Cant. Facturada *</th>
-                      @if (comprobanteValidado()) {
-                        <th class="right">Cant. Guía</th>
-                        <th class="right">Cant. Contada</th>
-                        <th>Cotejo</th>
-                        <th>Control vs. OC</th>
-                      }
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (item of recepcionActual()?.items ?? []; track item.sku) {
-                      <tr>
-                        <td><strong>{{ item.sku }}</strong></td>
-                        <td>{{ item.producto }}</td>
-                        <td class="right">{{ item.cantidadOC }}</td>
-                        <td class="right">
-                          <input
-                            class="table-input"
-                            type="number"
-                            min="0"
-                            [value]="facturadoForm()[item.sku] ?? ''"
-                            (input)="actualizarCantidadFacturada(item.sku, $any($event.target).value)"
-                          />
-                        </td>
-                        @if (comprobanteValidado(); as cv) {
-                          @for (fila of cv.filas; track fila.sku) {
-                            @if (fila.sku === item.sku) {
-                              <td class="right">{{ fila.cantidadGuia }}</td>
-                              <td class="right">{{ fila.cantidadContada }}</td>
-                              <td>
-                                <span class="badge-table" [class]="fila.cotejo === 'Coincide' ? 'completa' : 'proceso'">
-                                  {{ fila.cotejo }}
-                                </span>
-                              </td>
-                              <td>
-                                <span class="badge-table" [class]="fila.exceso > 0 ? 'observada' : 'completa'">
-                                  {{ fila.controlOC }}
-                                </span>
-                              </td>
-                            }
-                          }
-                        }
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              <div class="card-actions-right">
-                <button
-                  type="button"
-                  class="btn-primary-navy"
-                  [disabled]="!comprobanteCompleto() || cargando()"
-                  (click)="registrarYValidarComprobante()"
-                >
-                  {{ cargando() ? 'Validando factura...' : 'Registrar y validar comprobante' }}
-                </button>
-              </div>
-              @if (comprobanteValidado(); as cv) {
-                <div class="alert-banner" [class]="cv.excedeOC ? 'error' : 'success'">
-                  {{ cv.mensaje }} (Facturado: S/ {{ cv.importeFacturado | number: '1.2-2' }} · Esperado OC: S/
-                  {{ cv.importeEsperado | number: '1.2-2' }})
-                </div>
-                <div class="card-actions-right">
-                  <button type="button" class="btn-primary-gold" (click)="irAPaso(5)">
-                    <span>Continuar al registro y cierre</span>
-                    <span class="arrow">›</span>
-                  </button>
-                </div>
-              }
-            </div>
-          </section>
-        }
-        <!-- ============ PASO 5: Registro y cierre ============ -->
-        @case (5) {
-          <section class="erp-card">
-            <div class="card-header-dark">
-              <div class="card-title-group">
-                <span class="header-icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
-                </span>
-                <h2>Discrepancias consolidadas</h2>
-              </div>
-              <div class="header-gold-accent"></div>
-            </div>
-            <div class="card-body">
-              @if (!resumenDiscrepancias()?.hayDiscrepancias) {
-                <p class="muted-text">No se detectaron discrepancias en las validaciones realizadas.</p>
-              } @else {
-                <div class="erp-table-wrap">
-                  <table class="erp-table">
-                    <thead>
-                      <tr>
-                        <th>Etapa</th>
-                        <th>SKU</th>
-                        <th>Producto</th>
-                        <th>Tipo</th>
-                        <th class="right">Cant.</th>
-                        <th>Detalle</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (d of resumenDiscrepancias()!.discrepancias; track d.id) {
-                        <tr>
-                          <td>{{ d.etapa }}</td>
-                          <td><strong>{{ d.sku }}</strong></td>
-                          <td>{{ d.producto }}</td>
-                          <td><span class="badge-table observada">{{ d.tipo }}</span></td>
-                          <td class="right">{{ d.cantidad }}</td>
-                          <td>{{ d.detalle }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
-              <div class="fields-grid-2">
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>
-                      Referencia de evidencia
-                      @if (resumenDiscrepancias()?.requiereEvidencia) {
-                        <span class="req">* obligatoria</span>
-                      }
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Ej. ACTA-REC-0456"
-                      [value]="evidenciaCierre()"
-                      [disabled]="ordenEmitida() !== null"
-                      (input)="evidenciaCierre.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Observaciones de cierre</label>
-                    <input
-                      type="text"
-                      placeholder="Comentarios adicionales del cierre..."
-                      [value]="observacionesCierre()"
-                      [disabled]="ordenEmitida() !== null"
-                      (input)="observacionesCierre.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-              </div>
-              @if (!ordenEmitida()) {
-                <div class="card-actions-right">
-                  <button
-                    type="button"
-                    class="btn-secondary-outline"
-                    [disabled]="cargando()"
-                    (click)="guardarDiscrepancias()"
-                  >
-                    Guardar observaciones y evidencia
-                  </button>
-                </div>
-              }
-            </div>
-          </section>
-          <section class="erp-card">
-            <div class="card-header-dark">
-              <div class="card-title-group">
-                <span class="header-icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                </span>
-                <h2>Emisión de Orden de Ingreso</h2>
-              </div>
-              <div class="header-gold-accent"></div>
-            </div>
-            <div class="card-body">
-              <div class="fields-grid-2">
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Almacén de destino</label>
-                    <select
-                      [value]="almacenId()"
-                      [disabled]="ordenEmitida() !== null"
-                      (change)="almacenId.set(+$any($event.target).value)"
-                    >
-                      @for (a of almacenes(); track a.id) {
-                        <option [value]="a.id">{{ a.codigo }} — {{ a.nombre }}</option>
-                      }
-                    </select>
-                  </div>
-                </div>
-                <div class="field-box">
-                  <div class="field-content">
-                    <label>Autorizado por (Jefe de Almacén) *</label>
-                    <input
-                      type="text"
-                      placeholder="Nombre completo del Jefe de Almacén"
-                      [value]="autorizadoPor()"
-                      [disabled]="ordenEmitida() !== null"
-                      (input)="autorizadoPor.set($any($event.target).value)"
-                    />
-                  </div>
-                </div>
-              </div>
-              @if (resumenDiscrepancias()?.itemsIngreso; as itemsIng) {
-                <div class="erp-table-wrap">
-                  <table class="erp-table">
-                    <thead>
-                      <tr>
-                        <th>SKU</th>
-                        <th>Producto</th>
-                        <th>Lote</th>
-                        <th class="right">Cant. OC</th>
-                        <th class="right">Cant. Contada</th>
-                        <th class="right">Cant. Aceptada</th>
-                        <th>Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (item of itemsIng; track item.sku) {
-                        <tr>
-                          <td><strong>{{ item.sku }}</strong></td>
-                          <td>{{ item.producto }}</td>
-                          <td>{{ item.lote }}</td>
-                          <td class="right">{{ item.cantidadOC }}</td>
-                          <td class="right">{{ item.cantidadContada ?? '—' }}</td>
-                          <td class="right"><strong>{{ item.cantidadAceptada }}</strong></td>
-                          <td>
-                            <span class="badge-table" [class]="claseIngreso(item.estado)">
-                              {{ item.estado }}
-                            </span>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
-              @if (ordenEmitida(); as orden) {
-                <div class="alert-banner success">{{ orden.mensaje }}</div>
-                <div class="summary-kpis">
-                  <div class="kpi-box"><span>N.° Orden Ingreso</span><strong>{{ orden.numero }}</strong></div>
-                  <div class="kpi-box"><span>Fecha y Hora</span><strong>{{ orden.fecha }} {{ orden.hora }}</strong></div>
-                  <div class="kpi-box"><span>Almacén Destino</span><strong>{{ orden.almacenDestino }}</strong></div>
-                  <div class="kpi-box"><span>Autorizado Por</span><strong>{{ orden.autorizadoPor }}</strong></div>
-                  <div class="kpi-box"><span>Estado OC</span><strong>{{ orden.estadoOC }}</strong></div>
-                </div>
-                <h4 class="sub-heading">Notificaciones enviadas</h4>
-                <ul class="notif-list">
-                  @for (n of orden.notificaciones; track $index) {
-                    <li>✔ <strong>{{ n.destino }}:</strong> {{ n.mensaje }}</li>
-                  }
-                </ul>
-                <div class="card-actions-right">
-                  <button type="button" class="btn-primary-navy" (click)="reiniciar()">
-                    Iniciar nueva recepción
-                  </button>
-                </div>
-              } @else {
-                <div class="card-actions-right">
-                  <button
-                    type="button"
-                    class="btn-primary-gold"
-                    [disabled]="!puedeEmitirOrden() || cargando()"
-                    (click)="emitirOrdenIngreso()"
-                  >
-                    <span>{{ cargando() ? 'Emitiendo Orden de Ingreso...' : 'Autorizar y emitir Orden de Ingreso' }}</span>
-                    <span class="arrow">›</span>
-                  </button>
-                </div>
-              }
-            </div>
-          </section>
-        }
-      }
-    </main>
-    <!-- ============ PANEL LATERAL DE RESUMEN Y AUDITORÍA ============ -->
-    <aside class="side-column">
-      <section class="erp-card">
-        <div class="card-header-dark">
-          <div class="card-title-group">
-            <span class="header-icon gold">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-            </span>
-            <h2>Datos de Recepción</h2>
+            <div class="header-gold-accent"></div>
           </div>
-          <div class="header-gold-accent"></div>
-        </div>
-        <div class="card-body side-body">
-          @if (recepcionActual(); as rec) {
-            <div class="side-status-row">
-              <span class="check-badge">✓</span>
-              <div>
-                <div class="side-main-label">Expediente: <strong>{{ rec.numero }}</strong></div>
-                <div class="side-sub-label">OC: {{ rec.numeroOC }} ({{ rec.estadoOC }})</div>
+          <div class="card-body side-body">
+            @if (recepcionActual(); as rec) {
+              <div class="side-status-row">
+                <span class="check-badge">✓</span>
+                <div>
+                  <div class="side-main-label">Expediente: <strong>{{ rec.numero }}</strong></div>
+                  <div class="side-sub-label">OC: {{ rec.numeroOC }} ({{ rec.estadoOC }})</div>
+                </div>
               </div>
-            </div>
-            <div class="side-detail-list">
-              <p><strong>Proveedor:</strong> {{ rec.proveedor }}</p>
-              <p><strong>RUC:</strong> {{ rec.rucProveedor }}</p>
-              <p><strong>Transporte:</strong> {{ rec.placa }} · {{ rec.transportista }}</p>
-              <p><strong>Conductor:</strong> {{ rec.conductorNombre }}</p>
-              <p><strong>Guía:</strong> {{ rec.guia || 'Pendiente' }} ({{ rec.estadoGuia }})</p>
-            </div>
-          } @else {
-            <div class="side-status-row">
-              <span class="check-badge">✓</span>
-              <div>
-                <div class="side-main-label">OC seleccionada: <strong>{{ ordenCompra() || 'Ninguna' }}</strong></div>
-                <div class="side-sub-label">Transporte: {{ placa() || '—' }} | {{ transportista() || '—' }}</div>
+              <div class="side-detail-list">
+                <p><strong>Proveedor:</strong> {{ rec.proveedor }}</p>
+                <p><strong>RUC:</strong> {{ rec.rucProveedor }}</p>
+                <p><strong>Transporte:</strong> {{ rec.placa }} · {{ rec.transportista }}</p>
+                <p><strong>Conductor:</strong> {{ rec.conductorNombre }}</p>
+                <p><strong>Guía:</strong> {{ rec.guia || 'Pendiente' }} ({{ rec.estadoGuia }})</p>
               </div>
+            } @else {
+              <div class="side-status-row">
+                <span class="check-badge">✓</span>
+                <div>
+                  <div class="side-main-label">OC seleccionada: <strong>{{ ordenCompra() || 'Ninguna' }}</strong></div>
+                  <div class="side-sub-label">Transporte: {{ placa() || '—' }} | {{ transportista() || '—' }}</div>
+                </div>
+              </div>
+              <p class="side-hint">
+                ⓘ Complete los datos de llegada para generar el expediente operativo.
+              </p>
+            }
+            <hr class="side-divider" />
+            <div class="audit-title">
+              <span>Bitácora de Auditoría</span>
+              <span class="gold-dot">●</span>
             </div>
-            <p class="side-hint">
-              ⓘ Complete los datos de llegada para generar el expediente operativo.
-            </p>
-          }
-          <hr class="side-divider" />
-          <div class="audit-title">
-            <span>Bitácora de Auditoría</span>
-            <span class="gold-dot">●</span>
+            @if (bitacora().length === 0) {
+              <div class="empty-audit">
+                <svg viewBox="0 0 24 24" class="audit-illustration" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M4 6h16M4 10h16M4 14h10M4 18h8" stroke-linecap="round" />
+                  <circle cx="17.5" cy="16.5" r="3.5" fill="#10B981" stroke="none" />
+                  <path d="M16 16.5l1 1 2-2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <p>Sin eventos registrados aún.</p>
+              </div>
+            } @else {
+              <ul class="timeline-list">
+                @for (b of bitacora(); track $index) {
+                  <li>
+                    <span class="tl-dot"></span>
+                    <div class="tl-info">
+                      <strong>{{ b.actividad }}</strong>
+                      <small>{{ b.resultado }} — {{ b.detalle || b.subproceso }}</small>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
           </div>
-          @if (bitacora().length === 0) {
-            <div class="empty-audit">
-              <svg viewBox="0 0 24 24" class="audit-illustration" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M4 6h16M4 10h16M4 14h10M4 18h8" stroke-linecap="round" />
-                <circle cx="17.5" cy="16.5" r="3.5" fill="#10B981" stroke="none" />
-                <path d="M16 16.5l1 1 2-2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <p>Sin eventos registrados aún.</p>
-            </div>
-          } @else {
-            <ul class="timeline-list">
-              @for (b of bitacora(); track $index) {
-                <li>
-                  <span class="tl-dot"></span>
-                  <div class="tl-info">
-                    <strong>{{ b.actividad }}</strong>
-                    <small>{{ b.resultado }} — {{ b.detalle || b.subproceso }}</small>
-                  </div>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      </section>
-    </aside>
-  </div>
+        </section>
+      </aside>
+    </div>
+  }
 </div>
