@@ -1,0 +1,61 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      <h2>Calendario analítico</h2>
+      <p>PE.01.01.01 · Variables de calendario del modelo de demanda (solo lectura)</p>
+    </div>
+
+    <div class="selector-anio">
+      <button type="button" class="btn-secundario" (click)="cambiarAnio(-1)">←</button>
+      <strong>{{ anio() }}</strong>
+      <button type="button" class="btn-secundario" (click)="cambiarAnio(1)">→</button>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando calendario desde el servidor...</div>
+  } @else if (errorMensaje()) {
+    <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else {
+    <div class="resumen">
+      {{ dias().length }} días · {{ totalFeriados() }} feriados
+    </div>
+
+    <div class="tabla-contenedor">
+      <table class="tabla-erp">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Día</th>
+            <th>Mes</th>
+            <th class="texto-centro">Trim.</th>
+            <th class="texto-centro">Sem. ISO</th>
+            <th class="texto-centro">Fin de semana</th>
+            <th class="texto-centro">Quincena</th>
+            <th>Feriado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of dias(); track d.id) {
+            <tr [class.fila-feriado]="d.esFeriado">
+              <td>{{ d.fecha | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ nombreDia(d) }}</td>
+              <td>{{ d.nombreMes }}</td>
+              <td class="texto-centro">{{ d.trimestre }}</td>
+              <td class="texto-centro">{{ d.semanaIso }}</td>
+              <td class="texto-centro">{{ d.esFinDeSemana ? 'Sí' : '-' }}</td>
+              <td class="texto-centro">{{ d.esQuincena ? 'Sí' : '-' }}</td>
+              <td>{{ d.esFeriado ? (d.nombreFeriado || 'Feriado') : '-' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="sin-datos">
+                No hay fechas cargadas para el año {{ anio() }}.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

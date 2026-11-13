@@ -1,0 +1,161 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      @if (dataset(); as ds) {
+        <h2>Dataset {{ ds.cicloCodigo }} · v{{ ds.version }}</h2>
+        <p>
+          Ventana {{ ds.ventanaDesde | date: 'dd/MM/yyyy' }} – {{ ds.ventanaHasta | date: 'dd/MM/yyyy' }} ·
+          {{ ds.alcanceCategoria }} · Estado: {{ ds.estado }}
+        </p>
+      } @else {
+        <h2>Detalle del dataset</h2>
+        <p>PE.01.01.01 · Datos consolidados</p>
+      }
+    </div>
+
+    <a class="btn-secundario btn-volver" routerLink="/planeamiento/datasets">← Volver</a>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando dataset desde el servidor...</div>
+  } @else if (errorMensaje()) {
+    <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else {
+    <div class="pestanas">
+      <button
+        type="button"
+        class="pestana"
+        [class.activa]="pestana() === 'ventas'"
+        (click)="cambiarPestana('ventas')">
+        Ventas diarias
+      </button>
+      <button
+        type="button"
+        class="pestana"
+        [class.activa]="pestana() === 'stock'"
+        (click)="cambiarPestana('stock')">
+        Stock diario
+      </button>
+    </div>
+
+    @if (pestana() === 'ventas') {
+      @if (ventas(); as v) {
+        <div class="tabla-contenedor">
+          <table class="tabla-erp">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Almacén</th>
+                <th>SKU</th>
+                <th>Producto</th>
+                <th class="texto-derecha">Unidades</th>
+                <th class="texto-derecha">Venta neta</th>
+                <th class="texto-derecha">Desc. prom.</th>
+                <th class="texto-centro">Promoción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of v.items; track f.id) {
+                <tr>
+                  <td>{{ f.fecha | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ f.almacen }}</td>
+                  <td>{{ f.productoSku }}</td>
+                  <td>{{ f.producto }}</td>
+                  <td class="texto-derecha">{{ f.unidadesVendidas | number: '1.0-3' }}</td>
+                  <td class="texto-derecha">{{ f.ventaNeta | number: '1.2-2' }}</td>
+                  <td class="texto-derecha">{{ f.descuentoPromedioPct | number: '1.0-2' }}%</td>
+                  <td class="texto-centro">{{ f.tienePromocion ? 'Sí' : 'No' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="8" class="sin-datos">
+                    Este dataset todavía no tiene ventas consolidadas.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="paginacion">
+          <button
+            type="button"
+            class="btn-secundario"
+            [disabled]="v.pagina <= 1 || cargandoPagina()"
+            (click)="cargarVentas(v.pagina - 1)">
+            Anterior
+          </button>
+          <span>Página {{ v.pagina }} de {{ totalPaginas(v) }} · {{ v.total | number }} registros</span>
+          <button
+            type="button"
+            class="btn-secundario"
+            [disabled]="v.pagina >= totalPaginas(v) || cargandoPagina()"
+            (click)="cargarVentas(v.pagina + 1)">
+            Siguiente
+          </button>
+        </div>
+      }
+    } @else {
+      @if (stock(); as s) {
+        <div class="tabla-contenedor">
+          <table class="tabla-erp">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Almacén</th>
+                <th>SKU</th>
+                <th>Producto</th>
+                <th class="texto-derecha">Stock cierre</th>
+                <th class="texto-derecha">Entradas</th>
+                <th class="texto-derecha">Salidas</th>
+                <th class="texto-centro">Quiebre</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of s.items; track f.id) {
+                <tr>
+                  <td>{{ f.fecha | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ f.almacen }}</td>
+                  <td>{{ f.productoSku }}</td>
+                  <td>{{ f.producto }}</td>
+                  <td class="texto-derecha">{{ f.stockCierre | number: '1.0-3' }}</td>
+                  <td class="texto-derecha">{{ f.unidadesEntrada | number: '1.0-3' }}</td>
+                  <td class="texto-derecha">{{ f.unidadesSalida | number: '1.0-3' }}</td>
+                  <td class="texto-centro">
+                    <span [class]="f.huboQuiebre ? 'badge-inactivo' : 'badge-activo'">
+                      {{ f.huboQuiebre ? 'Sí' : 'No' }}
+                    </span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="8" class="sin-datos">
+                    Este dataset todavía no tiene stock consolidado.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="paginacion">
+          <button
+            type="button"
+            class="btn-secundario"
+            [disabled]="s.pagina <= 1 || cargandoPagina()"
+            (click)="cargarStock(s.pagina - 1)">
+            Anterior
+          </button>
+          <span>Página {{ s.pagina }} de {{ totalPaginas(s) }} · {{ s.total | number }} registros</span>
+          <button
+            type="button"
+            class="btn-secundario"
+            [disabled]="s.pagina >= totalPaginas(s) || cargandoPagina()"
+            (click)="cargarStock(s.pagina + 1)">
+            Siguiente
+          </button>
+        </div>
+      }
+    }
+  }
+</div>
