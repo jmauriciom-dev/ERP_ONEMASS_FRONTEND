@@ -18,7 +18,7 @@ import {
   OrdenPendienteDto,
   RecepcionDto,
 } from '../../models/recepcion.model';
-import { RecepcionService } from '../../services/recepcion.service';
+import { RecepcionService, RecepcionBandejaDto } from '../../services/recepcion.service';
 
 export interface PasoRecepcion {
   numero: number;
@@ -79,10 +79,18 @@ export class RecepcionMercaderia implements OnInit {
 
   pasoActual = computed(() => this.pasos.find((p) => p.slug === this.etapa())?.numero ?? 1);
 
-  // Estado general conectado al backend
+  // =====================================================================
+  // ESTADO DE LA BANDEJA (RETAIL GRID)
+  // =====================================================================
+  vistaBandeja = signal<boolean>(true); // Controla si mostramos la tabla o el stepper
+  bandejaDatos = signal<RecepcionBandejaDto[]>([]);
+  bandejaPagina = signal<number>(1);
+  bandejaTotalPaginas = signal<number>(1);
+  bandejaFiltroTexto = signal<string>('');
+
   cargando = signal<boolean>(false);
   errorApi = signal<string | null>(null);
-  recepcionesActivas = signal<RecepcionDto[]>([]);
+
   ordenesPendientes = signal<OrdenPendienteDto[]>([]);
   recepcionActual = signal<RecepcionDto | null>(null);
   bitacora = signal<BitacoraItemDto[]>([]);
@@ -91,6 +99,47 @@ export class RecepcionMercaderia implements OnInit {
 
   ngOnInit(): void {
     this.cargarCatalogosIniciales();
+    this.cargarBandeja();
+  }
+
+  cargarBandeja(): void {
+    this.cargando.set(true);
+    this.recepcionService.listarBandeja('', this.bandejaFiltroTexto(), this.bandejaPagina()).subscribe({
+      next: (res) => {
+        this.bandejaDatos.set(res.items);
+        this.bandejaTotalPaginas.set(res.totalPaginas || 1);
+        this.cargando.set(false);
+      },
+      error: (err) => {
+        this.cargando.set(false);
+        this.manejarError(err, 'Error al cargar la bandeja de recepciones.');
+      }
+    });
+  }
+
+  buscarEnBandeja(texto: string): void {
+    this.bandejaFiltroTexto.set(texto);
+    this.bandejaPagina.set(1);
+    this.cargarBandeja();
+  }
+
+  cambiarPagina(delta: number): void {
+    const nueva = this.bandejaPagina() + delta;
+    if (nueva >= 1 && nueva <= this.bandejaTotalPaginas()) {
+      this.bandejaPagina.set(nueva);
+      this.cargarBandeja();
+    }
+  }
+
+  iniciarNuevaRecepcion(): void {
+    this.reiniciar();
+    this.vistaBandeja.set(false);
+  }
+
+  volverABandeja(): void {
+    this.vistaBandeja.set(true);
+    this.cargarBandeja();
+    this.reiniciar();
   }
 
   cargarCatalogosIniciales(): void {
@@ -102,11 +151,6 @@ export class RecepcionMercaderia implements OnInit {
         }
       },
       error: (err) => this.manejarError(err, 'No se pudieron cargar las órdenes pendientes.'),
-    });
-
-    this.recepcionService.listar().subscribe({
-      next: (lista) => this.recepcionesActivas.set(lista),
-      error: () => {},
     });
 
     this.recepcionService.listarAlmacenes().subscribe({
@@ -130,18 +174,15 @@ export class RecepcionMercaderia implements OnInit {
     this.router.navigate(['/inventarios/recepcion', paso.slug]);
   }
 
-  seleccionarRecepcionExistente(idStr: string): void {
-    const id = Number(idStr);
-    if (!id) {
-      this.reiniciar();
-      return;
-    }
+  seleccionarRecepcionExistente(id: number): void {
+    if (!id) return;
     this.cargando.set(true);
     this.errorApi.set(null);
     this.recepcionService.obtener(id).subscribe({
       next: (rec) => {
         this.hidratarDesdeRecepcion(rec);
         this.cargarBitacora(rec.id);
+        this.vistaBandeja.set(false); // Ocultar bandeja y mostrar flujos
         this.cargando.set(false);
       },
       error: (err) => {
@@ -158,14 +199,11 @@ export class RecepcionMercaderia implements OnInit {
     this.transportista.set(rec.transportista);
     this.conductorNombre.set(rec.conductorNombre);
     this.rucProveedor.set(rec.rucProveedor || '');
-
     if (rec.guia && rec.guia.includes('-')) {
       const [serie, num] = rec.guia.split('-');
       this.serieGuia.set(serie);
       this.numeroGuia.set(num);
     }
-
-    // Inicializar mapa de inspección con los ítems reales de la recepción
     const inspMap: Record<string, InspeccionFormSku> = {};
     const factMap: Record<string, number | null> = {};
     for (const item of rec.items) {
@@ -205,9 +243,10 @@ export class RecepcionMercaderia implements OnInit {
   conductorDocumento = signal<string>('');
   fechaLlegada = signal<string>(fechaEn(0));
   horaLlegada = signal<string>(horaActual());
-
+  
   placaValida = computed(() => /^[A-Z0-9]{3}-[A-Z0-9]{3}$/i.test(this.placa().trim()));
   rucTransportistaValido = computed(() => /^\d{11}$/.test(this.rucTransportista().trim()));
+  
   llegadaCompleta = computed(
     () =>
       this.ordenCompra().trim() !== '' &&
@@ -232,9 +271,7 @@ export class RecepcionMercaderia implements OnInit {
     if (!this.llegadaCompleta() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-
     const fechaIso = `${this.fechaLlegada()}T${this.horaLlegada()}:00`;
-
     this.recepcionService
       .registrarLlegada({
         numeroOC: this.ordenCompra().trim(),
@@ -259,12 +296,11 @@ export class RecepcionMercaderia implements OnInit {
       });
   }
 
-  // PO.02.01.02 Verificar guía y cotejar con OC
   serieGuia = signal<string>('T001');
   numeroGuia = signal<string>('');
   fechaEmisionGuia = signal<string>(fechaEn(0));
   guiaVerificada = signal<GuiaVerificadaDto | null>(null);
-
+  
   guiaCompleta = computed(
     () =>
       this.recepcionId() !== null &&
@@ -277,7 +313,6 @@ export class RecepcionMercaderia implements OnInit {
     if (!id || !this.guiaCompleta() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-
     this.recepcionService
       .verificarGuia(id, {
         serie: this.serieGuia().trim().toUpperCase(),
@@ -317,7 +352,6 @@ export class RecepcionMercaderia implements OnInit {
   horasValidas = computed(
     () => this.horaInicio() !== '' && this.horaFin() !== '' && this.horaFin() > this.horaInicio(),
   );
-
   descargaCompleta = computed(
     () =>
       this.recepcionId() !== null &&
@@ -331,9 +365,7 @@ export class RecepcionMercaderia implements OnInit {
     if (!id || !this.descargaCompleta() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-
     const fechaBase = this.fechaLlegada() || fechaEn(0);
-
     this.recepcionService
       .registrarDescarga(id, {
         muelle: this.muelle(),
@@ -354,10 +386,9 @@ export class RecepcionMercaderia implements OnInit {
       });
   }
 
-  // PO.02.02.02 Contar unidades + PO.02.02.03 Contrastar conteo
   conteoForm = signal<Record<string, number | null>>({});
   conteoResultado = signal<ConteoRegistradoDto | null>(null);
-
+  
   skusParaConteo = computed(() => {
     const desc = this.descargaResultado();
     if (desc && desc.items.length > 0) return desc.items;
@@ -384,13 +415,11 @@ export class RecepcionMercaderia implements OnInit {
     if (!id || !this.conteoCompleto() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-
     const items = this.skusParaConteo().map((i) => ({
       sku: i.sku,
       cantidadContada: this.conteoForm()[i.sku] ?? 0,
       observacion: null,
     }));
-
     this.recepcionService.registrarConteo(id, { items }).subscribe({
       next: (res) => {
         this.conteoResultado.set(res);
@@ -412,7 +441,6 @@ export class RecepcionMercaderia implements OnInit {
   inspeccionForm = signal<Record<string, InspeccionFormSku>>({});
   inspeccionResultado = signal<InspeccionRegistradaDto | null>(null);
   clasificacionResultado = signal<ClasificacionLotesDto | null>(null);
-
   listaInspeccion = computed(() => Object.values(this.inspeccionForm()));
 
   actualizarInspeccionCampo(sku: string, cambios: Partial<InspeccionFormSku>): void {
@@ -436,7 +464,6 @@ export class RecepcionMercaderia implements OnInit {
     if (!id || !this.inspeccionCompleta() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-
     const items = this.listaInspeccion().map((i) => ({
       sku: i.sku,
       lote: i.lote.trim(),
@@ -448,7 +475,6 @@ export class RecepcionMercaderia implements OnInit {
       sinDanos: i.sinDanos,
       observacion: i.observacion || null,
     }));
-
     this.recepcionService
       .registrarInspeccion(id, {
         temperatura: this.temperatura(),
@@ -458,7 +484,6 @@ export class RecepcionMercaderia implements OnInit {
       .subscribe({
         next: (inspRes) => {
           this.inspeccionResultado.set(inspRes);
-          // Encadenar inmediatamente PO.02.03.03 Clasificar Lotes FEFO
           this.recepcionService.clasificarLotes(id).subscribe({
             next: (clasRes) => {
               this.clasificacionResultado.set(clasRes);
@@ -495,12 +520,12 @@ export class RecepcionMercaderia implements OnInit {
   facturadoForm = signal<Record<string, number | null>>({});
   comprobanteRegistrado = signal<ComprobanteRegistradoDto | null>(null);
   comprobanteValidado = signal<ComprobanteValidadoDto | null>(null);
-
+  
   rucValido = computed(() => /^\d{11}$/.test(this.rucProveedor().trim()));
   serieComprobanteValida = computed(() =>
     /^[A-Za-z][A-Za-z0-9]{3}-\d{1,8}$/.test(this.serieComprobante().trim()),
   );
-
+  
   comprobanteCompleto = computed(() => {
     const items = this.recepcionActual()?.items ?? [];
     return (
@@ -526,13 +551,11 @@ export class RecepcionMercaderia implements OnInit {
     if (!id || !rec || !this.comprobanteCompleto() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-
     const items = rec.items.map((i) => ({
       sku: i.sku,
       cantidad: this.facturadoForm()[i.sku] ?? 0,
       precioUnitario: null,
     }));
-
     this.recepcionService
       .registrarComprobante(id, {
         serieNumero: this.serieComprobante().trim().toUpperCase(),
@@ -546,7 +569,6 @@ export class RecepcionMercaderia implements OnInit {
       .subscribe({
         next: (regRes) => {
           this.comprobanteRegistrado.set(regRes);
-          // Encadenar inmediatamente PO.02.04.02 y .03 Validación contra Guía y OC
           this.recepcionService.validarComprobante(id).subscribe({
             next: (valRes) => {
               this.comprobanteValidado.set(valRes);
@@ -590,7 +612,6 @@ export class RecepcionMercaderia implements OnInit {
     if (!id || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-
     this.recepcionService
       .registrarDiscrepancias(id, {
         evidenciaCierre: this.evidenciaCierre().trim() || null,
@@ -611,8 +632,7 @@ export class RecepcionMercaderia implements OnInit {
 
   puedeEmitirOrden = computed(() => {
     const res = this.resumenDiscrepancias();
-    const evidenciaOk =
-      !res?.requiereEvidencia || res.evidenciaRegistrada || this.evidenciaCierre().trim() !== '';
+    const evidenciaOk = !res?.requiereEvidencia || res.evidenciaRegistrada || this.evidenciaCierre().trim() !== '';
     return (
       this.recepcionId() !== null &&
       this.ordenEmitida() === null &&
@@ -627,9 +647,8 @@ export class RecepcionMercaderia implements OnInit {
     if (!id || !this.puedeEmitirOrden() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-
-    // Si hay evidencia escrita y aún no se registró en backend, se guarda primero
     const res = this.resumenDiscrepancias();
+    
     if (res?.hayDiscrepancias && !res.evidenciaRegistrada && this.evidenciaCierre().trim() !== '') {
       this.recepcionService
         .registrarDiscrepancias(id, {
@@ -707,7 +726,6 @@ export class RecepcionMercaderia implements OnInit {
     this.observacionesCierre.set('');
     this.autorizadoPor.set('');
     this.ordenEmitida.set(null);
-    this.cargarCatalogosIniciales();
     this.irAPaso(1);
   }
 
@@ -721,7 +739,6 @@ export class RecepcionMercaderia implements OnInit {
       };
       message?: string;
     };
-
     if (e?.error?.errors) {
       const primerError = Object.values(e.error.errors).flat()[0];
       if (primerError) {
@@ -729,7 +746,6 @@ export class RecepcionMercaderia implements OnInit {
         return;
       }
     }
-
     const base = e?.error?.mensaje || e?.error?.title || fallback;
     const detalle = e?.error?.detalle ? ` (${e.error.detalle})` : '';
     this.errorApi.set(`${base}${detalle}`);
