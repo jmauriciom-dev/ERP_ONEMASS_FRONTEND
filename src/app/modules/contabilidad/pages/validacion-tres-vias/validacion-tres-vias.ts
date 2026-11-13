@@ -1,0 +1,292 @@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+
+import {
+  CuentaPorPagarResumen,
+  GenerarCuentaPorPagarRespuesta,
+  ValidacionTresVias as ValidacionTresViasModel,
+} from '../../models/validacion-tres-vias';
+
+import { ValidacionTresViasService } from '../../services/validacion-tres-vias.service';
+
+@Component({
+  selector: 'app-validacion-tres-vias',
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  templateUrl: './validacion-tres-vias.html',
+  styleUrl: './validacion-tres-vias.css',
+})
+export class ValidacionTresVias implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+
+  private readonly validacionService = inject(ValidacionTresViasService);
+
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  validacion: ValidacionTresViasModel | null = null;
+
+  consultandoCuenta = false;
+
+  cuentaExistente: CuentaPorPagarResumen | null = null;
+
+  cargando = false;
+  mensajeError = '';
+
+  generandoCuenta = false;
+  mensajeExito = '';
+
+  cuentaGenerada: GenerarCuentaPorPagarRespuesta | null = null;
+
+  ngOnInit(): void {
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+
+    if (!Number.isInteger(id) || id <= 0) {
+      this.mensajeError = 'El identificador del comprobante no es válido.';
+      return;
+    }
+
+    this.cargar(id);
+  }
+
+  generarCuentaPorPagar(): void {
+    if (
+      !this.validacion ||
+      this.validacion.resultadoCodigo !== 'CONFORME' ||
+      this.generandoCuenta
+    ) {
+      return;
+    }
+
+    const validacionActual = this.validacion;
+
+    const factura = `${validacionActual.factura.serie}-` + `${validacionActual.factura.numero}`;
+
+    const moneda = validacionActual.factura.monedaCodigo;
+
+    const importe = validacionActual.factura.importeTotal.toFixed(2);
+
+    const confirmado = window.confirm(
+      `¿Deseas aprobar la factura ${factura} ` +
+        `y generar una cuenta por pagar por ` +
+        `${moneda} ${importe}?`,
+    );
+
+    if (!confirmado) {
+      return;
+    }
+
+    this.generandoCuenta = true;
+    this.mensajeError = '';
+    this.mensajeExito = '';
+
+    this.validacionService
+      .generarCuentaPorPagar(validacionActual.comprobanteProveedorId)
+      .pipe(
+        finalize(() => {
+          this.generandoCuenta = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: (respuesta) => {
+          this.cuentaGenerada = respuesta;
+
+          this.mensajeExito = `${respuesta.mensaje} ` + `Código: ${respuesta.codigo}.`;
+
+          this.cdr.detectChanges();
+        },
+
+        error: (error) => {
+          console.error('Respuesta al generar cuenta por pagar:', {
+            status: error.status,
+            respuesta: error.error,
+            mensaje: error.message,
+          });
+
+          /*
+           * 409 significa que el backend evitó crear
+           * una obligación duplicada.
+           */
+          if (error.status === 409) {
+            const respuesta =
+              typeof error.error === 'string' ? JSON.parse(error.error) : error.error;
+
+            this.cuentaGenerada = {
+              tipo: respuesta?.tipo ?? 'CONFLICTO',
+
+              mensaje: respuesta?.mensaje ?? 'El comprobante ya tiene una cuenta por pagar.',
+
+              cuentaPorPagarId: respuesta?.cuentaPorPagarId ?? 0,
+
+              codigo: respuesta?.codigo ?? 'Código no disponible',
+
+              comprobanteProveedorId: validacionActual.comprobanteProveedorId,
+
+              proveedorId: validacionActual.factura.proveedorId,
+
+              monedaCodigo: validacionActual.factura.monedaCodigo,
+
+              importeOriginal: validacionActual.factura.importeTotal,
+
+              saldoPendiente: validacionActual.factura.importeTotal,
+
+              cantidadCuotas: 1,
+              estado: 'Pendiente',
+            };
+
+            this.mensajeError = '';
+
+            this.mensajeExito =
+              `La cuenta por pagar ya existe. ` + `Código: ${this.cuentaGenerada.codigo}.`;
+
+            this.cdr.detectChanges();
+            return;
+          }
+
+          if (error.status === 404) {
+            this.mensajeError =
+              'El endpoint para generar la cuenta por pagar ' + 'no está disponible en el backend.';
+          } else if (error.status === 0) {
+            this.mensajeError = 'No fue posible contactar al backend.';
+          } else if (error.name === 'TimeoutError') {
+            this.mensajeError = 'El backend tardó demasiado en responder.';
+          } else {
+            this.mensajeError =
+              error.error?.detalle ??
+              error.error?.mensaje ??
+              `No fue posible generar la cuenta por pagar ` +
+                `(HTTP ${error.status || 'desconocido'}).`;
+          }
+
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  cargar(id: number): void {
+    this.cargando = true;
+    this.mensajeError = '';
+
+    this.validacionService
+      .obtener(id)
+      .pipe(
+        finalize(() => {
+          this.cargando = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: (respuesta) => {
+          this.validacion = respuesta;
+
+          this.consultarCuentaPorPagar(respuesta.comprobanteProveedorId);
+
+          this.cdr.detectChanges();
+        },
+
+        error: (error) => {
+          console.error('Error al obtener la validación:', error);
+
+          if (error.name === 'TimeoutError') {
+            this.mensajeError =
+              'El backend tardó demasiado en responder. ' + 'Vuelve a intentarlo.';
+          } else {
+            this.mensajeError = error.error?.mensaje ?? 'No fue posible cargar la validación.';
+          }
+
+          this.cdr.detectChanges();
+        },
+      });
+  }
+  consultarCuentaPorPagar(comprobanteProveedorId: number): void {
+    this.consultandoCuenta = true;
+
+    this.validacionService
+      .obtenerCuentaPorPagar(comprobanteProveedorId)
+      .pipe(
+        finalize(() => {
+          this.consultandoCuenta = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: (respuesta) => {
+          this.cuentaExistente = respuesta.existe ? respuesta.cuenta : null;
+
+          /*
+           * Si existe una cuenta, se prepara también
+           * cuentaGenerada para reutilizar la tarjeta.
+           */
+          if (respuesta.cuenta) {
+            this.cuentaGenerada = {
+              tipo: 'EXISTENTE',
+              mensaje: 'El comprobante ya tiene una cuenta por pagar.',
+              cuentaPorPagarId: respuesta.cuenta.cuentaPorPagarId,
+              codigo: respuesta.cuenta.codigo,
+              comprobanteProveedorId: respuesta.cuenta.comprobanteProveedorId,
+              proveedorId: respuesta.cuenta.proveedorId,
+              monedaCodigo: respuesta.cuenta.monedaCodigo,
+              importeOriginal: respuesta.cuenta.importeOriginal,
+              saldoPendiente: respuesta.cuenta.saldoPendiente,
+              fechaRegistro: respuesta.cuenta.fechaRegistro,
+              fechaVencimiento: respuesta.cuenta.fechaVencimiento,
+              cantidadCuotas: respuesta.cuenta.cantidadCuotas,
+              estado: respuesta.cuenta.estado,
+            };
+          }
+
+          this.cdr.detectChanges();
+        },
+        error: (error) => {
+          console.error('Error al consultar cuenta por pagar:', error);
+
+          /*
+           * La consulta de la cuenta no debe impedir
+           * ver la validación.
+           */
+          this.cuentaExistente = null;
+          this.cdr.detectChanges();
+        },
+      });
+  }
+  formatearResultado(resultado: string): string {
+    switch (resultado) {
+      case 'CONFORME':
+        return 'Conforme';
+
+      case 'OBSERVADO':
+        return 'Observado';
+
+      case 'RECHAZADO':
+        return 'Rechazado';
+
+      case 'PENDIENTE':
+        return 'Pendiente';
+
+      default:
+        return resultado;
+    }
+  }
+
+  claseResultado(resultado: string): string {
+    switch (resultado) {
+      case 'CONFORME':
+        return 'resultado-conforme';
+
+      case 'OBSERVADO':
+        return 'resultado-observado';
+
+      case 'RECHAZADO':
+        return 'resultado-rechazado';
+
+      default:
+        return 'resultado-pendiente';
+    }
+  }
+
+  claseCoincidencia(coincide: boolean): string {
+    return coincide ? 'coincide' : 'no-coincide';
+  }
+}

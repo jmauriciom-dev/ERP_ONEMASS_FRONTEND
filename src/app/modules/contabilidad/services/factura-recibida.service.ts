@@ -1,6 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import {
+  Observable,
+  timeout
+} from 'rxjs';
 
 import {
   API_CONFIG
@@ -21,16 +24,24 @@ export class FacturaRecibidaService {
     `${API_CONFIG.baseUrl}/integraciones/proveedores/facturas`;
 
   listar(): Observable<FacturaRecibidaLista[]> {
-    return this.http.get<FacturaRecibidaLista[]>(
-      this.url
-    );
+    return this.http
+      .get<FacturaRecibidaLista[]>(
+        this.url
+      )
+      .pipe(
+        timeout(20000)
+      );
   }
 
   obtenerPorId(
     id: number
   ): Observable<FacturaRecibidaDetalle> {
-    return this.http.get<FacturaRecibidaDetalle>(
-      `${this.url}/${id}`
-    );
+    return this.http
+      .get<FacturaRecibidaDetalle>(
+        `${this.url}/${id}`
+      )
+      .pipe(
+        timeout(20000)
+      );
   }
 }

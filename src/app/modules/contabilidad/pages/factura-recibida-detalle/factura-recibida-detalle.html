@@ -1,0 +1,422 @@
+<section class="pagina-detalle">
+  <a
+    routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+    class="btn btn-link px-0 mb-3"
+  >
+    <i
+      class="bi bi-arrow-left me-1"
+      aria-hidden="true"
+    ></i>
+
+    Volver a facturas recibidas
+  </a>
+
+  <!-- Estado de carga -->
+  <section
+    *ngIf="cargando"
+    class="estado-panel"
+    aria-live="polite"
+  >
+    <div
+      class="spinner-border text-primary"
+      role="status"
+    >
+      <span class="visually-hidden">
+        Cargando factura
+      </span>
+    </div>
+
+    <p>Cargando detalle de la factura...</p>
+  </section>
+
+  <!-- Mensaje de error -->
+  <div
+    *ngIf="mensajeError"
+    class="alert alert-danger"
+    role="alert"
+  >
+    {{ mensajeError }}
+  </div>
+
+  <!-- Contenido de la factura -->
+  <ng-container *ngIf="factura">
+    <header class="encabezado-detalle">
+      <p class="ruta-pagina">
+        Contabilidad y Finanzas /
+        Facturas recibidas
+      </p>
+
+      <h1>
+        Factura
+        {{ factura.comprobante.serie }}-{{
+          factura.comprobante.numero
+        }}
+      </h1>
+
+      <span
+        class="badge"
+        [ngClass]="{
+          'text-bg-success':
+            factura.estadoProcesamiento === 'Procesado',
+          'text-bg-warning':
+            factura.estadoProcesamiento ===
+            'PendienteAsociacion',
+          'text-bg-info':
+            factura.estadoProcesamiento === 'Recibido'
+        }"
+      >
+        {{
+          factura.estadoProcesamiento ===
+          'PendienteAsociacion'
+            ? 'Pendiente de asociación'
+            : factura.estadoProcesamiento
+        }}
+      </span>
+    </header>
+
+    <!-- Información general -->
+    <div class="row g-4 mt-1">
+      <div class="col-lg-6">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h2 class="h5 fw-bold">
+              Proveedor
+            </h2>
+
+            <p class="mb-2">
+              <strong>Razón social:</strong>
+
+              {{
+                factura.proveedor?.razonSocial ||
+                'No identificado'
+              }}
+            </p>
+
+            <p class="mb-2">
+              <strong>RUC:</strong>
+
+              {{
+                factura.proveedor?.ruc ||
+                'No identificado'
+              }}
+            </p>
+
+            <p class="mb-0">
+              <strong>Nombre comercial:</strong>
+
+              {{
+                factura.proveedor?.nombreComercial ||
+                'Sin información'
+              }}
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <div class="col-lg-6">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h2 class="h5 fw-bold">
+              Operación relacionada
+            </h2>
+
+            <p class="mb-2">
+              <strong>Fecha de emisión:</strong>
+
+              {{
+                factura.comprobante.fechaEmision
+                  | date:'dd/MM/yyyy'
+              }}
+            </p>
+
+            <p class="mb-2">
+              <strong>Orden de compra:</strong>
+
+              {{
+                factura.comprobante.numeroOrdenCompra ||
+                'Sin referencia'
+              }}
+            </p>
+
+            <p class="mb-0">
+              <strong>Recepción:</strong>
+
+              {{
+                factura.comprobante.numeroRecepcion ||
+                'Sin referencia'
+              }}
+            </p>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- Productos -->
+    <article class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">
+          Productos incluidos en la factura
+        </h2>
+
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead>
+              <tr>
+                <th scope="col">
+                  SKU
+                </th>
+
+                <th scope="col">
+                  Producto
+                </th>
+
+                <th
+                  scope="col"
+                  class="text-end"
+                >
+                  Cantidad
+                </th>
+
+                <th
+                  scope="col"
+                  class="text-end"
+                >
+                  Precio unitario
+                </th>
+
+                <th
+                  scope="col"
+                  class="text-end"
+                >
+                  Importe
+                </th>
+
+                <th scope="col">
+                  Identificación
+                </th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr
+                *ngFor="
+                  let detalle of factura.detalles
+                "
+              >
+                <td>
+                  {{ detalle.sku }}
+                </td>
+
+                <td>
+                  {{ detalle.producto }}
+
+                  <small
+                    *ngIf="
+                      detalle.descripcionXml &&
+                      detalle.descripcionXml !==
+                        detalle.producto
+                    "
+                    class="d-block text-secondary"
+                  >
+                    XML: {{ detalle.descripcionXml }}
+                  </small>
+                </td>
+
+                <td class="text-end">
+                  {{
+                    detalle.cantidad
+                      | number:'1.2-4'
+                  }}
+                </td>
+
+                <td class="text-end">
+                  {{
+                    factura.comprobante.monedaCodigo
+                  }}
+                  {{
+                    detalle.precioUnitario
+                      | number:'1.2-6'
+                  }}
+                </td>
+
+                <td class="text-end">
+                  {{
+                    factura.comprobante.monedaCodigo
+                  }}
+                  {{
+                    detalle.importeTotal
+                      | number:'1.2-2'
+                  }}
+                </td>
+
+                <td>
+                  <span
+                    class="badge"
+                    [ngClass]="
+                      detalle.productoEncontrado
+                        ? 'text-bg-success'
+                        : 'text-bg-warning'
+                    "
+                  >
+                    {{
+                      detalle.productoEncontrado
+                        ? 'Encontrado en ERP'
+                        : 'Pendiente'
+                    }}
+                  </span>
+                </td>
+              </tr>
+
+              <tr *ngIf="factura.detalles.length === 0">
+                <td
+                  colspan="6"
+                  class="text-center text-secondary py-4"
+                >
+                  La factura no contiene detalles.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+
+    <!-- Totales -->
+    <article class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <div class="row justify-content-end">
+          <div class="col-md-6 col-lg-4">
+            <div
+              class="d-flex justify-content-between mb-2"
+            >
+              <span>Subtotal</span>
+
+              <strong>
+                {{
+                  factura.comprobante.monedaCodigo
+                }}
+                {{
+                  factura.comprobante.subtotal
+                    | number:'1.2-2'
+                }}
+              </strong>
+            </div>
+
+            <div
+              class="d-flex justify-content-between mb-2"
+            >
+              <span>Impuesto</span>
+
+              <strong>
+                {{
+                  factura.comprobante.monedaCodigo
+                }}
+                {{
+                  factura.comprobante.impuesto
+                    | number:'1.2-2'
+                }}
+              </strong>
+            </div>
+
+            <hr />
+
+            <div
+              class="d-flex justify-content-between"
+            >
+              <span class="fw-bold">
+                Total
+              </span>
+
+              <strong class="fs-5 text-primary">
+                {{
+                  factura.comprobante.monedaCodigo
+                }}
+                {{
+                  factura.comprobante.importeTotal
+                    | number:'1.2-2'
+                }}
+              </strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Documento procesado -->
+    <section
+      *ngIf="
+        factura.estadoProcesamiento === 'Procesado' &&
+        factura.comprobanteProveedorId
+      "
+      class="d-flex justify-content-end gap-2 mt-4"
+    >
+      <a
+        routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+        class="btn btn-outline-secondary"
+      >
+        Volver
+      </a>
+
+      <a
+        class="btn btn-primary"
+        [routerLink]="[
+          '/contabilidad/cuentas-por-pagar/validaciones',
+          factura.comprobanteProveedorId
+        ]"
+      >
+        <i
+          class="bi bi-clipboard-check me-2"
+          aria-hidden="true"
+        ></i>
+
+        Ver validación de tres vías
+      </a>
+    </section>
+
+    <!-- Documento pendiente de asociación -->
+    <section
+      *ngIf="
+        factura.estadoProcesamiento ===
+        'PendienteAsociacion'
+      "
+      class="d-flex justify-content-end gap-2 mt-4"
+    >
+      <a
+        routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
+        class="btn btn-outline-secondary"
+      >
+        Volver
+      </a>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        disabled
+      >
+        <i
+          class="bi bi-check2-circle me-2"
+          aria-hidden="true"
+        ></i>
+
+        Confirmar asociación y enviar a validación
+      </button>
+    </section>
+
+    <!-- Documento recibido pero aún no procesado -->
+    <section
+      *ngIf="
+        factura.estadoProcesamiento === 'Recibido'
+      "
+      class="alert alert-info mt-4"
+      role="status"
+    >
+      <i
+        class="bi bi-info-circle me-2"
+        aria-hidden="true"
+      ></i>
+
+      El documento fue recibido, pero todavía no está
+      preparado para la asociación financiera.
+    </section>
+  </ng-container>
+</section>

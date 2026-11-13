@@ -1,366 +1,242 @@
-<section class="pagina-comprobantes">
-  <div class="container-fluid px-4 py-4">
-
-    <!-- Encabezado -->
-    <header
-      class="d-flex flex-column flex-lg-row
-             justify-content-between align-items-lg-center
-             gap-3 mb-4"
-    >
-      <div>
-        <nav aria-label="Ruta de navegación">
-          <ol class="breadcrumb mb-2">
-            <li class="breadcrumb-item">
-              Contabilidad y Finanzas
-            </li>
-
-            <li class="breadcrumb-item">
-              Cuentas por pagar
-            </li>
-
-            <li
-              class="breadcrumb-item active"
-              aria-current="page"
-            >
-              Comprobantes
-            </li>
-          </ol>
-        </nav>
-
-        <h1 class="titulo-pagina mb-1">
-          Comprobantes de proveedores
-        </h1>
-
-        <p class="subtitulo-pagina mb-0">
-          Consulta y registra facturas, notas de crédito
-          y notas de débito recibidas.
-        </p>
-      </div>
-
-      <a
-        class="btn boton-principal"
-        routerLink="/contabilidad/cuentas-por-pagar/comprobantes/nuevo"
-      >
-        <i class="bi bi-plus-lg me-2"></i>
-        Nuevo comprobante
-      </a>
-    </header>
-
-    <!-- Filtros -->
-    <section
-      class="panel-filtros mb-4"
-      aria-label="Filtros de comprobantes"
-    >
-      <div class="row g-3 align-items-end">
-        <div class="col-12 col-lg-6">
-          <label
-            for="buscarComprobante"
-            class="form-label"
-          >
-            Buscar comprobante
-          </label>
-
-          <div class="input-group">
-            <span class="input-group-text bg-white">
-              <i class="bi bi-search"></i>
-            </span>
-
-            <input
-              id="buscarComprobante"
-              type="search"
-              class="form-control"
-              placeholder="Proveedor, RUC, serie o número"
-              [(ngModel)]="textoBusqueda"
-            />
-          </div>
-        </div>
-
-        <div class="col-12 col-sm-6 col-lg-2">
-          <label
-            for="filtroMoneda"
-            class="form-label"
-          >
-            Moneda
-          </label>
-
-          <select
-            id="filtroMoneda"
-            class="form-select"
-            [(ngModel)]="monedaSeleccionada"
-          >
-            <option value="">Todas</option>
-            <option value="PEN">PEN</option>
-            <option value="USD">USD</option>
-          </select>
-        </div>
-
-        <div class="col-12 col-sm-6 col-lg-2">
-          <label
-            for="filtroEstado"
-            class="form-label"
-          >
-            Estado
-          </label>
-
-          <select
-            id="filtroEstado"
-            class="form-select"
-            [(ngModel)]="estadoSeleccionado"
-          >
-            <option value="">Todos</option>
-            <option value="true">Habilitado</option>
-            <option value="false">Inhabilitado</option>
-          </select>
-        </div>
-
-        <div class="col-12 col-lg-2">
-          <button
-            type="button"
-            class="btn btn-outline-secondary w-100"
-            (click)="limpiarFiltros()"
-          >
-            <i class="bi bi-eraser me-2"></i>
-            Limpiar
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Cargando -->
-    <section
-      *ngIf="cargando"
-      class="estado-panel"
-      aria-live="polite"
-    >
-      <div
-        class="spinner-border spinner-morado"
-        role="status"
-      >
-        <span class="visually-hidden">
-          Cargando comprobantes
-        </span>
-      </div>
-
-      <p class="mb-0">
-        Cargando comprobantes...
+<section class="pagina-facturas">
+  <header class="encabezado-pagina">
+    <div>
+      <p class="ruta-pagina">
+        Contabilidad y Finanzas /
+        Cuentas por pagar
       </p>
-    </section>
 
-    <!-- Error -->
-    <div
-      *ngIf="!cargando && mensajeError"
-      class="alert alert-danger
-             d-flex flex-column flex-sm-row
-             justify-content-between align-items-sm-center
-             gap-3"
-      role="alert"
-    >
-      <div>
-        <i class="bi bi-exclamation-triangle me-2"></i>
-        {{ mensajeError }}
-      </div>
+      <h1>Facturas recibidas</h1>
 
-      <button
-        type="button"
-        class="btn btn-sm btn-outline-danger"
-        (click)="listar()"
-      >
-        Reintentar
-      </button>
+      <p class="descripcion">
+        Revisa las facturas XML recibidas desde
+        los sistemas de los proveedores.
+      </p>
     </div>
 
-    <!-- Sin comprobantes -->
-    <section
-      *ngIf="
-        !cargando &&
-        !mensajeError &&
-        comprobantes.length === 0
-      "
-      class="estado-panel"
+    <button
+      type="button"
+      class="btn btn-outline-primary"
+      [disabled]="cargando"
+      (click)="listar()"
     >
-      <div class="estado-panel__icono">
-        <i class="bi bi-receipt"></i>
-      </div>
+      <i
+        class="bi bi-arrow-clockwise me-2"
+        aria-hidden="true"
+      ></i>
 
-      <h2>No hay comprobantes registrados</h2>
+      {{ cargando ? 'Actualizando...' : 'Actualizar' }}
+    </button>
+  </header>
 
-      <p>
-        Registra el primer documento recibido
-        de un proveedor.
-      </p>
-
-      <a
-        class="btn boton-principal"
-        routerLink="/contabilidad/cuentas-por-pagar/comprobantes/nuevo"
-      >
-        <i class="bi bi-plus-lg me-2"></i>
-        Registrar comprobante
-      </a>
-    </section>
-
-    <!-- Sin coincidencias -->
-    <section
-      *ngIf="
-        !cargando &&
-        !mensajeError &&
-        comprobantes.length > 0 &&
-        comprobantesFiltrados.length === 0
-      "
-      class="estado-panel"
+  <!-- Carga inicial: solo aparece cuando aún no hay datos -->
+  <section
+    *ngIf="cargando && facturas.length === 0"
+    class="estado-panel"
+    aria-live="polite"
+  >
+    <div
+      class="spinner-border text-primary"
+      role="status"
     >
-      <div class="estado-panel__icono">
-        <i class="bi bi-search"></i>
-      </div>
+      <span class="visually-hidden">
+        Cargando facturas
+      </span>
+    </div>
 
-      <h2>No se encontraron resultados</h2>
+    <p>Cargando facturas recibidas...</p>
+  </section>
 
-      <p>
-        Modifica o elimina los filtros aplicados.
-      </p>
+  <!-- Actualización: conserva visible la tabla existente -->
+  <div
+    *ngIf="cargando && facturas.length > 0"
+    class="alert alert-info py-2"
+    aria-live="polite"
+  >
+    <span
+      class="spinner-border spinner-border-sm me-2"
+      role="status"
+      aria-hidden="true"
+    ></span>
 
-      <button
-        type="button"
-        class="btn btn-outline-secondary"
-        (click)="limpiarFiltros()"
-      >
-        Limpiar filtros
-      </button>
-    </section>
-
-    <!-- Tabla -->
-    <section
-      *ngIf="
-        !cargando &&
-        !mensajeError &&
-        comprobantesFiltrados.length > 0
-      "
-      class="tabla-panel"
-    >
-      <header class="tabla-panel__encabezado">
-        <div>
-          <h2>Documentos registrados</h2>
-
-          <p>
-            {{ comprobantesFiltrados.length }}
-            comprobante(s) encontrado(s)
-          </p>
-        </div>
-
-        <button
-          type="button"
-          class="btn btn-sm btn-outline-secondary"
-          (click)="listar()"
-        >
-          <i class="bi bi-arrow-clockwise me-2"></i>
-          Actualizar
-        </button>
-      </header>
-
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead>
-            <tr>
-              <th>Proveedor</th>
-              <th>Documento</th>
-              <th>Emisión</th>
-              <th>Recepción</th>
-              <th>Moneda</th>
-              <th class="text-end">Subtotal</th>
-              <th class="text-end">Impuesto</th>
-              <th class="text-end">Total</th>
-              <th>Estado</th>
-              <th class="text-end">Acciones</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            <tr
-              *ngFor="
-                let item of comprobantesFiltrados;
-                trackBy: identificarComprobante
-              "
-            >
-              <td>
-                <div class="dato-principal">
-                  {{ item.proveedorNombre }}
-                </div>
-
-                <small class="dato-secundario">
-                  RUC {{ item.proveedorRuc }}
-                </small>
-              </td>
-
-              <td>
-                <div class="dato-principal">
-                  {{ item.tipoComprobanteNombre }}
-                </div>
-
-                <small class="dato-secundario">
-                  {{ item.serie }}-{{ item.numero }}
-                </small>
-              </td>
-
-              <td>
-                {{ item.fechaEmision | date:'dd/MM/yyyy' }}
-              </td>
-
-              <td>
-                {{ item.fechaRecepcion | date:'dd/MM/yyyy' }}
-              </td>
-
-              <td>
-                <span class="etiqueta-moneda">
-                  {{ item.monedaCodigo }}
-                </span>
-              </td>
-
-              <td class="text-end">
-                {{ item.subtotal | number:'1.2-2' }}
-              </td>
-
-              <td class="text-end">
-                {{ item.impuesto | number:'1.2-2' }}
-              </td>
-
-              <td class="text-end fw-semibold">
-                {{ item.importeTotal | number:'1.2-2' }}
-              </td>
-
-              <td>
-                <span
-                  class="estado"
-                  [class.estado--activo]="item.habilitado"
-                  [class.estado--inactivo]="!item.habilitado"
-                >
-                  {{
-                    item.habilitado
-                      ? 'Habilitado'
-                      : 'Inhabilitado'
-                  }}
-                </span>
-              </td>
-
-              <td class="text-end">
-                <a
-                  class="btn btn-sm btn-outline-primary"
-                  [routerLink]="[
-                    '/contabilidad/cuentas-por-pagar/comprobantes',
-                    item.comprobanteProveedorId
-                  ]"
-                  title="Ver comprobante"
-                >
-                  <i class="bi bi-eye"></i>
-
-                  <span class="visually-hidden">
-                    Ver comprobante
-                  </span>
-                </a>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
+    Actualizando bandeja...
   </div>
+
+  <!-- Error -->
+  <div
+    *ngIf="mensajeError"
+    class="alert alert-danger"
+    role="alert"
+  >
+    {{ mensajeError }}
+
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-danger ms-3"
+      [disabled]="cargando"
+      (click)="listar()"
+    >
+      Reintentar
+    </button>
+  </div>
+
+  <!-- Estado vacío -->
+  <section
+    *ngIf="
+      !cargando &&
+      !mensajeError &&
+      facturas.length === 0
+    "
+    class="estado-panel"
+  >
+    <i
+      class="bi bi-inbox fs-1"
+      aria-hidden="true"
+    ></i>
+
+    <h2>No hay facturas recibidas</h2>
+
+    <p>
+      Los documentos enviados a la API de OneMASS
+      aparecerán en esta bandeja.
+    </p>
+  </section>
+
+  <!-- Tabla -->
+  <section
+    *ngIf="
+      !mensajeError &&
+      facturas.length > 0
+    "
+    class="tabla-contenedor"
+  >
+    <div class="d-flex justify-content-between mb-3">
+      <strong>
+        Documentos encontrados:
+        {{ facturas.length }}
+      </strong>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">
+              Fecha de recepción
+            </th>
+
+            <th scope="col">
+              Proveedor
+            </th>
+
+            <th scope="col">
+              Archivo
+            </th>
+
+            <th scope="col">
+              Canal
+            </th>
+
+            <th scope="col">
+              Estado
+            </th>
+
+            <th
+              scope="col"
+              class="text-end"
+            >
+              Acción
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr
+            *ngFor="
+              let factura of facturas;
+              trackBy: identificarFactura
+            "
+          >
+            <td>
+              {{
+                factura.fechaRecepcionUtc
+                  | date:'dd/MM/yyyy HH:mm'
+              }}
+            </td>
+
+            <td>
+              <strong>
+                {{
+                  factura.proveedorNombre ||
+                  'Pendiente de identificar'
+                }}
+              </strong>
+
+              <small class="d-block text-secondary">
+                {{
+                  factura.proveedorRuc ||
+                  'RUC no identificado'
+                }}
+              </small>
+            </td>
+
+            <td>
+              {{ factura.nombreArchivoOriginal }}
+
+              <small class="d-block text-secondary">
+                {{
+                  factura.tamanoBytes / 1024
+                    | number:'1.1-1'
+                }}
+                KB
+              </small>
+            </td>
+
+            <td>
+              {{ factura.canalRecepcion }}
+            </td>
+
+            <td>
+              <span
+                class="estado-badge"
+                [ngClass]="claseEstado(
+                  factura.estadoProcesamiento
+                )"
+              >
+                {{
+                  formatearEstado(
+                    factura.estadoProcesamiento
+                  )
+                }}
+              </span>
+
+              <small
+                *ngIf="factura.mensajeError"
+                class="d-block text-danger mt-1"
+              >
+                {{ factura.mensajeError }}
+              </small>
+            </td>
+
+            <td class="text-end">
+              <a
+  class="btn btn-sm btn-primary"
+  [routerLink]="[
+    '/contabilidad/cuentas-por-pagar/facturas',
+    factura.documentoProveedorRecibidoId
+  ]"
+>
+  <i
+    class="bi bi-eye me-1"
+    aria-hidden="true"
+  ></i>
+
+  Revisar
+</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </section>

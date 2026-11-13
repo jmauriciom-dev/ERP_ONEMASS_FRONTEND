@@ -1,126 +1,151 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectorRef,
+  Component,
+  inject,
+  OnInit
+} from '@angular/core';
 import { finalize } from 'rxjs';
+import {
+  RouterLink
+} from '@angular/router';
 
 import {
-  ComprobanteProveedorLista
-} from '../../models/comprobante-proveedor';
+  FacturaRecibidaLista
+} from '../../models/factura-recibida';
 
 import {
-  ComprobanteProveedorService
-} from '../../services/comprobante-proveedor.service';
+  FacturaRecibidaService
+} from '../../services/factura-recibida.service';
 
 @Component({
   selector: 'app-comprobantes-proveedor',
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    RouterLink,
+    RouterLink
   ],
   templateUrl: './comprobantes-proveedor.html',
   styleUrl: './comprobantes-proveedor.css',
 })
 export class ComprobantesProveedor implements OnInit {
-  private readonly comprobanteService =
-    inject(ComprobanteProveedorService);
+  private readonly facturaService =
+    inject(FacturaRecibidaService);
 
-  comprobantes: ComprobanteProveedorLista[] = [];
+
+
+  private readonly cdr =
+    inject(ChangeDetectorRef);
+
+  facturas: FacturaRecibidaLista[] = [];
 
   cargando = false;
   mensajeError = '';
-
-  textoBusqueda = '';
-  monedaSeleccionada = '';
-  estadoSeleccionado = '';
 
   ngOnInit(): void {
     this.listar();
   }
 
-  get comprobantesFiltrados():
-    ComprobanteProveedorLista[] {
-
-    const texto = this.textoBusqueda
-      .trim()
-      .toLowerCase();
-
-    return this.comprobantes.filter(item => {
-      const coincideTexto =
-        texto.length === 0 ||
-        item.proveedorNombre
-          .toLowerCase()
-          .includes(texto) ||
-        item.proveedorRuc
-          .toLowerCase()
-          .includes(texto) ||
-        item.serie
-          .toLowerCase()
-          .includes(texto) ||
-        item.numero
-          .toLowerCase()
-          .includes(texto) ||
-        item.tipoComprobanteNombre
-          .toLowerCase()
-          .includes(texto);
-
-      const coincideMoneda =
-        this.monedaSeleccionada.length === 0 ||
-        item.monedaCodigo ===
-          this.monedaSeleccionada;
-
-      const coincideEstado =
-        this.estadoSeleccionado.length === 0 ||
-        String(item.habilitado) ===
-          this.estadoSeleccionado;
-
-      return (
-        coincideTexto &&
-        coincideMoneda &&
-        coincideEstado
-      );
-    });
-  }
-
   listar(): void {
+    if (this.cargando) {
+      return;
+    }
+
     this.cargando = true;
     this.mensajeError = '';
 
-    this.comprobanteService
+    this.facturaService
       .listar()
       .pipe(
         finalize(() => {
           this.cargando = false;
+          this.cdr.detectChanges();
         })
       )
       .subscribe({
         next: respuesta => {
-          this.comprobantes = respuesta;
+          console.log(
+            'Respuesta de facturas:',
+            respuesta
+          );
+
+          this.facturas =
+            Array.isArray(respuesta)
+              ? respuesta
+              : [];
+
+          this.cdr.detectChanges();
         },
         error: error => {
           console.error(
-            'Error al listar comprobantes:',
+            'Error al listar facturas:',
             error
           );
 
-          this.mensajeError =
-            'No fue posible cargar los comprobantes de proveedores.';
+          if (error.name === 'TimeoutError') {
+            this.mensajeError =
+              'El backend tardó demasiado en responder. ' +
+              'Presiona Actualizar para intentarlo nuevamente.';
+          } else {
+            this.mensajeError =
+              error.error?.mensaje ??
+              'No fue posible cargar las facturas recibidas.';
+          }
+
+          this.cdr.detectChanges();
         },
       });
   }
 
-  limpiarFiltros(): void {
-    this.textoBusqueda = '';
-    this.monedaSeleccionada = '';
-    this.estadoSeleccionado = '';
+  
+
+  formatearEstado(estado: string): string {
+    switch (estado) {
+      case 'PendienteAsociacion':
+        return 'Pendiente de asociación';
+
+      case 'ProveedorNoIdentificado':
+        return 'Proveedor no identificado';
+
+      case 'XmlInvalido':
+        return 'XML inválido';
+
+      case 'ErrorProcesamiento':
+        return 'Error de procesamiento';
+
+      case 'Procesado':
+        return 'Procesado';
+
+      case 'Recibido':
+        return 'Recibido';
+
+      default:
+        return estado;
+    }
   }
 
-  identificarComprobante(
+  claseEstado(estado: string): string {
+    switch (estado) {
+      case 'PendienteAsociacion':
+        return 'estado-pendiente';
+
+      case 'Procesado':
+        return 'estado-procesado';
+
+      case 'ProveedorNoIdentificado':
+      case 'XmlInvalido':
+      case 'ErrorProcesamiento':
+        return 'estado-error';
+
+      default:
+        return 'estado-recibido';
+    }
+  }
+
+  identificarFactura(
     _indice: number,
-    item: ComprobanteProveedorLista
+    factura: FacturaRecibidaLista
   ): number {
-    return item.comprobanteProveedorId;
+    return factura.documentoProveedorRecibidoId;
   }
 }
