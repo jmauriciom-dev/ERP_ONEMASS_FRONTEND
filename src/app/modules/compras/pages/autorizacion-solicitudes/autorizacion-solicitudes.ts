@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
   SolicitudPedido,
@@ -18,6 +18,8 @@ import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 })
 export class AutorizacionSolicitudes implements OnInit {
   private readonly servicio = inject(SolicitudPedidoService);
+  private readonly ruta = inject(ActivatedRoute);
+  private seleccionInicialPendiente = true;
 
   pendientes = signal<SolicitudPedidoLista[]>([]);
   cargando = signal(true);
@@ -44,6 +46,11 @@ export class AutorizacionSolicitudes implements OnInit {
       next: (datos) => {
         this.pendientes.set(datos);
         this.cargando.set(false);
+        if (this.seleccionInicialPendiente) {
+          this.seleccionInicialPendiente = false;
+          const id = Number(this.ruta.snapshot.queryParamMap.get('id'));
+          if (datos.some(s => s.id === id)) this.seleccionar(id);
+        }
       },
       error: (err) => {
         this.error.set(mensajeDeError(err, 'No se pudieron cargar las solicitudes pendientes.'));
