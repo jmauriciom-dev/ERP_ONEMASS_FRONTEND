@@ -29,6 +29,11 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'transporte',
+        loadComponent: () =>
+          import('./modules/logistica/operacion/operacion-logistica').then((m) => m.OperacionLogistica),
+      },
+      {
         path: 'distribucion',
         loadChildren: () =>
           import('./modules/distribucion/distribucion.routes').then((m) => m.DISTRIBUCION_ROUTES),

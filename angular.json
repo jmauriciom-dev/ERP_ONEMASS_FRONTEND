@@ -61,6 +61,7 @@
               "buildTarget": "ERP_ONE_MASS:build:production"
             },
             "development": {
+              "proxyConfig": "proxy.logistica.json",
               "buildTarget": "ERP_ONE_MASS:build:development"
             }
           },

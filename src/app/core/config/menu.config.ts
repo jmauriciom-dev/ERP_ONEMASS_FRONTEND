@@ -111,6 +111,10 @@ export const MENU: AppMenu[] = [
           ],
         },
       {
+        nombre: 'Transporte',
+        opciones: [{ nombre: 'Transporte y cadena de frío', ruta: '/inventarios/transporte' }],
+      },
+      {
         nombre: 'Distribución',
         opciones: [
           { nombre: 'Panel de distribución', ruta: '/inventarios/distribucion', proceso: 'PO.01' },
