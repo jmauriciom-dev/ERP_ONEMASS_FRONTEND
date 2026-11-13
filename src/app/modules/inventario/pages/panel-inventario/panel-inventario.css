@@ -201,3 +201,18 @@
     color: var(--texto-secundario);
     border: 1px dashed var(--borde);
     }
+
+    .tabla-con-scroll {
+        max-height: 500px; /* Altura máxima de la tabla antes de hacer scroll */
+        overflow-y: auto;
+        overflow-x: auto;
+        border: 1px solid var(--borde);
+        border-radius: 6px;
+    }
+
+    .tabla-con-scroll thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10; /* Asegura que la cabecera flote por encima de los datos */
+        box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.4); /* Le da una sombrita elegante abajo */
+    }

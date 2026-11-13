@@ -30,3 +30,12 @@ body {
   background-color: var(--fondo01);
   color: var(--texto-primario);
 }
+
+/* --- NUEVO: Fija la barra azul de navegación del ERP --- */
+app-menu,
+app-navbar,
+nav {
+  position: sticky;
+  top: 61px; /* Esta es la altura aproximada de tu barra blanca. Si notas que se monta o queda un hueco, ajusta este número (ej. 60px o 65px) */
+  z-index: 1040;
+}
