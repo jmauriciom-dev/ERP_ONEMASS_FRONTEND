@@ -1,9 +1,12 @@
-import { Injectable } from '@angular/core';
+import { Injectable, isDevMode } from '@angular/core';
+import { API_CONFIG } from '../../../core/config/api.config';
 
 @Injectable({ providedIn: 'root' })
 export class LogisticaApi {
+  private readonly baseUrl = isDevMode() ? '/api' : API_CONFIG.baseUrl;
+
   async solicitar<T>(ruta: string, metodo = 'GET', datos?: unknown): Promise<T> {
-    const respuesta = await fetch('/api/' + ruta, {
+    const respuesta = await fetch(this.baseUrl + '/' + ruta, {
       method: metodo,
       headers: datos === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: datos === undefined ? undefined : JSON.stringify(datos),
