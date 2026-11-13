@@ -1,49 +1,49 @@
 <div class="erp-page">
   <!-- ============ HERO BANNER CORPORATIVO ============ -->
   <header class="hero-banner">
-    <div class="hero-accent"></div>
-    <div class="hero-content">
-      <div class="hero-left">
-        <nav class="breadcrumb">
-          <svg viewBox="0 0 24 24" class="icon-xs" fill="currentColor">
-            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
-          </svg>
-          <span>Inventarios y Logística</span>
-          <span class="sep">›</span>
-          <span>Recepción de Mercadería</span>
-          <span class="sep">›</span>
-          <strong>{{ pasos[pasoActual() - 1].titulo }}</strong>
-        </nav>
-
-        <div class="hero-title-row">
-          <h1>Recepción de Mercadería</h1>
-          <span class="badge-sede">CEDI HUACHO</span>
-          @if (recepcionActual(); as rec) {
-            <span class="badge-expediente">{{ rec.numero }} · {{ rec.estado }}</span>
-          }
-        </div>
-        <p class="hero-subtitle">
-          Registra, verifica y controla el ingreso de mercadería al centro de distribución de manera eficiente.
-        </p>
+  <div class="hero-accent"></div>
+  <div class="hero-content">
+    <div class="hero-left">
+      <nav class="breadcrumb">
+        <svg viewBox="0 0 24 24" class="icon-xs" fill="currentColor">
+          <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
+        </svg>
+        <span>Inventarios y Logística</span>
+        <span class="sep">›</span>
+        <span>Recepción de Mercadería</span>
+        <span class="sep">›</span>
+        <strong>{{ pasos[pasoActual() - 1].titulo }}</strong>
+      </nav>
+      
+      <div class="hero-title-row">
+        <h1>Recepción de Mercadería</h1>
+        <span class="badge-sede">CEDI HUACHO</span>
+        @if (recepcionActual(); as rec) {
+          <span class="badge-expediente">{{ rec.numero }} · {{ rec.estado }}</span>
+        }
       </div>
+      
+      <p class="hero-subtitle">
+        Registra, verifica y controla el ingreso de mercadería al centro de distribución de manera eficiente.
+      </p>
+    </div>
 
-      <div class="hero-right">
-        <div class="expediente-selector">
-          <span class="selector-label">EXPEDIENTE DE RECEPCIÓN</span>
-          <select
-            [value]="recepcionId() ?? ''"
-            (change)="seleccionarRecepcionExistente($any($event.target).value)"
-          >
-            <option value="">+ Nueva recepción (Llegada)</option>
-            @for (r of recepcionesActivas(); track r.id) {
-              <option [value]="r.id">{{ r.numero }} — {{ r.numeroOC }} ({{ r.estado }})</option>
-            }
-          </select>
-        </div>
+    <div class="hero-right">
+      <div class="expediente-selector">
+        <span class="selector-label">EXPEDIENTE DE RECEPCIÓN</span>
+        <select
+          [value]="recepcionId() ?? ''"
+          (change)="seleccionarRecepcionExistente($any($event.target).value)"
+        >
+          <option value="">+ Nueva recepción (Llegada)</option>
+          @for (r of recepcionesActivas(); track r.id) {
+            <option [value]="r.id">{{ r.numero }} — {{ r.numeroOC }} ({{ r.estado }})</option>
+          }
+        </select>
       </div>
     </div>
-  </header>
-
+  </div>
+</header>
   <!-- ============ STEPPER HORIZONTAL DE 5 ETAPAS ============ -->
   <section class="stepper-bar">
     @for (p of pasos; track p.numero; let last = $last) {
@@ -63,7 +63,6 @@
       }
     }
   </section>
-
   @if (errorApi()) {
     <div class="alert-banner error">
       <svg viewBox="0 0 24 24" class="icon-sm" fill="currentColor">
@@ -72,7 +71,6 @@
       <span>{{ errorApi() }}</span>
     </div>
   }
-
   <!-- ============ GRID PRINCIPAL (FORMULARIO + PANEL LATERAL) ============ -->
   <div class="erp-grid">
     <main class="main-column">
@@ -94,7 +92,6 @@
               </div>
               <div class="header-gold-accent"></div>
             </div>
-
             <div class="card-body">
               <div class="fields-grid-3">
                 <!-- Orden de Compra -->
@@ -129,7 +126,6 @@
                     }
                   </div>
                 </div>
-
                 <!-- Placa -->
                 <div class="field-box">
                   <div class="field-icon">
@@ -149,7 +145,6 @@
                     />
                   </div>
                 </div>
-
                 <!-- Empresa transportista -->
                 <div class="field-box">
                   <div class="field-icon">
@@ -168,7 +163,6 @@
                     />
                   </div>
                 </div>
-
                 <!-- RUC transportista -->
                 <div class="field-box">
                   <div class="field-icon">
@@ -177,7 +171,7 @@
                     </svg>
                   </div>
                   <div class="field-content">
-                    <label>RUC transportista (11 dígitos)</label>
+                    <label>RUC transportista</label>
                     <input
                       type="text"
                       maxlength="11"
@@ -188,7 +182,6 @@
                     />
                   </div>
                 </div>
-
                 <!-- Nombre del conductor -->
                 <div class="field-box">
                   <div class="field-icon">
@@ -207,7 +200,6 @@
                     />
                   </div>
                 </div>
-
                 <!-- DNI / Licencia -->
                 <div class="field-box">
                   <div class="field-icon">
@@ -216,7 +208,7 @@
                     </svg>
                   </div>
                   <div class="field-content">
-                    <label>DNI / Licencia conductor</label>
+                    <label>DNI / Licencia</label>
                     <input
                       type="text"
                       maxlength="15"
@@ -227,7 +219,6 @@
                     />
                   </div>
                 </div>
-
                 <!-- Fecha de llegada -->
                 <div class="field-box">
                   <div class="field-icon">
@@ -245,7 +236,6 @@
                     />
                   </div>
                 </div>
-
                 <!-- Hora de llegada -->
                 <div class="field-box">
                   <div class="field-icon">
@@ -264,14 +254,12 @@
                   </div>
                 </div>
               </div>
-
               @if (placa() !== '' && !placaValida()) {
                 <div class="alert-banner warning">La placa debe respetar el formato ABC-123.</div>
               }
               @if (rucTransportista() !== '' && !rucTransportistaValido()) {
                 <div class="alert-banner warning">El RUC del transportista debe tener exactamente 11 dígitos.</div>
               }
-
               @if (!recepcionId()) {
                 <div class="card-actions-split">
                   <button type="button" class="btn-secondary-outline" (click)="reiniciar()">
@@ -295,7 +283,6 @@
               }
             </div>
           </section>
-
           <!-- Tarjeta 1.2: Validación de Guía de Remisión -->
           @if (recepcionId()) {
             <section class="erp-card">
@@ -315,7 +302,6 @@
                 </div>
                 <div class="header-gold-accent"></div>
               </div>
-
               <div class="card-body">
                 <div class="fields-grid-3">
                   <div class="field-box">
@@ -333,7 +319,6 @@
                       />
                     </div>
                   </div>
-
                   <div class="field-box">
                     <div class="field-icon">
                       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
@@ -349,7 +334,6 @@
                       />
                     </div>
                   </div>
-
                   <div class="field-box">
                     <div class="field-icon">
                       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
@@ -364,7 +348,6 @@
                     </div>
                   </div>
                 </div>
-
                 <div class="card-actions-right">
                   <button
                     type="button"
@@ -375,12 +358,10 @@
                     {{ cargando() ? 'Validando guía...' : 'Verificar guía y cotejar con OC' }}
                   </button>
                 </div>
-
                 @if (guiaVerificada(); as gv) {
                   <div class="alert-banner" [class]="gv.documentosConformes ? 'success' : 'warning'">
                     {{ gv.mensaje }}
                   </div>
-
                   <div class="erp-table-wrap">
                     <table class="erp-table">
                       <thead>
@@ -411,7 +392,6 @@
                       </tbody>
                     </table>
                   </div>
-
                   <div class="card-actions-right">
                     <button type="button" class="btn-primary-gold" (click)="irAPaso(2)">
                       <span>Continuar al conteo físico</span>
@@ -423,7 +403,6 @@
             </section>
           }
         }
-
         <!-- ============ PASO 2: Conteo físico ============ -->
         @case (2) {
           <section class="erp-card">
@@ -436,7 +415,6 @@
               </div>
               <div class="header-gold-accent"></div>
             </div>
-
             <div class="card-body">
               <div class="fields-grid-4">
                 <div class="field-box">
@@ -449,21 +427,18 @@
                     </select>
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>Hora de inicio</label>
                     <input type="time" [value]="horaInicio()" (input)="horaInicio.set($any($event.target).value)" />
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>Hora de fin</label>
                     <input type="time" [value]="horaFin()" (input)="horaFin.set($any($event.target).value)" />
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>Cantidad de bultos</label>
@@ -477,11 +452,9 @@
                   </div>
                 </div>
               </div>
-
               @if (!horasValidas()) {
                 <div class="alert-banner warning">La hora de fin debe ser posterior a la hora de inicio.</div>
               }
-
               <div class="card-actions-right">
                 <button
                   type="button"
@@ -492,7 +465,6 @@
                   {{ cargando() ? 'Guardando descarga...' : 'Registrar descarga' }}
                 </button>
               </div>
-
               @if (descargaResultado(); as dr) {
                 <div class="alert-banner success">
                   {{ dr.mensaje }} (Duración registrada: {{ dr.duracionMinutos }} min).
@@ -500,7 +472,6 @@
               }
             </div>
           </section>
-
           <section class="erp-card">
             <div class="card-header-dark">
               <div class="card-title-group">
@@ -511,12 +482,10 @@
               </div>
               <div class="header-gold-accent"></div>
             </div>
-
             <div class="card-body">
               <div class="alert-banner info">
                 Conteo ciego: ingrese la cantidad física contada por SKU antes de contrastar con la guía.
               </div>
-
               <div class="erp-table-wrap">
                 <table class="erp-table">
                   <thead>
@@ -566,7 +535,6 @@
                   </tbody>
                 </table>
               </div>
-
               <div class="card-actions-right">
                 <button
                   type="button"
@@ -577,7 +545,6 @@
                   {{ cargando() ? 'Contrastando conteo...' : 'Registrar y contrastar conteo' }}
                 </button>
               </div>
-
               @if (conteoResultado(); as cr) {
                 <div class="alert-banner" [class]="cr.contraste?.hayDiferencias ? 'warning' : 'success'">
                   {{ cr.contraste?.mensaje || cr.mensaje }}
@@ -592,7 +559,6 @@
             </div>
           </section>
         }
-
         <!-- ============ PASO 3: Calidad y vencimiento ============ -->
         @case (3) {
           <section class="erp-card">
@@ -605,12 +571,10 @@
               </div>
               <div class="header-gold-accent"></div>
             </div>
-
             <div class="card-body">
               <div class="alert-banner info">
                 Regla FEFO: primero en vencer, primero en salir. Se evalúa vida útil restante, integridad de empaque y daños físicos.
               </div>
-
               <div class="fields-grid-2">
                 <div class="field-box">
                   <div class="field-content">
@@ -624,7 +588,6 @@
                     />
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>Evidencia fotográfica (código o enlace)</label>
@@ -637,7 +600,6 @@
                   </div>
                 </div>
               </div>
-
               <div class="erp-table-wrap">
                 <table class="erp-table">
                   <thead>
@@ -701,7 +663,6 @@
                             (change)="actualizarInspeccionCampo(item.sku, { sinDanos: $any($event.target).checked })"
                           />
                         </td>
-
                         @if (clasificacionResultado(); as clas) {
                           @for (lote of clas.lotes; track lote.sku) {
                             @if (lote.sku === item.sku) {
@@ -723,7 +684,6 @@
                   </tbody>
                 </table>
               </div>
-
               <div class="card-actions-right">
                 <button
                   type="button"
@@ -734,7 +694,6 @@
                   {{ cargando() ? 'Evaluando calidad...' : 'Registrar inspección y clasificar lotes' }}
                 </button>
               </div>
-
               @if (clasificacionResultado(); as clas) {
                 <div class="alert-banner" [class]="clas.todosAprobados ? 'success' : 'warning'">
                   {{ clas.mensaje }}
@@ -749,7 +708,6 @@
             </div>
           </section>
         }
-
         <!-- ============ PASO 4: Comprobante de pago ============ -->
         @case (4) {
           <section class="erp-card">
@@ -762,12 +720,10 @@
               </div>
               <div class="header-gold-accent"></div>
             </div>
-
             <div class="card-body">
               <div class="alert-banner info">
                 Control de orden de compra: el proveedor no puede facturar más unidades de las autorizadas en la OC.
               </div>
-
               <div class="fields-grid-4">
                 <div class="field-box">
                   <div class="field-content">
@@ -780,7 +736,6 @@
                     />
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>RUC del proveedor</label>
@@ -792,7 +747,6 @@
                     />
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>Fecha de emisión</label>
@@ -803,7 +757,6 @@
                     />
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>Importe total (S/)</label>
@@ -818,7 +771,6 @@
                   </div>
                 </div>
               </div>
-
               <div class="erp-table-wrap">
                 <table class="erp-table">
                   <thead>
@@ -873,7 +825,6 @@
                   </tbody>
                 </table>
               </div>
-
               <div class="card-actions-right">
                 <button
                   type="button"
@@ -884,7 +835,6 @@
                   {{ cargando() ? 'Validando factura...' : 'Registrar y validar comprobante' }}
                 </button>
               </div>
-
               @if (comprobanteValidado(); as cv) {
                 <div class="alert-banner" [class]="cv.excedeOC ? 'error' : 'success'">
                   {{ cv.mensaje }} (Facturado: S/ {{ cv.importeFacturado | number: '1.2-2' }} · Esperado OC: S/
@@ -900,7 +850,6 @@
             </div>
           </section>
         }
-
         <!-- ============ PASO 5: Registro y cierre ============ -->
         @case (5) {
           <section class="erp-card">
@@ -913,7 +862,6 @@
               </div>
               <div class="header-gold-accent"></div>
             </div>
-
             <div class="card-body">
               @if (!resumenDiscrepancias()?.hayDiscrepancias) {
                 <p class="muted-text">No se detectaron discrepancias en las validaciones realizadas.</p>
@@ -945,7 +893,6 @@
                   </table>
                 </div>
               }
-
               <div class="fields-grid-2">
                 <div class="field-box">
                   <div class="field-content">
@@ -964,7 +911,6 @@
                     />
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>Observaciones de cierre</label>
@@ -978,7 +924,6 @@
                   </div>
                 </div>
               </div>
-
               @if (!ordenEmitida()) {
                 <div class="card-actions-right">
                   <button
@@ -993,7 +938,6 @@
               }
             </div>
           </section>
-
           <section class="erp-card">
             <div class="card-header-dark">
               <div class="card-title-group">
@@ -1004,7 +948,6 @@
               </div>
               <div class="header-gold-accent"></div>
             </div>
-
             <div class="card-body">
               <div class="fields-grid-2">
                 <div class="field-box">
@@ -1021,7 +964,6 @@
                     </select>
                   </div>
                 </div>
-
                 <div class="field-box">
                   <div class="field-content">
                     <label>Autorizado por (Jefe de Almacén) *</label>
@@ -1035,7 +977,6 @@
                   </div>
                 </div>
               </div>
-
               @if (resumenDiscrepancias()?.itemsIngreso; as itemsIng) {
                 <div class="erp-table-wrap">
                   <table class="erp-table">
@@ -1070,10 +1011,8 @@
                   </table>
                 </div>
               }
-
               @if (ordenEmitida(); as orden) {
                 <div class="alert-banner success">{{ orden.mensaje }}</div>
-
                 <div class="summary-kpis">
                   <div class="kpi-box"><span>N.° Orden Ingreso</span><strong>{{ orden.numero }}</strong></div>
                   <div class="kpi-box"><span>Fecha y Hora</span><strong>{{ orden.fecha }} {{ orden.hora }}</strong></div>
@@ -1081,14 +1020,12 @@
                   <div class="kpi-box"><span>Autorizado Por</span><strong>{{ orden.autorizadoPor }}</strong></div>
                   <div class="kpi-box"><span>Estado OC</span><strong>{{ orden.estadoOC }}</strong></div>
                 </div>
-
                 <h4 class="sub-heading">Notificaciones enviadas</h4>
                 <ul class="notif-list">
                   @for (n of orden.notificaciones; track $index) {
                     <li>✔ <strong>{{ n.destino }}:</strong> {{ n.mensaje }}</li>
                   }
                 </ul>
-
                 <div class="card-actions-right">
                   <button type="button" class="btn-primary-navy" (click)="reiniciar()">
                     Iniciar nueva recepción
@@ -1112,7 +1049,6 @@
         }
       }
     </main>
-
     <!-- ============ PANEL LATERAL DE RESUMEN Y AUDITORÍA ============ -->
     <aside class="side-column">
       <section class="erp-card">
@@ -1125,7 +1061,6 @@
           </div>
           <div class="header-gold-accent"></div>
         </div>
-
         <div class="card-body side-body">
           @if (recepcionActual(); as rec) {
             <div class="side-status-row">
@@ -1135,7 +1070,6 @@
                 <div class="side-sub-label">OC: {{ rec.numeroOC }} ({{ rec.estadoOC }})</div>
               </div>
             </div>
-
             <div class="side-detail-list">
               <p><strong>Proveedor:</strong> {{ rec.proveedor }}</p>
               <p><strong>RUC:</strong> {{ rec.rucProveedor }}</p>
@@ -1151,19 +1085,15 @@
                 <div class="side-sub-label">Transporte: {{ placa() || '—' }} | {{ transportista() || '—' }}</div>
               </div>
             </div>
-
             <p class="side-hint">
               ⓘ Complete los datos de llegada para generar el expediente operativo.
             </p>
           }
-
           <hr class="side-divider" />
-
           <div class="audit-title">
             <span>Bitácora de Auditoría</span>
             <span class="gold-dot">●</span>
           </div>
-
           @if (bitacora().length === 0) {
             <div class="empty-audit">
               <svg viewBox="0 0 24 24" class="audit-illustration" fill="none" stroke="currentColor" stroke-width="1.8">
