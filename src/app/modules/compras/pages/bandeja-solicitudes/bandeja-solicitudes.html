@@ -54,12 +54,25 @@
               <button type="button" class="accion" (click)="imprimir(f.id)">Imprimir / PDF</button>
               @switch (f.estado) {
                 @case ('PENDIENTE_AUTORIZACION') {
+<<<<<<< HEAD
+                  <a class="accion" routerLink="/compras/solicitudes/autorizacion">Autorizar</a>
+=======
                   <a class="accion" routerLink="/compras/solicitudes/autorizacion" [queryParams]="{ id: f.id }">Autorizar</a>
+>>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
                 }
                 @case ('RECHAZADA') {
                   <a class="accion" routerLink="/compras/solicitudes/nueva" [queryParams]="{ corregir: f.id }">Corregir</a>
                 }
                 @case ('APROBADA') {
+<<<<<<< HEAD
+                  <a class="accion" routerLink="/compras/cotizaciones/consolidacion">Consolidar</a>
+                }
+                @case ('EN_COTIZACION') {
+                  <a class="accion" routerLink="/compras/cotizaciones/comparativo">Ver cuadro</a>
+                }
+                @default {
+                  <a class="accion" routerLink="/compras/ordenes/emision">Ver orden</a>
+=======
                   <a class="accion" routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: f.id }">Consolidar</a>
                 }
                 @case ('EN_COTIZACION') {
@@ -71,6 +84,7 @@
                   @if (f.ordenCompraId) {
                     <a class="accion" routerLink="/compras/ordenes/emision" [queryParams]="{ ordenId: f.ordenCompraId }">Ver orden</a>
                   }
+>>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
                 }
               }
             </td>

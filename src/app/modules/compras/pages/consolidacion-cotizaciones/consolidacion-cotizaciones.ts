@@ -1,5 +1,9 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+<<<<<<< HEAD
+import { RouterLink } from '@angular/router';
+=======
 import { ActivatedRoute, RouterLink } from '@angular/router';
+>>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
 import { forkJoin } from 'rxjs';
 import { SolicitudPedido, SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
 import { Proveedor } from '../../../../core/models/compras/proveedor';
@@ -13,7 +17,10 @@ export class ConsolidacionCotizaciones implements OnInit {
   private readonly solicitudes = inject(SolicitudPedidoService);
   private readonly proveedoresApi = inject(ProveedorService);
   private readonly cotizaciones = inject(CotizacionService);
+<<<<<<< HEAD
+=======
   private readonly ruta = inject(ActivatedRoute);
+>>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
   aprobadas = signal<SolicitudPedidoLista[]>([]);
   proveedores = signal<Proveedor[]>([]);
   detalles = signal<Record<number, SolicitudPedido>>({});
@@ -24,12 +31,16 @@ export class ConsolidacionCotizaciones implements OnInit {
   guardando = signal(false);
   ngOnInit() {
     forkJoin({ solicitudes: this.solicitudes.listar('APROBADA'), proveedores: this.proveedoresApi.getProveedores() }).subscribe({
+<<<<<<< HEAD
+      next: ({ solicitudes, proveedores }) => { this.aprobadas.set(solicitudes); this.proveedores.set(proveedores.filter(p => p.habilitado)); },
+=======
       next: ({ solicitudes, proveedores }) => {
         this.aprobadas.set(solicitudes);
         this.proveedores.set(proveedores.filter(p => p.habilitado));
         const id = Number(this.ruta.snapshot.queryParamMap.get('solicitudId'));
         if (solicitudes.some(s => s.id === id)) this.toggleSol(id);
       },
+>>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
       error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar solicitudes y proveedores.')),
     });
   }
