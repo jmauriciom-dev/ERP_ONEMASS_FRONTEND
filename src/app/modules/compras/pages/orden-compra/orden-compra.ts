@@ -15,7 +15,18 @@ export class OrdenCompra implements OnInit {
   cotizacionId = signal<number | null>(null); condicionId = signal<number | null>(null); tipoCambio = signal<number>(1);
   saldo = signal<SaldoOrden | null>(null); cantidades: Record<number, number> = {}; observacionConformidad = signal('');
   error = signal(''); procesando = signal(false);
+<<<<<<< HEAD
   ngOnInit() { this.recargar(); this.api.condiciones().subscribe({ next: x => this.condiciones.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las condiciones de pago.')) }); const id = Number(this.ruta.snapshot.queryParamMap.get('cotizacionId')); if (id) { this.cotizacionId.set(id); this.consultarSaldo(); } }
+=======
+  ngOnInit() {
+    this.recargar();
+    this.api.condiciones().subscribe({ next: x => this.condiciones.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las condiciones de pago.')) });
+    const cotizacionId = Number(this.ruta.snapshot.queryParamMap.get('cotizacionId'));
+    if (cotizacionId) { this.cotizacionId.set(cotizacionId); this.consultarSaldo(); }
+    const ordenId = Number(this.ruta.snapshot.queryParamMap.get('ordenId'));
+    if (ordenId) this.cargar(ordenId);
+  }
+>>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
   consultarSaldo() { const id = this.cotizacionId(); if (!id) return; this.cotizaciones.saldoOrden(id).subscribe({ next: s => { this.saldo.set(s); this.cantidades = Object.fromEntries(s.lineas.map(l => [l.solicitudCotizacionItemId, l.cantidadPendiente])); }, error: e => this.error.set(mensajeDeError(e, 'No se pudo cargar el saldo de la cotización.')) }); }
   sinSaldo() { return !this.saldo()?.lineas.some(l => l.cantidadPendiente > 0); }
   recargar() { this.api.listar().subscribe({ next: x => this.ordenes.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las órdenes.')) }); }

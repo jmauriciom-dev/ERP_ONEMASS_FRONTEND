@@ -3,8 +3,8 @@ import { Routes } from '@angular/router';
 export const COMPRAS_ROUTES: Routes = [
   {
     path: '',
-    loadComponent: () =>
-      import('./pages/panelCompra/panelCompra').then((m) => m.PanelCompra),
+    redirectTo: 'solicitudes/bandeja',
+    pathMatch: 'full',
   },
   {
     path: 'proveedores',

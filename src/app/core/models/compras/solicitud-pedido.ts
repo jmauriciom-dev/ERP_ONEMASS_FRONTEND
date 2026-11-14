@@ -30,6 +30,11 @@ export interface SolicitudPedidoLista {
   fechaSolicitud: string;
   cantidadItems: number;
   estado: string;
+<<<<<<< HEAD
+=======
+  solicitudCotizacionId: number | null;
+  ordenCompraId: number | null;
+>>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
 }
 
 export interface SolicitudPedidoGuardar {

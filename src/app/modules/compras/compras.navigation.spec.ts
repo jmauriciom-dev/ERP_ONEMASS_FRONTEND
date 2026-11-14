@@ -1,0 +1,65 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { AutorizacionSolicitudes } from './pages/autorizacion-solicitudes/autorizacion-solicitudes';
+import { ConsolidacionCotizaciones } from './pages/consolidacion-cotizaciones/consolidacion-cotizaciones';
+import { OrdenCompra } from './pages/orden-compra/orden-compra';
+import { SolicitudPedidoService } from '../../core/services/compras/solicitud-pedido.service';
+import { ProveedorService } from '../../core/services/compras/proveedor.service';
+import { CotizacionService } from '../../core/services/compras/cotizacion.service';
+import { OrdenCompraService } from '../../core/services/compras/orden-compra.service';
+
+describe('Enlaces entre pantallas de Compras', () => {
+  it('abre la solicitud indicada al entrar en autorización', async () => {
+    const obtener = vi.fn(() => of({ id: 7, estado: 'PENDIENTE_AUTORIZACION' }));
+    await TestBed.configureTestingModule({
+      imports: [AutorizacionSolicitudes],
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ id: 7 }) } } },
+        { provide: SolicitudPedidoService, useValue: {
+          listar: () => of([{ id: 7, estado: 'PENDIENTE_AUTORIZACION' }]), obtener,
+        } },
+      ],
+    }).overrideComponent(AutorizacionSolicitudes, { set: { template: '' } }).compileComponents();
+    const fixture = TestBed.createComponent(AutorizacionSolicitudes);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.seleccionadaId()).toBe(7);
+    expect(obtener).toHaveBeenCalledWith(7);
+  });
+
+  it('preselecciona la solicitud aprobada para consolidar', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ConsolidacionCotizaciones],
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ solicitudId: 7 }) } } },
+        { provide: SolicitudPedidoService, useValue: {
+          listar: () => of([{ id: 7, estado: 'APROBADA' }]), obtener: () => of({ id: 7, detalles: [] }),
+        } },
+        { provide: ProveedorService, useValue: { getProveedores: () => of([]) } },
+        { provide: CotizacionService, useValue: {} },
+      ],
+    }).overrideComponent(ConsolidacionCotizaciones, { set: { template: '' } }).compileComponents();
+    const fixture = TestBed.createComponent(ConsolidacionCotizaciones);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.solSel()).toEqual([7]);
+  });
+
+  it('carga la orden concreta al llegar desde la bandeja', async () => {
+    const obtener = vi.fn(() => of({ ordenCompraId: 12, numero: 'OC-2026-0012' }));
+    await TestBed.configureTestingModule({
+      imports: [OrdenCompra],
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ ordenId: 12 }) } } },
+        { provide: OrdenCompraService, useValue: {
+          listar: () => of([]), condiciones: () => of([]), obtener,
+        } },
+        { provide: CotizacionService, useValue: {} },
+      ],
+    }).overrideComponent(OrdenCompra, { set: { template: '' } }).compileComponents();
+    const fixture = TestBed.createComponent(OrdenCompra);
+    fixture.detectChanges();
+    expect(obtener).toHaveBeenCalledWith(12);
+    expect(fixture.componentInstance.orden()?.ordenCompraId).toBe(12);
+  });
+});
