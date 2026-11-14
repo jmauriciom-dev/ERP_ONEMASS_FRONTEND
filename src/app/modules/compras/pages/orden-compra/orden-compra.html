@@ -1,91 +1,51 @@
-<div class="titulo">
-  <p class="miga">Compras › Órdenes de compra › Emisión de orden de compra</p>
-  <div class="titulo-fila">
-    <h2>Orden de compra</h2>
-    <span class="codigo">Proceso PO.01</span>
-    <span [class]="'badge ' + claseEstado()">{{ estado() }}</span>
+<div class="titulo"><p class="miga">Compras › Órdenes de compra</p><h2>Orden de compra</h2></div>
+@if (error()) { <div class="mensaje error arriba">{{ error() }}</div> }
+
+<div class="form">
+  <h3>Generar desde cotización adjudicada</h3>
+  <div class="acciones">
+    <label>ID de solicitud de cotización <input type="number" [ngModel]="cotizacionId()" (ngModelChange)="cotizacionId.set(+$event); saldo.set(null)" /></label>
+    <button type="button" class="btn-primario" (click)="consultarSaldo()">Consultar saldo</button>
+    <label>Condición de pago <select [ngModel]="condicionId()" (ngModelChange)="condicionId.set(+$event)"><option [ngValue]="null">Selecciona...</option>@for (c of condiciones(); track c.condicionPagoId) { <option [ngValue]="c.condicionPagoId">{{ c.nombre }}</option> }</select></label>
+    <label>Tipo de cambio <input type="number" min="0.000001" [ngModel]="tipoCambio()" (ngModelChange)="tipoCambio.set(+$event)" /></label>
   </div>
-  <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Emitir orden de compra · Enviar orden de compra</p>
+  @if (saldo(); as s) {
+    <p>{{ s.numero }} · {{ s.tipoCompra }} · {{ s.estado }}</p>
+    <table class="tabla"><thead><tr><th>Ítem</th><th>Solicitado</th><th>Pendiente</th><th>Comprar ahora</th></tr></thead><tbody>
+      @for (l of s.lineas; track l.solicitudCotizacionItemId) {
+        <tr><td>{{ l.descripcion }}</td><td>{{ l.cantidadTotal }} {{ l.unidad }}</td><td>{{ l.cantidadPendiente }}</td>
+          <td><input type="number" min="0" [max]="l.cantidadPendiente" [ngModel]="cantidades[l.solicitudCotizacionItemId]" (ngModelChange)="cantidades[l.solicitudCotizacionItemId] = +$event" /></td></tr>
+      }
+    </tbody></table>
+    <button type="button" class="btn-primario" [disabled]="!condicionId() || procesando() || sinSaldo()" (click)="generar()">Generar OC por las cantidades indicadas</button>
+  }
 </div>
 
-<div class="datos">
-  <div><span>N.º de orden</span><strong>{{ numero }}</strong></div>
-  <div><span>Fecha</span><strong>{{ fecha }}</strong></div>
-  <div><span>Proveedor</span><strong>{{ proveedor.nombre }}</strong></div>
-  <div><span>RUC</span><strong>{{ proveedor.ruc }}</strong></div>
-  <div><span>Cotización ganadora</span><strong>{{ proveedor.cotizacion }}</strong></div>
-</div>
+<div class="form"><label class="campo"><span>Órdenes registradas</span><select [ngModel]="orden()?.ordenCompraId ?? 0" (ngModelChange)="cargar(+$event)"><option [value]="0">Selecciona...</option>@for (o of ordenes(); track o.ordenCompraId) { <option [value]="o.ordenCompraId">{{ o.numero }} · {{ o.estado }}</option> }</select></label></div>
 
-<div class="layout">
-  <div class="apilado">
-    <div class="tarjeta">
-      <h3>Detalle de la orden</h3>
-      <table class="tabla">
-        <thead>
-          <tr>
-            <th>Descripción</th>
-            <th>Unidad</th>
-            <th class="num">Cantidad</th>
-            <th class="num">P. unitario</th>
-            <th class="num">Importe</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (l of lineas; track l.descripcion) {
-            <tr>
-              <td>{{ l.descripcion }}</td>
-              <td>{{ l.unidad }}</td>
-              <td class="num">{{ l.cantidad }}</td>
-              <td class="num">S/ {{ l.precio | number:'1.2-2' }}</td>
-              <td class="num">S/ {{ l.cantidad * l.precio | number:'1.2-2' }}</td>
-            </tr>
-          }
-        </tbody>
-        <tfoot>
-          <tr><td colspan="4" class="num">Subtotal</td><td class="num">S/ {{ subtotal | number:'1.2-2' }}</td></tr>
-          <tr><td colspan="4" class="num">IGV (18%)</td><td class="num">S/ {{ igv | number:'1.2-2' }}</td></tr>
-          <tr><td colspan="4" class="num">Total</td><td class="num">S/ {{ total | number:'1.2-2' }}</td></tr>
-        </tfoot>
-      </table>
+@if (orden(); as o) {
+  <div class="layout"><div class="apilado"><div class="tarjeta">
+    <h3>{{ o.numero }} · {{ o.estado }}</h3>
+    <div class="datos">
+      <div><span>Tipo</span><strong>{{ o.tipoCompra }}</strong></div>
+      <div><span>Proveedor</span><strong>{{ o.proveedorRazonSocial }}</strong></div>
+      <div><span>RUC</span><strong>{{ o.proveedorRuc }}</strong></div>
+      <div><span>Fecha</span><strong>{{ o.fechaEmision }}</strong></div>
+      <div><span>Solicitud de cotización</span><strong>{{ o.solicitudCotizacionNumero || '—' }}</strong></div>
+      <div><span>Solicitudes de pedido</span><strong>{{ o.solicitudesPedido?.join(', ') || '—' }}</strong></div>
     </div>
-
-    <div class="tarjeta">
-      <h3>Condiciones comerciales</h3>
-      <div class="condiciones">
-        <div><span>Condición de pago</span><strong>{{ condiciones.pago }}</strong></div>
-        <div><span>Plazo de entrega</span><strong>{{ condiciones.plazo }}</strong></div>
-        <div><span>Lugar de entrega</span><strong>{{ condiciones.lugar }}</strong></div>
-        <div><span>Moneda</span><strong>{{ condiciones.moneda }}</strong></div>
-      </div>
-    </div>
-  </div>
-
-  <aside class="panel">
-    <h3>Resumen</h3>
-    <div class="linea"><span>Solicitudes origen</span><strong>{{ solicitudes }}</strong></div>
-    <div class="linea"><span>Ítems</span><strong>{{ lineas.length }}</strong></div>
-    <div class="linea"><span>Total con IGV</span><strong>S/ {{ total | number:'1.2-2' }}</strong></div>
-    <div class="linea"><span>Estado</span><strong>{{ estado() }}</strong></div>
-
-    @switch (estado()) {
-      @case ('Borrador') {
-        <button type="button" class="btn-registrar" (click)="emitir()">Emitir orden de compra</button>
-      }
-      @case ('Emitida') {
-        <div class="mensaje exito">Orden {{ numero }} emitida. Ya puedes enviarla al proveedor.</div>
-        <button type="button" class="btn-registrar" (click)="enviar()">Enviar orden de compra</button>
-      }
-      @default {
-        <div class="mensaje exito">
-          Orden {{ numero }} enviada a {{ proveedor.nombre }}. Pasa a Recepción y control de mercadería (PO.02).
-        </div>
-        <div class="acciones">
-          <a class="btn-secundario" routerLink="/compras/solicitudes/bandeja">Volver a la bandeja</a>
-          <button type="button" class="btn-secundario" (click)="reiniciar()">Reiniciar demostración</button>
-        </div>
-      }
-    }
-
-    <p class="nota">Logística compra y almacena; no registra pagos. El pago al proveedor es función de Finanzas (PA.03).</p>
-  </aside>
-</div>
+    <table class="tabla"><thead><tr><th>Ítem</th><th>Cantidad</th><th>Precio</th><th>Importe</th></tr></thead><tbody>
+      @for (d of o.detalles; track d.ordenCompraDetalleId) { <tr><td>{{ d.productoNombre }}</td><td>{{ d.cantidadOrdenada }}</td><td>{{ d.precioUnitario | number:'1.2-2' }}</td><td>{{ d.importeTotal | number:'1.2-2' }}</td></tr> }
+    </tbody></table>
+  </div></div>
+  <aside class="panel"><h3>Resumen</h3>
+    <div class="linea"><span>Total</span><strong>{{ o.monedaCodigo }} {{ o.importeTotal | number:'1.2-2' }}</strong></div>
+    <button type="button" class="btn-registrar" (click)="imprimir(o)">Imprimir / guardar PDF</button>
+    @if (o.estado === 'BORRADOR') { <button type="button" class="btn-registrar" [disabled]="procesando()" (click)="emitir()">Emitir OC</button> }
+    @else if (o.estado === 'EMITIDA') { <button type="button" class="btn-registrar" [disabled]="procesando()" (click)="enviar()">Enviar OC</button> }
+    @else if (o.tipoCompra === 'SERVICIO') {
+      @if (o.fechaConformidadServicio) { <div class="mensaje exito">Servicio conforme. Pendiente de validación financiera del comprobante.</div> }
+      @else { <label class="campo"><span>Conformidad del servicio</span><textarea rows="3" [ngModel]="observacionConformidad()" (ngModelChange)="observacionConformidad.set($event)"></textarea></label><button type="button" class="btn-registrar" [disabled]="procesando() || observacionConformidad().trim().length < 10" (click)="registrarConformidad()">Registrar conformidad</button> }
+    } @else { <div class="mensaje exito">Orden enviada. Pasa a recepción física.</div> }
+  </aside></div>
+}

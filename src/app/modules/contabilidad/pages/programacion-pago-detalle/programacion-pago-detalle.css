@@ -121,6 +121,42 @@
   color: var(--exito);
 }
 
+.decision {
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.3rem 0.55rem;
+  white-space: nowrap;
+}
+
+.decision--pendiente {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.decision--autorizada {
+  background: #e9f6eb;
+  color: var(--exito);
+}
+
+.decision--rechazada {
+  background: #f8d7da;
+  color: #842029;
+}
+
+.decision--observada {
+  background: #ffe5d0;
+  color: #9a4d00;
+}
+
+.panel-decision {
+  background: #faf9ff;
+  border: 1px solid var(--borde);
+  border-radius: 0.7rem;
+  padding: 1rem;
+}
+
 .table {
   --bs-table-bg: transparent;
   --bs-table-border-color: var(--borde);

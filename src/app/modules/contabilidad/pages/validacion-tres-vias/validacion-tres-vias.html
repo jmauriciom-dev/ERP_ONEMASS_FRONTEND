@@ -17,6 +17,22 @@
     {{ mensajeError }}
   </div>
 
+  <div
+    *ngIf="mensajeErrorValidacion"
+    class="alert alert-danger"
+    role="alert"
+  >
+    {{ mensajeErrorValidacion }}
+  </div>
+
+  <div
+    *ngIf="mensajeExitoValidacion"
+    class="alert alert-success"
+    role="alert"
+  >
+    {{ mensajeExitoValidacion }}
+  </div>
+
   <ng-container *ngIf="validacion">
     <header class="encabezado-validacion">
       <div>
@@ -471,6 +487,33 @@
       >
         Volver
       </a>
+
+      <button
+        *ngIf="validacion.resultadoCodigo === 'PENDIENTE'"
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!puedeEjecutarValidacion"
+        (click)="ejecutarValidacion()"
+      >
+        <span
+          *ngIf="ejecutandoValidacion"
+          class="spinner-border spinner-border-sm me-2"
+          role="status"
+          aria-hidden="true"
+        ></span>
+
+        <i
+          *ngIf="!ejecutandoValidacion"
+          class="bi bi-arrow-repeat me-2"
+          aria-hidden="true"
+        ></i>
+
+        {{
+          ejecutandoValidacion
+            ? 'Validando...'
+            : 'Ejecutar validación de tres vías'
+        }}
+      </button>
 
       <button
         *ngIf="

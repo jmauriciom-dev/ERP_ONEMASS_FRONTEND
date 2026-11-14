@@ -103,8 +103,21 @@ export const MENU: AppMenu[] = [
               ruta: '/inventarios/auditoria',
               proceso: 'PO.03'
             },
+            {
+              nombre: 'Control de Activos Fijos', // NUEVA OPCIÓN AGREGADA
+              ruta: '/inventarios/activos',
+              proceso: 'PO.03'
+            },
           ],
         },
+      {
+        nombre: 'Transporte',
+        opciones: [{ nombre: 'Gestión de transporte', ruta: '/inventarios/transporte' }],
+      },
+      {
+        nombre: 'Cadena de frío',
+        opciones: [{ nombre: 'Cámaras, lecturas y alertas', ruta: '/inventarios/cadena-frio' }],
+      },
       {
         nombre: 'Distribución',
         opciones: [
@@ -409,6 +422,13 @@ export const MENU: AppMenu[] = [
       nombre: 'Control del ciclo',
       opciones: [
         { nombre: 'Ciclos de planeamiento', ruta: '/planeamiento/ciclos', proceso: 'PE.01' },
+      ],
+    },
+    {
+      nombre: 'Preparación de datos',
+      opciones: [
+        { nombre: 'Datasets logísticos', ruta: '/planeamiento/datasets', proceso: 'PE.01.01.01' },
+        { nombre: 'Calendario analítico', ruta: '/planeamiento/calendario', proceso: 'PE.01.01.01' },
       ],
     },
   ],
