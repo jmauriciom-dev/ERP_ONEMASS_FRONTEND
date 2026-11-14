@@ -1,0 +1,128 @@
+<div class="dashboard-container">
+  <!-- Cabecera del Módulo -->
+  <div class="dashboard-header">
+    <div class="header-title">
+      <h2>Inventarios y Logística</h2>
+      <p>Panel de control general del CEDI - Tiendas Mass</p>
+    </div>
+    <div class="header-badge">
+      <span class="badge-cedi">CEDI HUACHO</span>
+    </div>
+  </div>
+
+  <!-- Alerta de Carga o Error -->
+  <div *ngIf="cargando" class="alert-loading">
+    <p>🔄 Sincronizando métricas en tiempo real desde Azure SQL...</p>
+  </div>
+
+  <div *ngIf="errorMensaje" class="alert-error">
+    <p>{{ errorMensaje }}</p>
+  </div>
+
+  <!-- Tarjetas de KPIs Principales -->
+  <div *ngIf="!cargando && kpis" class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-icon blue">📦</div>
+      <div class="kpi-info">
+        <span class="kpi-label">PRODUCTOS REGISTRADOS</span>
+        <h3 class="kpi-value">{{ kpis.productosRegistrados | number }}</h3>
+        <span class="kpi-trend positive">SKUs activos en maestro</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon green">🏢</div>
+      <div class="kpi-info">
+        <span class="kpi-label">STOCK DISPONIBLE</span>
+        <h3 class="kpi-value">{{ kpis.stockDisponibleTotal | number }}</h3>
+        <span class="kpi-trend positive">Unidades físicas en CEDI</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon orange">🚚</div>
+      <div class="kpi-info">
+        <span class="kpi-label">RECEPCIONES PENDIENTES</span>
+        <h3 class="kpi-value">{{ kpis.recepcionesPendientes }}</h3>
+        <span class="kpi-trend warning">Camiones en rampa / Proceso</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon red">⚠️</div>
+      <div class="kpi-info">
+        <span class="kpi-label">ALERTAS DE STOCK</span>
+        <h3 class="kpi-value">{{ kpis.alertasStockCritico }}</h3>
+        <span class="kpi-trend danger">Productos con stock crítico</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sección Central: Accesos Rápidos y Gráfico Operativo -->
+  <div class="content-grid">
+    <!-- Accesos Rápidos (Botones Maestros del Módulo) -->
+    <div class="card-section quick-access">
+      <div class="section-title">
+        <h4>⚡ Accesos Rápidos al Módulo</h4>
+      </div>
+      <div class="quick-buttons-grid">
+        <a routerLink="/inventarios/recepcion" class="quick-btn">
+          <div class="btn-icon">📥</div>
+          <div class="btn-text">
+            <strong>Recepción de Mercadería</strong>
+            <span>Control de ingresos y guías en rampa</span>
+          </div>
+          <div class="arrow">➔</div>
+        </a>
+
+        <a routerLink="/inventarios/kardex" class="quick-btn">
+          <div class="btn-icon">📊</div>
+          <div class="btn-text">
+            <strong>Kardex Valorizado</strong>
+            <span>Auditoría de existencias y costos SUNAT</span>
+          </div>
+          <div class="arrow">➔</div>
+        </a>
+
+        <a routerLink="/inventarios/transporte" class="quick-btn">
+          <div class="btn-icon">🚛</div>
+          <div class="btn-text">
+            <strong>Transporte y Flota</strong>
+            <span>Gestión de despachos a tiendas</span>
+          </div>
+          <div class="arrow">➔</div>
+        </a>
+
+        <a routerLink="/inventarios/cadena-frio" class="quick-btn">
+          <div class="btn-icon">❄️</div>
+          <div class="btn-text">
+            <strong>Cadena de Frío</strong>
+            <span>Monitoreo de perecibles y lácteos</span>
+          </div>
+          <div class="arrow">➔</div>
+        </a>
+      </div>
+    </div>
+
+    <!-- Resumen de Movimientos Semanales -->
+    <div class="card-section weekly-summary" *ngIf="!cargando && kpis">
+      <div class="section-title">
+        <h4>📈 Flujo Operativo Semanal (CEDI)</h4>
+        <span class="sub-text">Entradas vs Salidas</span>
+      </div>
+      <div class="chart-mockup">
+        <div class="chart-bars" *ngFor="let mov of kpis.movimientosSemanales">
+          <div class="bar-group">
+            <div class="bar entrada" [style.height.%]="(mov.entradas / 80000) * 100" title="Entradas: {{mov.entradas}}"></div>
+            <div class="bar salida" [style.height.%]="(mov.salidas / 80000) * 100" title="Salidas: {{mov.salidas}}"></div>
+          </div>
+          <span class="bar-label">{{ mov.dia }}</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <span class="legend-dot blue"></span> Entradas
+        <span class="legend-dot orange"></span> Salidas
+      </div>
+    </div>
+  </div>
+</div>

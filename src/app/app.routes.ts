@@ -9,8 +9,7 @@ export const routes: Routes = [
     path: 'dashboard',
     loadComponent: () => import('./layout/pages/dashboard/dashboard').then((m) => m.Dashboard),
   },
-
-  //Modulos
+  // Módulos
   {
     path: 'compras',
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
@@ -23,6 +22,13 @@ export const routes: Routes = [
     children: [
       {
         path: '',
+        loadComponent: () =>
+          import('./modules/logistica/pages/dashboard-logistica/dashboard-logistica.component').then(
+            (m) => m.DashboardLogisticaComponent
+          ),
+      },
+      {
+        path: 'kardex',
         loadChildren: () =>
           import('./modules/inventario/inventario.routes').then(
             (m) => m.INVENTARIO_ROUTES,
@@ -64,7 +70,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./modules/ventas/pages/panel-venta/panel-venta').then((m) => m.PanelVenta),
       },
-
       {
         path: 'precios/listas',
         loadComponent: () =>
@@ -75,7 +80,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./layout/pages/pantalla-base/pantalla-base').then((m) => m.PantallaBase),
       },
-
       {
         path: 'pos/nueva',
         loadComponent: () =>
@@ -86,7 +90,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./modules/ventas/pages/ventas-dia/ventas-dia').then((m) => m.VentasDia),
       },
-
       {
         path: 'caja/apertura',
         loadComponent: () =>
@@ -97,7 +100,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./modules/ventas/pages/cierre-caja/cierre-caja').then((m) => m.CierreCaja),
       },
-
       {
         path: 'cpe/emitir',
         loadComponent: () =>
@@ -113,7 +115,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./layout/pages/pantalla-base/pantalla-base').then((m) => m.PantallaBase),
       },
-
       {
         path: 'devoluciones/nueva',
         loadComponent: () =>
@@ -126,7 +127,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./layout/pages/pantalla-base/pantalla-base').then((m) => m.PantallaBase),
       },
-
       {
         path: 'maestros/clientes',
         loadComponent: () =>
@@ -153,7 +153,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./modules/crm/pages/panel-cmr/panel-cmr').then((m) => m.PanelCmr),
       },
-
       {
         path: 'clientes/ficha',
         loadComponent: () =>
@@ -164,7 +163,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./layout/pages/pantalla-base/pantalla-base').then((m) => m.PantallaBase),
       },
-
       {
         path: 'reclamos/registrar',
         loadComponent: () =>
@@ -177,7 +175,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./layout/pages/pantalla-base/pantalla-base').then((m) => m.PantallaBase),
       },
-
       {
         path: 'seguimiento/consulta',
         loadComponent: () =>
@@ -188,9 +185,10 @@ export const routes: Routes = [
       {
         path: 'seguimiento/historial',
         loadComponent: () =>
-          import('./layout/pages/pantalla-base/pantalla-base').then((m) => m.PantallaBase),
+          import('./modules/crm/pages/consulta-ventas/consulta-ventas').then(
+            (m) => m.ConsultaVentas,
+          ),
       },
-
       {
         path: 'campanas/segmentos',
         loadComponent: () =>
@@ -204,24 +202,24 @@ export const routes: Routes = [
     ],
   },
   {
-  path: 'contabilidad',
-  loadComponent: () =>
-    import('./layout/pages/marco-app/marco-app').then(
-      (m) => m.MarcoApp
-    ),
-  loadChildren: () =>
-    import(
-      './modules/contabilidad/contabilidad.routes'
-    ).then(
-      (m) => m.CONTABILIDAD_ROUTES
-    ),
-},
-{
-  path: 'planeamiento',
-  loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
-  loadChildren: () =>
-    import('./modules/planeamiento/planeamiento.routes').then((m) => m.PLANEAMIENTO_ROUTES),
-},
+    path: 'contabilidad',
+    loadComponent: () =>
+      import('./layout/pages/marco-app/marco-app').then(
+        (m) => m.MarcoApp
+      ),
+    loadChildren: () =>
+      import(
+        './modules/contabilidad/contabilidad.routes'
+      ).then(
+        (m) => m.CONTABILIDAD_ROUTES
+      ),
+  },
+  {
+    path: 'planeamiento',
+    loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
+    loadChildren: () =>
+      import('./modules/planeamiento/planeamiento.routes').then((m) => m.PLANEAMIENTO_ROUTES),
+  },
   {
     path: 'rrhh',
     loadComponent: () =>
@@ -239,7 +237,4 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./modules/reportes/pages/panel-reportes/panel-reportes').then((m) => m.PanelReportes),
   },
-
-
-
 ];
