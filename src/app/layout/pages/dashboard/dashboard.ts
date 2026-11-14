@@ -75,7 +75,7 @@ export class Dashboard {
     {
       id: 'planeamiento',
       titulo: 'Planeamiento y Demanda',
-      grupos: 2,
+      grupos: 1,
       ruta: '/planeamiento',
       imagen: '/imagenes/demanda.png'
     },

@@ -1,22 +1,14 @@
 <div class="titulo">
   <p class="miga">Inventarios › Distribución</p>
-<<<<<<< HEAD
-  <h2>Pedidos de reposición CEDI → Tiendas</h2>
-  <p class="bpmn">Registro, stock, picking, despacho y recepción. Los datos se consultan en el ERP.</p>
-=======
   <h2>{{ tituloEtapa }}</h2>
   <p class="bpmn">{{ descripcionEtapa }}</p>
   @if (etapa !== '') { <a routerLink="/inventarios/distribucion">Volver a pedidos</a> }
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
 </div>
 
 @if (error) { <div class="mensaje error" role="alert">{{ error }}</div> }
 @if (aviso) { <div class="mensaje exito" role="status">{{ aviso }}</div> }
 
-<<<<<<< HEAD
-=======
 @if (etapa === 'pedidos/nuevo') {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
 <details class="tarjeta nuevo" [open]="nuevoAbierto">
   <summary>Registrar nuevo pedido de reposición</summary>
   <div class="campos">
@@ -57,12 +49,6 @@
   }
   <button type="button" class="btn-primario" [disabled]="ocupado || !origenId || !destinoId || origenId === destinoId || !lineas.length" (click)="crear()">Registrar pedido</button>
 </details>
-<<<<<<< HEAD
-
-<div class="tarjeta">
-  <div class="barra">
-    <h3>Pedidos registrados</h3>
-=======
 }
 
 @if (etapa === '' || (!pedido && etapa !== 'pedidos/nuevo')) {
@@ -70,7 +56,6 @@
   <div class="barra">
     <h3>{{ etapa ? 'Pedidos para ' + tituloEtapa.toLowerCase() : 'Pedidos registrados' }}</h3>
     @if (etapa === '') {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <label class="campo">Estado
       <select [(ngModel)]="filtro">
         <option value="">Todos</option>
@@ -80,10 +65,7 @@
         <option value="EN_RUTA">En ruta</option><option value="ENTREGADO">Entregado</option>
       </select>
     </label>
-<<<<<<< HEAD
-=======
     }
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <button type="button" class="btn-secundario" (click)="refrescarLista()">Actualizar</button>
   </div>
   <div class="tabla-scroll"><table class="tabla">
@@ -93,15 +75,6 @@
         <tr><td>{{ p.numero }}</td><td>{{ p.fechaPedido }}</td><td>{{ p.almacenOrigen }}</td>
           <td>{{ p.almacenDestino }}</td><td>{{ p.cantidadItems }}</td><td>{{ p.estado.replaceAll('_', ' ') }}</td>
           <td><button type="button" class="accion" (click)="seleccionar(p.id)">Abrir</button></td></tr>
-<<<<<<< HEAD
-      } @empty { <tr><td colspan="7">No hay pedidos para mostrar.</td></tr> }
-    </tbody>
-  </table></div>
-</div>
-
-@if (cargando) { <p>Cargando pedido…</p> }
-@if (pedido; as p) {
-=======
       } @empty { <tr><td colspan="7">{{ etapa ? 'No hay pedidos en esta etapa.' : 'No hay pedidos para mostrar.' }}</td></tr> }
     </tbody>
   </table></div>
@@ -113,7 +86,6 @@
   @if (!etapaDisponible()) {
     <p class="mensaje aviso">El pedido está en {{ p.estado.replaceAll('_', ' ') }}. <a [routerLink]="rutaActualDelPedido()" [queryParams]="{ id: p.id }">Abrir su etapa actual</a>.</p>
   }
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
   <div class="tarjeta detalle">
     <div class="barra"><h3>{{ p.numero }} · {{ p.almacenDestinoNombre }}</h3><span class="badge cotizacion">{{ p.estado.replaceAll('_', ' ') }}</span></div>
     <p><strong>Origen:</strong> {{ p.almacenOrigenNombre }} · <strong>Prioridad:</strong> {{ p.prioridad }} · <strong>Fecha:</strong> {{ p.fechaPedido }}</p>
@@ -125,11 +97,7 @@
     </table>
   </div>
 
-<<<<<<< HEAD
-  @if (p.estado === 'REGISTRADO' || p.estado === 'COMPRA_REQUERIDA' || p.estado === 'STOCK_CONFIRMADO') {
-=======
   @if (etapa === 'pedidos/validacion' && (p.estado === 'REGISTRADO' || p.estado === 'COMPRA_REQUERIDA' || p.estado === 'STOCK_CONFIRMADO')) {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>1. Validar stock en CEDI</h3>
       <p>La validación consulta el stock disponible y actualiza el estado del pedido.</p>
@@ -148,11 +116,7 @@
     </section>
   }
 
-<<<<<<< HEAD
-  @if (p.estado === 'STOCK_CONFIRMADO') {
-=======
   @if (etapa === 'pedidos/validacion' && p.estado === 'STOCK_CONFIRMADO') {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>2. Generar hoja de picking</h3>
       <label class="campo">Operario <input type="text" maxlength="100" [(ngModel)]="operario"></label>
@@ -160,11 +124,7 @@
     </section>
   }
 
-<<<<<<< HEAD
-  @if (hoja; as h) {
-=======
   @if (etapa === 'picking/hoja' && hoja; as h) {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>Hoja de picking {{ h.numero }} · {{ h.estado }}</h3>
       <p>Operario: {{ h.operario }} · Avance guardado: {{ h.porcentajeAvance }}%</p>
@@ -187,11 +147,7 @@
     </section>
   }
 
-<<<<<<< HEAD
-  @if (p.estado === 'EN_EMPAQUE' || empaque) {
-=======
   @if (etapa === 'picking/packing' && (p.estado === 'EN_EMPAQUE' || empaque)) {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>3. Empaque y verificación</h3>
       @if (empaque; as e) { <p>{{ e.cantidadBultos }} bultos · {{ e.tipoEmbalaje }} · {{ e.pesoTotalKg }} kg · {{ e.verificado ? 'Verificado' : 'Pendiente de verificar' }}</p> }
@@ -208,19 +164,12 @@
     </section>
   }
 
-<<<<<<< HEAD
-  @if (p.estado === 'POR_DESPACHAR' || guia) {
-=======
   @if (etapa === 'despacho/guia' && (p.estado === 'POR_DESPACHAR' || guia)) {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>4. Guía de remisión</h3>
       @if (guia; as g) {
         <p><strong>{{ g.numeroCompleto }}</strong> · {{ g.puntoPartida }} → {{ g.puntoLlegada }} · {{ g.cantidadBultos }} bultos · Estado SUNAT: {{ g.estadoSunat }}</p>
-<<<<<<< HEAD
-=======
         <a [routerLink]="['/inventarios/distribucion/despacho/transporte']" [queryParams]="{ id: p.id }">Continuar a transporte</a>
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
       } @else {
         <label class="campo">Motivo de traslado <input [(ngModel)]="motivoTraslado" maxlength="100"></label>
         <button type="button" class="btn-primario" [disabled]="ocupado || !motivoTraslado.trim()" (click)="emitirGuia()">Emitir guía</button>
@@ -228,11 +177,7 @@
     </section>
   }
 
-<<<<<<< HEAD
-  @if (p.estado === 'POR_DESPACHAR' && guia) {
-=======
   @if (etapa === 'despacho/transporte' && p.estado === 'POR_DESPACHAR' && guia) {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>5. Asignar transporte y despachar</h3>
       @if (transporte; as t) {
@@ -261,11 +206,7 @@
     </section>
   }
 
-<<<<<<< HEAD
-  @if (p.estado === 'EN_RUTA' || transporte) {
-=======
   @if (etapa === 'despacho/transporte' && (p.estado === 'EN_RUTA' || transporte)) {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>Transporte</h3>
       @if (transporte; as t) {
@@ -274,21 +215,14 @@
         @if (p.estado === 'EN_RUTA' && !t.fechaLlegadaReal) {
           <button type="button" class="btn-primario" [disabled]="ocupado" (click)="llegada()">Registrar llegada a tienda</button>
         }
-<<<<<<< HEAD
-=======
         @if (p.estado === 'EN_RUTA' && t.fechaLlegadaReal) {
           <a [routerLink]="['/inventarios/distribucion/recepcion/tienda']" [queryParams]="{ id: p.id }">Continuar a recepción</a>
         }
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
       }
     </section>
   }
 
-<<<<<<< HEAD
-  @if (p.estado === 'EN_RUTA' && transporte?.fechaLlegadaReal && guia) {
-=======
   @if (etapa === 'recepcion/tienda' && p.estado === 'EN_RUTA' && transporte?.fechaLlegadaReal && guia) {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>6. Recepción en tienda</h3>
       <button type="button" class="btn-secundario" [disabled]="ocupado" (click)="todoConforme()">Marcar todo conforme</button>
@@ -307,11 +241,7 @@
     </section>
   }
 
-<<<<<<< HEAD
-  @if (recepcion; as r) {
-=======
   @if (etapa === 'recepcion/tienda' && recepcion; as r) {
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
     <section class="tarjeta detalle">
       <h3>Recepción {{ r.estado }}</h3>
       <p>{{ r.fechaRecepcion }} · {{ r.observacion || 'Sin observaciones' }}</p>

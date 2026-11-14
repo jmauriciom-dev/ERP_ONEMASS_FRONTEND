@@ -18,11 +18,8 @@ import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 })
 export class AutorizacionSolicitudes implements OnInit {
   private readonly servicio = inject(SolicitudPedidoService);
-<<<<<<< HEAD
-=======
   private readonly ruta = inject(ActivatedRoute);
   private seleccionInicialPendiente = true;
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
 
   pendientes = signal<SolicitudPedidoLista[]>([]);
   cargando = signal(true);
@@ -49,14 +46,11 @@ export class AutorizacionSolicitudes implements OnInit {
       next: (datos) => {
         this.pendientes.set(datos);
         this.cargando.set(false);
-<<<<<<< HEAD
-=======
         if (this.seleccionInicialPendiente) {
           this.seleccionInicialPendiente = false;
           const id = Number(this.ruta.snapshot.queryParamMap.get('id'));
           if (datos.some(s => s.id === id)) this.seleccionar(id);
         }
->>>>>>> 5999477197a56fbe9a72178dfb2b0b83ddfaac6c
       },
       error: (err) => {
         this.error.set(mensajeDeError(err, 'No se pudieron cargar las solicitudes pendientes.'));

@@ -7,26 +7,4 @@ export const PLANEAMIENTO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/ciclos-planeamiento/ciclos-planeamiento').then((m) => m.CiclosPlaneamiento),
   },
-  // PE.01.01.01 - Extracción y consolidación
-  {
-    path: 'datasets',
-    loadComponent: () =>
-      import('./pages/datasets-logisticos/datasets-logisticos').then((m) => m.DatasetsLogisticos),
-  },
-  {
-    path: 'datasets/:id',
-    loadComponent: () =>
-      import('./pages/dataset-detalle/dataset-detalle').then((m) => m.DatasetDetalle),
-  },
-  {
-    path: 'calendario',
-    loadComponent: () =>
-      import('./pages/calendario-analitico/calendario-analitico').then((m) => m.CalendarioAnalitico),
-  },
-  // PE.01.01.02 - Limpieza e ingeniería de variables
-  {
-    path: 'features',
-    loadComponent: () =>
-      import('./pages/features-demanda/features-demanda').then((m) => m.FeaturesDemanda),
-  },
 ];
