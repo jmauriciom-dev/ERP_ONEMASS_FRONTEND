@@ -3,13 +3,14 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { CatalogosService } from '../../../../core/services/compras/catalogos.service';
+import { PedidoReposicionLista } from '../../../../core/models/distribucion/distribucion';
 import { DistribucionService } from '../../../../core/services/distribucion/distribucion.service';
 import { FlujoDistribucion } from './flujo-distribucion';
 
 describe('Navegación del flujo de distribución', () => {
   const navigate = vi.fn().mockResolvedValue(true);
   const api = {
-    listar: vi.fn(() => of([])),
+    listar: vi.fn(() => of([] as PedidoReposicionLista[])),
     obtener: vi.fn(() => of({ id: 7, estado: 'REGISTRADO' })),
     hoja: vi.fn(() => of({})),
     crear: vi.fn(() => of({ id: 7, numero: 'PR-2026-0007' })),
@@ -33,7 +34,7 @@ describe('Navegación del flujo de distribución', () => {
         { provide: CatalogosService, useValue: catalogos },
         { provide: Router, useValue: { navigate } },
         { provide: ActivatedRoute, useValue: {
-          snapshot: { routeConfig: { path: 'pedidos/nuevo' } },
+          snapshot: { routeConfig: { path: '' } },
           queryParamMap: of(convertToParamMap({})),
         } },
       ],
@@ -49,6 +50,22 @@ describe('Navegación del flujo de distribución', () => {
   it('abre la etapa correspondiente al estado de un pedido seleccionado', () => {
     const flujo = componente();
     flujo.pedidos = [{ id: 7, estado: 'EN_PICKING' }] as typeof flujo.pedidos;
+    flujo.seleccionar(7);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/inventarios/distribucion', 'picking', 'hoja'], { queryParams: { id: 7 } },
+    );
+  });
+
+  it('mantiene la etapa elegida en el menú y muestra solo sus pedidos', () => {
+    const flujo = componente();
+    const ruta = TestBed.inject(ActivatedRoute);
+    (ruta.snapshot.routeConfig as { path: string }).path = 'picking/hoja';
+    flujo.pedidos = [
+      { id: 7, estado: 'EN_PICKING' },
+      { id: 8, estado: 'REGISTRADO' },
+    ] as typeof flujo.pedidos;
+    expect(flujo.tituloEtapa).toBe('Hoja de picking');
+    expect(flujo.listaFiltrada.map(p => p.id)).toEqual([7]);
     flujo.seleccionar(7);
     expect(navigate).toHaveBeenCalledWith(
       ['/inventarios/distribucion', 'picking', 'hoja'], { queryParams: { id: 7 } },
@@ -115,5 +132,34 @@ describe('Navegación del flujo de distribución', () => {
     expect(text).toContain('Hoja de picking PK-2026-0007');
     expect(text).not.toContain('Validar stock en CEDI');
     expect(text).not.toContain('Empaque y verificación');
+  });
+
+  it('muestra una vista distinta al abrir picking desde el menú sin pedido seleccionado', async () => {
+    TestBed.resetTestingModule();
+    api.listar.mockReturnValue(of([
+      { id: 7, numero: 'PICK-7', estado: 'EN_PICKING', fechaPedido: '', almacenOrigen: 'CEDI', almacenDestino: 'Tienda', prioridad: 'NORMAL', cantidadItems: 1 },
+      { id: 8, numero: 'REG-8', estado: 'REGISTRADO', fechaPedido: '', almacenOrigen: 'CEDI', almacenDestino: 'Tienda', prioridad: 'NORMAL', cantidadItems: 1 },
+    ]));
+    await TestBed.configureTestingModule({
+      imports: [FlujoDistribucion],
+      providers: [
+        provideRouter([]),
+        { provide: DistribucionService, useValue: api },
+        { provide: CatalogosService, useValue: catalogos },
+        { provide: ActivatedRoute, useValue: {
+          snapshot: { routeConfig: { path: 'picking/hoja' } },
+          queryParamMap: of(convertToParamMap({})),
+        } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FlujoDistribucion);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Hoja de picking');
+    expect(text).toContain('PICK-7');
+    expect(text).not.toContain('REG-8');
+    expect(text).not.toContain('Pedidos de reposición CEDI → Tiendas');
   });
 });

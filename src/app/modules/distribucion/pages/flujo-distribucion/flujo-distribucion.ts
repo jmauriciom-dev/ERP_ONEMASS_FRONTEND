@@ -62,6 +62,44 @@ export class FlujoDistribucion implements OnInit {
 
   get etapa(): string { return this.route.snapshot.routeConfig?.path ?? ''; }
 
+  get tituloEtapa(): string {
+    switch (this.etapa) {
+      case 'pedidos/nuevo': return 'Pedido de reposición';
+      case 'pedidos/validacion': return 'Validación de stock';
+      case 'picking/hoja': return 'Hoja de picking';
+      case 'picking/packing': return 'Empaque y verificación';
+      case 'despacho/guia': return 'Guía de remisión';
+      case 'despacho/transporte': return 'Despacho y transporte';
+      case 'recepcion/tienda': return 'Recepción en tienda';
+      default: return 'Panel de distribución';
+    }
+  }
+
+  get descripcionEtapa(): string {
+    switch (this.etapa) {
+      case 'pedidos/nuevo': return 'Registra el pedido de reposición de la tienda.';
+      case 'pedidos/validacion': return 'Consulta la disponibilidad en el CEDI y genera la hoja de picking.';
+      case 'picking/hoja': return 'Registra y confirma la recolección de productos.';
+      case 'picking/packing': return 'Registra el empaque y verifica el pedido.';
+      case 'despacho/guia': return 'Emite la guía de remisión del pedido verificado.';
+      case 'despacho/transporte': return 'Asigna el transporte y registra el despacho y la llegada.';
+      case 'recepcion/tienda': return 'Confirma los productos recibidos en la tienda.';
+      default: return 'Consulta los pedidos de reposición y continúa su etapa actual.';
+    }
+  }
+
+  private get estadosDeLaEtapa(): string[] | null {
+    switch (this.etapa) {
+      case 'pedidos/validacion': return ['REGISTRADO', 'COMPRA_REQUERIDA', 'STOCK_CONFIRMADO'];
+      case 'picking/hoja': return ['EN_PICKING'];
+      case 'picking/packing': return ['EN_EMPAQUE'];
+      case 'despacho/guia': return ['POR_DESPACHAR'];
+      case 'despacho/transporte': return ['POR_DESPACHAR', 'EN_RUTA'];
+      case 'recepcion/tienda': return ['EN_RUTA', 'ENTREGADO'];
+      default: return null;
+    }
+  }
+
   private rutaDelEstado(estado: string): string {
     switch (estado) {
       case 'EN_PICKING': return 'picking/hoja';
@@ -96,7 +134,9 @@ export class FlujoDistribucion implements OnInit {
   }
 
   get listaFiltrada(): PedidoReposicionLista[] {
-    return this.filtro ? this.pedidos.filter(p => p.estado === this.filtro) : this.pedidos;
+    const estados = this.estadosDeLaEtapa;
+    return this.pedidos.filter(p =>
+      (estados === null || estados.includes(p.estado)) && (!this.filtro || this.etapa !== '' || p.estado === this.filtro));
   }
   get recoleccionCompleta(): boolean {
     return !!this.hoja?.detalles.length && this.hoja.detalles.every(l => this.recolectado[l.id] === l.cantidadSolicitada);
@@ -127,7 +167,7 @@ export class FlujoDistribucion implements OnInit {
   }
   seleccionar(id: number): void {
     const estado = this.pedidos.find(p => p.id === id)?.estado ?? '';
-    this.irA(this.rutaDelEstado(estado), id);
+    this.irA(this.etapa || this.rutaDelEstado(estado), id);
   }
   cargar(id: number): void {
     this.error = ''; this.aviso = ''; this.cargando = true;
