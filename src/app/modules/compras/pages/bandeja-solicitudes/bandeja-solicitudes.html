@@ -54,19 +54,23 @@
               <button type="button" class="accion" (click)="imprimir(f.id)">Imprimir / PDF</button>
               @switch (f.estado) {
                 @case ('PENDIENTE_AUTORIZACION') {
-                  <a class="accion" routerLink="/compras/solicitudes/autorizacion">Autorizar</a>
+                  <a class="accion" routerLink="/compras/solicitudes/autorizacion" [queryParams]="{ id: f.id }">Autorizar</a>
                 }
                 @case ('RECHAZADA') {
                   <a class="accion" routerLink="/compras/solicitudes/nueva" [queryParams]="{ corregir: f.id }">Corregir</a>
                 }
                 @case ('APROBADA') {
-                  <a class="accion" routerLink="/compras/cotizaciones/consolidacion">Consolidar</a>
+                  <a class="accion" routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: f.id }">Consolidar</a>
                 }
                 @case ('EN_COTIZACION') {
-                  <a class="accion" routerLink="/compras/cotizaciones/comparativo">Ver cuadro</a>
+                  @if (f.solicitudCotizacionId) {
+                    <a class="accion" routerLink="/compras/cotizaciones/registro" [queryParams]="{ id: f.solicitudCotizacionId }">Ver cotización</a>
+                  }
                 }
                 @default {
-                  <a class="accion" routerLink="/compras/ordenes/emision">Ver orden</a>
+                  @if (f.ordenCompraId) {
+                    <a class="accion" routerLink="/compras/ordenes/emision" [queryParams]="{ ordenId: f.ordenCompraId }">Ver orden</a>
+                  }
                 }
               }
             </td>

@@ -30,6 +30,8 @@ export interface SolicitudPedidoLista {
   fechaSolicitud: string;
   cantidadItems: number;
   estado: string;
+  solicitudCotizacionId: number | null;
+  ordenCompraId: number | null;
 }
 
 export interface SolicitudPedidoGuardar {

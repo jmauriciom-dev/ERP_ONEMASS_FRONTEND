@@ -60,6 +60,41 @@ export class FlujoDistribucion implements OnInit {
   recibido: Record<number, number | null> = {};
   observacionRecepcion = '';
 
+  get etapa(): string { return this.route.snapshot.routeConfig?.path ?? ''; }
+
+  private rutaDelEstado(estado: string): string {
+    switch (estado) {
+      case 'EN_PICKING': return 'picking/hoja';
+      case 'EN_EMPAQUE': return 'picking/packing';
+      case 'POR_DESPACHAR': return 'despacho/guia';
+      case 'EN_RUTA': return 'despacho/transporte';
+      case 'ENTREGADO': return 'recepcion/tienda';
+      default: return 'pedidos/validacion';
+    }
+  }
+
+  rutaActualDelPedido(): string {
+    const p = this.pedido;
+    const etapa = p?.estado === 'POR_DESPACHAR' && this.guia
+      ? 'despacho/transporte'
+      : p?.estado === 'EN_RUTA' && this.transporte?.fechaLlegadaReal
+        ? 'recepcion/tienda'
+        : this.rutaDelEstado(p?.estado ?? '');
+    return `/inventarios/distribucion/${etapa}`;
+  }
+
+  etapaDisponible(): boolean {
+    const p = this.pedido;
+    if (!p) return true;
+    if (this.etapa === this.rutaDelEstado(p.estado)) return true;
+    return (this.etapa === 'despacho/transporte' && p.estado === 'POR_DESPACHAR' && !!this.guia)
+      || (this.etapa === 'recepcion/tienda' && p.estado === 'EN_RUTA' && !!this.transporte?.fechaLlegadaReal);
+  }
+
+  private irA(etapa: string, id: number): void {
+    void this.router.navigate(['/inventarios/distribucion', ...etapa.split('/')], { queryParams: { id } });
+  }
+
   get listaFiltrada(): PedidoReposicionLista[] {
     return this.filtro ? this.pedidos.filter(p => p.estado === this.filtro) : this.pedidos;
   }
@@ -74,22 +109,25 @@ export class FlujoDistribucion implements OnInit {
   }
 
   ngOnInit(): void {
-    this.nuevoAbierto = this.route.snapshot.routeConfig?.path === 'pedidos/nuevo';
+    this.nuevoAbierto = this.etapa === 'pedidos/nuevo';
     this.catalogos.almacenes().subscribe({ next: v => { this.almacenes = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los almacenes.') });
     this.catalogos.productos().subscribe({ next: v => { this.productos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los productos.') });
     this.catalogos.vehiculos().subscribe({ next: v => { this.vehiculos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargó la flota.') });
     this.catalogos.conductores().subscribe({ next: v => { this.conductores = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los conductores.') });
     this.catalogos.rutas().subscribe({ next: v => { this.rutas = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron las rutas.') });
     this.refrescarLista();
-    const id = Number(this.route.snapshot.queryParamMap.get('id'));
-    if (Number.isSafeInteger(id) && id > 0) this.cargar(id);
+    this.route.queryParamMap.subscribe(params => {
+      const id = Number(params.get('id'));
+      if (Number.isSafeInteger(id) && id > 0) this.cargar(id);
+      else { this.pedido = null; this.cd.markForCheck(); }
+    });
   }
   refrescarLista(): void {
     this.api.listar().subscribe({ next: v => { this.pedidos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los pedidos.') });
   }
   seleccionar(id: number): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { id }, queryParamsHandling: 'merge' });
-    this.cargar(id);
+    const estado = this.pedidos.find(p => p.id === id)?.estado ?? '';
+    this.irA(this.rutaDelEstado(estado), id);
   }
   cargar(id: number): void {
     this.error = ''; this.aviso = ''; this.cargando = true;
@@ -130,10 +168,15 @@ export class FlujoDistribucion implements OnInit {
     this.fallar(e, 'No se pudo cargar el detalle del pedido.');
   }
   private fallar(e: unknown, texto: string): void { this.error = mensajeDeError(e, texto); this.cd.markForCheck(); }
-  private ejecutar<T>(request: Observable<T>, exito: string, id: number): void {
+  private ejecutar<T>(request: Observable<T>, exito: string, id: number, siguiente?: string): void {
     this.error = ''; this.aviso = ''; this.ocupado = true;
     request.subscribe({
-      next: () => { this.ocupado = false; this.cargar(id); this.refrescarLista(); this.aviso = exito; this.cd.markForCheck(); },
+      next: () => {
+        this.ocupado = false;
+        this.refrescarLista();
+        if (siguiente) this.irA(siguiente, id);
+        else { this.cargar(id); this.aviso = exito; this.cd.markForCheck(); }
+      },
       error: e => { this.ocupado = false; this.fallar(e, 'No se completó la operación.'); },
     });
   }
@@ -153,7 +196,7 @@ export class FlujoDistribucion implements OnInit {
     this.error = ''; this.ocupado = true;
     this.api.crear({ almacenOrigenId: this.origenId, almacenDestinoId: this.destinoId,
       prioridad: this.prioridad, observacion: this.observacion.trim() || null, detalles: this.lineas }).subscribe({
-      next: p => { this.ocupado = false; this.lineas = []; this.observacion = ''; this.refrescarLista(); this.seleccionar(p.id); this.aviso = `Pedido ${p.numero} registrado.`; this.cd.markForCheck(); },
+      next: p => { this.ocupado = false; this.lineas = []; this.observacion = ''; this.refrescarLista(); this.irA('pedidos/validacion', p.id); },
       error: e => { this.ocupado = false; this.fallar(e, 'No se pudo registrar el pedido.'); },
     });
   }
@@ -172,7 +215,7 @@ export class FlujoDistribucion implements OnInit {
       error: e => { this.ocupado = false; this.fallar(e, 'No se pudo validar el stock.'); },
     });
   }
-  generarHoja(): void { const p = this.pedido; if (p && this.operario.trim()) this.ejecutar(this.api.generarHoja(p.id, this.operario.trim()), 'Hoja generada.', p.id); }
+  generarHoja(): void { const p = this.pedido; if (p && this.operario.trim()) this.ejecutar(this.api.generarHoja(p.id, this.operario.trim()), 'Hoja generada.', p.id, 'picking/hoja'); }
   guardarRecoleccion(): void {
     const p = this.pedido, h = this.hoja; if (!p || !h) return;
     const lineas = h.detalles.map(l => ({ hojaPickingDetalleId: l.id, cantidadRecolectada: Number(this.recolectado[l.id]) }));
@@ -182,13 +225,13 @@ export class FlujoDistribucion implements OnInit {
     }
     this.ejecutar(this.api.guardarRecoleccion(p.id, lineas), 'Recolección guardada.', p.id);
   }
-  confirmarRecoleccion(): void { const p = this.pedido; if (p) this.ejecutar(this.api.confirmarRecoleccion(p.id), 'Recolección confirmada.', p.id); }
+  confirmarRecoleccion(): void { const p = this.pedido; if (p) this.ejecutar(this.api.confirmarRecoleccion(p.id), 'Recolección confirmada.', p.id, 'picking/packing'); }
   registrarEmpaque(): void { const p = this.pedido; if (p && this.tipoEmbalaje.trim() && this.cantidadBultos && this.cantidadBultos > 0) this.ejecutar(this.api.registrarEmpaque(p.id, this.tipoEmbalaje.trim(), this.cantidadBultos), 'Empaque registrado.', p.id); }
-  verificarEmpaque(): void { const p = this.pedido; if (p) this.ejecutar(this.api.verificarEmpaque(p.id), 'Pedido verificado.', p.id); }
-  emitirGuia(): void { const p = this.pedido; if (p) this.ejecutar(this.api.emitirGuia(p.id, this.motivoTraslado.trim()), 'Guía emitida.', p.id); }
+  verificarEmpaque(): void { const p = this.pedido; if (p) this.ejecutar(this.api.verificarEmpaque(p.id), 'Pedido verificado.', p.id, 'despacho/guia'); }
+  emitirGuia(): void { const p = this.pedido; if (p) this.ejecutar(this.api.emitirGuia(p.id, this.motivoTraslado.trim()), 'Guía emitida.', p.id, 'despacho/transporte'); }
   asignar(): void { const p = this.pedido; if (p && this.vehiculoId && this.conductorId && this.rutaId) this.ejecutar(this.api.asignarTransporte(p.id, this.vehiculoId, this.conductorId, this.rutaId), 'Transporte asignado.', p.id); }
   despachar(): void { const p = this.pedido; if (p) this.ejecutar(this.api.despachar(p.id), 'Pedido despachado.', p.id); }
-  llegada(): void { const p = this.pedido; if (p) this.ejecutar(this.api.registrarLlegada(p.id), 'Llegada registrada.', p.id); }
+  llegada(): void { const p = this.pedido; if (p) this.ejecutar(this.api.registrarLlegada(p.id), 'Llegada registrada.', p.id, 'recepcion/tienda'); }
   todoConforme(): void { this.recibido = Object.fromEntries((this.guia?.detalles ?? []).map(l => [l.productoId, l.cantidad])); }
   confirmarRecepcion(): void {
     const p = this.pedido, g = this.guia; if (!p || !g || !this.recepcionCompleta) return;
