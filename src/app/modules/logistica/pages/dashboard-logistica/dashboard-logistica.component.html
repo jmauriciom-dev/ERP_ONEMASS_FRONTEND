@@ -1,3 +1,21 @@
+<!-- Sprite de iconos (Lucide, SVG inline: sin CDN ni librerías) -->
+<svg class="icon-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-warehouse" viewBox="0 0 24 24"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect width="12" height="12" x="6" y="10"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-package-check" viewBox="0 0 24 24"><path d="m16 16 2 2 4-4"/><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol>
+    <symbol id="i-snowflake" viewBox="0 0 24 24"><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+  </defs>
+</svg>
+
 <div class="dashboard-container">
   <!-- Cabecera del Módulo -->
   <div class="dashboard-header">
@@ -6,13 +24,19 @@
       <p>Panel de control general del CEDI - Tiendas Mass</p>
     </div>
     <div class="header-badge">
-      <span class="badge-cedi">CEDI HUACHO</span>
+      <span class="badge-cedi">
+        <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+        CEDI Huacho
+      </span>
     </div>
   </div>
 
   <!-- Alerta de Carga o Error -->
   <div *ngIf="cargando" class="alert-loading">
-    <p>🔄 Sincronizando métricas en tiempo real desde Azure SQL...</p>
+    <p>
+      <svg class="icon spin" aria-hidden="true"><use href="#i-loader"/></svg>
+      Sincronizando métricas en tiempo real desde Azure SQL...
+    </p>
   </div>
 
   <div *ngIf="errorMensaje" class="alert-error">
@@ -22,36 +46,44 @@
   <!-- Tarjetas de KPIs Principales -->
   <div *ngIf="!cargando && kpis" class="kpi-grid">
     <div class="kpi-card">
-      <div class="kpi-icon blue">📦</div>
+      <div class="kpi-icon blue">
+        <svg class="icon" aria-hidden="true"><use href="#i-package"/></svg>
+      </div>
       <div class="kpi-info">
-        <span class="kpi-label">PRODUCTOS REGISTRADOS</span>
+        <span class="kpi-label">Productos registrados</span>
         <h3 class="kpi-value">{{ kpis.productosRegistrados | number }}</h3>
         <span class="kpi-trend positive">SKUs activos en maestro</span>
       </div>
     </div>
 
     <div class="kpi-card">
-      <div class="kpi-icon green">🏢</div>
+      <div class="kpi-icon green">
+        <svg class="icon" aria-hidden="true"><use href="#i-warehouse"/></svg>
+      </div>
       <div class="kpi-info">
-        <span class="kpi-label">STOCK DISPONIBLE</span>
+        <span class="kpi-label">Stock disponible</span>
         <h3 class="kpi-value">{{ kpis.stockDisponibleTotal | number }}</h3>
         <span class="kpi-trend positive">Unidades físicas en CEDI</span>
       </div>
     </div>
 
     <div class="kpi-card">
-      <div class="kpi-icon orange">🚚</div>
+      <div class="kpi-icon orange">
+        <svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg>
+      </div>
       <div class="kpi-info">
-        <span class="kpi-label">RECEPCIONES PENDIENTES</span>
+        <span class="kpi-label">Recepciones pendientes</span>
         <h3 class="kpi-value">{{ kpis.recepcionesPendientes }}</h3>
         <span class="kpi-trend warning">Camiones en rampa / Proceso</span>
       </div>
     </div>
 
     <div class="kpi-card">
-      <div class="kpi-icon red">⚠️</div>
+      <div class="kpi-icon red">
+        <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      </div>
       <div class="kpi-info">
-        <span class="kpi-label">ALERTAS DE STOCK</span>
+        <span class="kpi-label">Alertas de stock</span>
         <h3 class="kpi-value">{{ kpis.alertasStockCritico }}</h3>
         <span class="kpi-trend danger">Productos con stock crítico</span>
       </div>
@@ -63,43 +95,46 @@
     <!-- Accesos Rápidos (Botones Maestros del Módulo) -->
     <div class="card-section quick-access">
       <div class="section-title">
-        <h4>⚡ Accesos Rápidos al Módulo</h4>
+        <h4>
+          
+          Accesos Rápidos al Módulo
+        </h4>
       </div>
       <div class="quick-buttons-grid">
         <a routerLink="/inventarios/recepcion" class="quick-btn">
-          <div class="btn-icon">📥</div>
+          <div class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-package-check"/></svg></div>
           <div class="btn-text">
             <strong>Recepción de Mercadería</strong>
             <span>Control de ingresos y guías en rampa</span>
           </div>
-          <div class="arrow">➔</div>
+          <div class="arrow"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></div>
         </a>
 
         <a routerLink="/inventarios/kardex" class="quick-btn">
-          <div class="btn-icon">📊</div>
+          <div class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-sheet"/></svg></div>
           <div class="btn-text">
             <strong>Kardex Valorizado</strong>
             <span>Auditoría de existencias y costos SUNAT</span>
           </div>
-          <div class="arrow">➔</div>
+          <div class="arrow"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></div>
         </a>
 
         <a routerLink="/inventarios/transporte" class="quick-btn">
-          <div class="btn-icon">🚛</div>
+          <div class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg></div>
           <div class="btn-text">
             <strong>Transporte y Flota</strong>
             <span>Gestión de despachos a tiendas</span>
           </div>
-          <div class="arrow">➔</div>
+          <div class="arrow"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></div>
         </a>
 
         <a routerLink="/inventarios/cadena-frio" class="quick-btn">
-          <div class="btn-icon">❄️</div>
+          <div class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-snowflake"/></svg></div>
           <div class="btn-text">
             <strong>Cadena de Frío</strong>
             <span>Monitoreo de perecibles y lácteos</span>
           </div>
-          <div class="arrow">➔</div>
+          <div class="arrow"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></div>
         </a>
       </div>
     </div>
@@ -107,21 +142,37 @@
     <!-- Resumen de Movimientos Semanales -->
     <div class="card-section weekly-summary" *ngIf="!cargando && kpis">
       <div class="section-title">
-        <h4>📈 Flujo Operativo Semanal (CEDI)</h4>
+        <h4>
+          <span class="title-icon"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg></span>
+          Flujo Operativo Semanal (CEDI)
+        </h4>
         <span class="sub-text">Entradas vs Salidas</span>
       </div>
-      <div class="chart-mockup">
-        <div class="chart-bars" *ngFor="let mov of kpis.movimientosSemanales">
-          <div class="bar-group">
-            <div class="bar entrada" [style.height.%]="(mov.entradas / 80000) * 100" title="Entradas: {{mov.entradas}}"></div>
-            <div class="bar salida" [style.height.%]="(mov.salidas / 80000) * 100" title="Salidas: {{mov.salidas}}"></div>
+
+      <div class="chart-wrap">
+        <!-- Eje Y (escala fija 0 - 80k, igual que el cálculo de las barras) -->
+        <div class="chart-y" aria-hidden="true">
+          <span>80k</span>
+          <span>60k</span>
+          <span>40k</span>
+          <span>20k</span>
+          <span>0</span>
+        </div>
+
+        <div class="chart-mockup">
+          <div class="chart-bars" *ngFor="let mov of kpis.movimientosSemanales">
+            <div class="bar-group">
+              <div class="bar entrada" [style.height.%]="(mov.entradas / 80000) * 100" title="Entradas: {{mov.entradas}}"></div>
+              <div class="bar salida" [style.height.%]="(mov.salidas / 80000) * 100" title="Salidas: {{mov.salidas}}"></div>
+            </div>
+            <span class="bar-label">{{ mov.dia }}</span>
           </div>
-          <span class="bar-label">{{ mov.dia }}</span>
         </div>
       </div>
+
       <div class="chart-legend">
-        <span class="legend-dot blue"></span> Entradas
-        <span class="legend-dot orange"></span> Salidas
+        <span class="legend-item"><span class="legend-dot blue"></span>Entradas</span>
+        <span class="legend-item"><span class="legend-dot orange"></span>Salidas</span>
       </div>
     </div>
   </div>

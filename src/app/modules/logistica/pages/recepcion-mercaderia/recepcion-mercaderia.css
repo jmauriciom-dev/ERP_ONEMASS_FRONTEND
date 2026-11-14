@@ -47,59 +47,73 @@
   width: 6px;
   background: var(--gold-brand);
 }
+.hero-banner {
+  height: auto !important;
+  min-height: 150px;
+}
+
 .hero-content {
   display: flex;
-  align-items: flex-start; 
+  align-items: center;              /* centra el bloque verticalmente */
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
-  padding: 24px 30px;
+  padding: 30px 32px 30px 38px;     /* 38px a la izquierda para separar de la barra amarilla */
   position: relative;
-  z-index: 2; /* Asegura que el contenido esté sobre .hero-accent */
+  z-index: 2;
 }
+
 .hero-left {
-  display: flex;
+  display: flex !important;
   flex-direction: column;
-  gap: 12px; /* Separación exacta entre pan, título y texto */
+  justify-content: center;
+  gap: 0 !important;
   flex: 1;
   min-width: 300px;
 }
 
+.hero-right {
+  align-self: center;
+}
 .breadcrumb {
+  order: 1;
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.85);
-  position: relative !important; /* Anula cualquier absolute global */
-  margin: 0 !important;
+  color: rgba(255, 255, 255, 0.8);
+  position: static !important;
+  inset: auto !important;           /* anula top/bottom/left/right globales */
+  transform: none !important;
+  margin: 0 0 14px 0 !important;
   padding: 0 !important;
 }
-.icon-xs {
-  width: 14px;
-  height: 14px;
-}
+
 .hero-title-row {
+  order: 2;
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin: 0 !important;
+  margin: 0 0 10px 0 !important;
 }
+
 .hero-title-row h1 {
-  margin: 0 !important; /* Elimina el margin-top global de los H1 que causa el overlap */
-  padding: 0 !important;
-  font-size: 26px;
-  font-weight: 800;
-  color: #ffffff;
-  line-height: 1.2;
-}
-.hero-subtitle {
   margin: 0 !important;
-  font-size: 13.5px;
-  color: rgba(255, 255, 255, 0.85);
-  line-height: 1.5;
+  padding: 0 !important;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.hero-subtitle {
+  order: 3;
+  margin: 0 !important;
   max-width: 650px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.85);
 }
 .badge-sede {
   background: rgba(255, 255, 255, 0.14);
@@ -111,6 +125,10 @@
   border-radius: 999px;
   letter-spacing: 0.5px;
 }
+.icon-xs {
+  width: 14px;
+  height: 14px;
+}
 .badge-expediente {
   background: var(--gold-brand);
   color: #0f172a;
@@ -119,11 +137,7 @@
   padding: 4px 12px;
   border-radius: 999px;
 }
-.hero-subtitle {
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  color: rgba(255, 255, 255, 0.85);
-}
+
 .expediente-selector {
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.24);
