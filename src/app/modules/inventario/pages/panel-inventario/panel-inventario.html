@@ -1,50 +1,17 @@
 <div class="contenedor-erp">
     <div class="titulo" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
         <div>
-        <p class="miga">Procesos Operativos > Logística > Gestión de Inventarios</p>
-        <div class="titulo-fila">
-            <h2>Almacenamiento y Control de Inventarios</h2>
-
-        </div>
-        <p class="bpmn">Macroproceso diseñado en Bizagi para <strong>Tiendas Mass</strong>.</p>
-        </div>
-
-        <!-- NUEVO BOTÓN DE RETORNO -->
-            <p class="miga">Procesos Operativos > Logística y Finanzas > Gestión de Inventarios, Costos y Activos Fijos</p>
+            <p class="miga">Procesos Operativos &gt; Logística y Finanzas &gt; Gestión de Inventarios, Costos y Activos Fijos</p>
             <div class="titulo-fila">
                 <h2>Almacenamiento, Kardex Valorizado y Activos Fijos</h2>
                 <span class="codigo">PO.03</span>
             </div>
-            <p class="bpmn">Macroproceso diseñado en Bizagi para <strong>Tiendas Mass</strong> (Cumplimiento SUNAT - NIC 2 / NIC 16).</p>
+            <p class="bpmn">Macroproceso diseñado en Bizagi para <strong>Tiendas Mass</strong> (SUNAT - NIC 2 / NIC 16).</p>
         </div>
-
-        <button class="btn btn-outline-success" (click)="volverAAplicaciones()" style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px;">←</span> Volver a Aplicaciones
-        </button>
+        <button class="btn btn-outline-success" (click)="volverAAplicaciones()">← Volver a Aplicaciones</button>
     </div>
-        <!-- ========================================== -->
-        <!-- TAB 1: COLABORADOR - RECEPCIÓN Y UBICACIÓN -->
-        <!-- ========================================== -->
-        <div class="panel apilado" *ngIf="tabActivo === 1">
-            <h3>Registro de Ingreso y Asignación Física</h3>
 
-            <div class="datos" style="margin-bottom: 0;">
-            <div><span>Estado de Recepción</span><strong>Mercadería Verificada</strong></div>
-            <div><span>Almacén Destino</span><strong>CEDI / Tienda Local</strong></div>
-            <div><span>Responsable</span><strong>Colaborador Multifuncional</strong></div>
-            </div>
-
-            <form [formGroup]="ubicacionForm" (ngSubmit)="registrarUbicacion()" class="formulario-interno">
-
-            <!-- NUEVO: Trazabilidad de la Orden de Compra -->
-            <div class="fila-campos" style="margin-top: 0; margin-bottom: 16px;">
-                <div class="campo" style="max-width: 50%;">
-                <label>N° Orden de Compra (Documento Origen)<span class="requerido">*</span></label>
-                <input type="text" formControlName="ordenCompra" placeholder="Ej. OC-1050" style="text-transform: uppercase;">
-
-    <!-- ========================================== -->
-    <!-- TAB 1: COLABORADOR - RECEPCIÓN Y UBICACIÓN -->
-    <!-- ========================================== -->
+    <!-- TAB 1: Recepción y ubicación -->
     <div class="panel apilado" *ngIf="tabActivo === 1">
         <div class="titulo-fila" style="justify-content: space-between;">
             <h3>Registro de Parte de Ingreso a Almacén y Asignación Física</h3>
@@ -347,48 +314,6 @@
         </tbody>
         </table>
 
-        <div class="acciones" style="justify-content: flex-end; margin-top: 24px;">
-        <!-- NUEVO BOTÓN DE EXPORTACIÓN -->
-        <button class="btn btn-outline-success" (click)="exportarActaCSV()" style="margin-right: auto; border-color: var(--exito); color: var(--exito);">
-            📥 Exportar Acta a Excel (CSV)
-        </button>
-
-        <button class="btn btn-primary" (click)="validarDiferencias()">Generar Reporte de Ajuste de Inventario</button>
-            <thead>
-                <tr>
-                    <th>SKU</th>
-                    <th>DESCRIPCIÓN</th>
-                    <th class="num">COSTO PROMEDIO UNIT.</th>
-                    <th class="num">STOCK SISTEMA</th>
-                    <th style="width: 130px;">CONTEO FÍSICO</th>
-                    <th>DIFERENCIA</th>
-                    <th class="num">PÉRDIDA VALORIZADA (S/)</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr *ngFor="let item of auditoriaItems; let i = index">
-                    <td><strong>{{ item.sku }}</strong></td>
-                    <td>{{ item.descripcion }}</td>
-                    <td class="num">S/ {{ item.precio | number:'1.2-2' }}</td>
-                    <td class="num"><strong>{{ item.stockKardex }}</strong></td>
-                    <td>
-                        <input type="number" [(ngModel)]="item.conteoFisico" (input)="calcularDiferencia(i)" min="0" (keypress)="prevenirNegativos($event)">
-                    </td>
-                    <td>
-                        <span class="badge"
-                                [ngClass]="item.conteoFisico === null || item.conteoFisico === '' ? 'neutral' : (item.diferencia === 0 ? 'aprobada' : (item.diferencia < 0 ? 'rechazada' : 'cotizacion'))">
-                            {{ item.conteoFisico === null || item.conteoFisico === '' ? 'Pendiente' : (item.diferencia > 0 ? '+' : '') + item.diferencia }}
-                        </span>
-                    </td>
-                    <td class="num">
-                        <strong *ngIf="item.impacto < 0" style="color: var(--peligro);">
-                            S/ {{ item.impacto * -1 | number:'1.2-2' }}
-                        </strong>
-                        <span *ngIf="item.impacto === 0" style="color: var(--texto-secundario);">-</span>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
 
         <div class="acciones" style="justify-content: flex-end; margin-top: 24px; gap: 10px;">
             <button class="btn btn-outline-success" (click)="exportarActaCSV()" style="margin-right: auto; border-color: var(--exito); color: var(--exito);">
@@ -441,6 +366,7 @@
                 </button>
             </div>
         </div>
+    </div>
     </div>
 
     <!-- ====================================================================== -->
