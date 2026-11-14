@@ -1,7 +1,7 @@
 <div class="titulo">
   <p class="miga">Inventarios › Distribución</p>
-  <h2>Pedidos de reposición CEDI → Tiendas</h2>
-  <p class="bpmn">Registro, stock, picking, despacho y recepción. Los datos se consultan en el ERP.</p>
+  <h2>{{ tituloEtapa }}</h2>
+  <p class="bpmn">{{ descripcionEtapa }}</p>
   @if (etapa !== '') { <a routerLink="/inventarios/distribucion">Volver a pedidos</a> }
 </div>
 
@@ -54,7 +54,8 @@
 @if (etapa === '' || (!pedido && etapa !== 'pedidos/nuevo')) {
 <div class="tarjeta">
   <div class="barra">
-    <h3>Pedidos registrados</h3>
+    <h3>{{ etapa ? 'Pedidos para ' + tituloEtapa.toLowerCase() : 'Pedidos registrados' }}</h3>
+    @if (etapa === '') {
     <label class="campo">Estado
       <select [(ngModel)]="filtro">
         <option value="">Todos</option>
@@ -64,6 +65,7 @@
         <option value="EN_RUTA">En ruta</option><option value="ENTREGADO">Entregado</option>
       </select>
     </label>
+    }
     <button type="button" class="btn-secundario" (click)="refrescarLista()">Actualizar</button>
   </div>
   <div class="tabla-scroll"><table class="tabla">
@@ -73,7 +75,7 @@
         <tr><td>{{ p.numero }}</td><td>{{ p.fechaPedido }}</td><td>{{ p.almacenOrigen }}</td>
           <td>{{ p.almacenDestino }}</td><td>{{ p.cantidadItems }}</td><td>{{ p.estado.replaceAll('_', ' ') }}</td>
           <td><button type="button" class="accion" (click)="seleccionar(p.id)">Abrir</button></td></tr>
-      } @empty { <tr><td colspan="7">No hay pedidos para mostrar.</td></tr> }
+      } @empty { <tr><td colspan="7">{{ etapa ? 'No hay pedidos en esta etapa.' : 'No hay pedidos para mostrar.' }}</td></tr> }
     </tbody>
   </table></div>
 </div>
