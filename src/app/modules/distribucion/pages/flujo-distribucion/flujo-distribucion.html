@@ -1,8 +1,10 @@
 <div class="titulo">
+
   <p class="miga">Inventarios › Distribución</p>
   <h2>{{ tituloEtapa }}</h2>
   <p class="bpmn">{{ descripcionEtapa }}</p>
   @if (etapa !== '') { <a routerLink="/inventarios/distribucion">Volver a pedidos</a> }
+
 </div>
 
 @if (error) { <div class="mensaje error" role="alert">{{ error }}</div> }

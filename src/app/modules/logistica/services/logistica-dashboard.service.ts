@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { API_CONFIG } from '../../../core/config/api.config';
+
 
 export interface MovimientoSemanal {
   dia: string;
@@ -21,11 +23,13 @@ export interface DashboardKpisDto {
 })
 export class LogisticaDashboardService {
   // Ajusta el puerto si tu API corre en otro diferente (ej. 7119)
-  private apiUrl = 'https://localhost:7119/api/recepciones/dashboard-kpis';
+
+    private readonly url =
+      `${API_CONFIG.baseUrl}/recepciones/dashboard-kpis`;
 
   constructor(private http: HttpClient) {}
 
   obtenerKpis(): Observable<DashboardKpisDto> {
-    return this.http.get<DashboardKpisDto>(this.apiUrl);
+    return this.http.get<DashboardKpisDto>(this.url);
   }
 }
