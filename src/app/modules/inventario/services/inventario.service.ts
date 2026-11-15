@@ -22,7 +22,7 @@
 
     // Consulta las Órdenes de Compra o Recepciones registradas en la BD de Azure
     listarOrdenesYRecepcionesBD(): Observable<any[]> {
-        return this.http.get<any[]>(`${this.baseUrl}/compras/ordenes`);
+        return this.http.get<any[]>(`${this.baseUrl}/ordenes-compra`);
     }
 
     listarRecepcionesMercaderiaBD(): Observable<any[]> {
