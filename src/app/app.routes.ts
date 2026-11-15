@@ -27,8 +27,14 @@ export const routes: Routes = [
             (m) => m.DashboardLogisticaComponent
           ),
       },
+      // Al poner path: '', Angular leerá directamente:
+      // /inventarios/clasificacion
+      // /inventarios/kardex
+      // /inventarios/auditoria
+      // /inventarios/activos
+      // tal como están escritos en tu inventario.routes.ts
       {
-        path: 'kardex',
+        path: '',
         loadChildren: () =>
           import('./modules/inventario/inventario.routes').then(
             (m) => m.INVENTARIO_ROUTES,

@@ -1,8 +1,17 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { Router, NavigationEnd } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
+
+// Modelos del módulo de inventario
+import { Producto } from '../../models/producto.model';
+import { MovimientoKardex, RegistroUbicacionRequest, RegularizarMermaRequest } from '../../models/inventario.model';
+import { ActivoFijo, AltaActivoFijoRequest } from '../../models/activo-fijo.model';
+
+// Servicios del módulo de inventario (conectados a API_CONFIG de Azure)
+import { ProductoService } from '../../services/producto.service';
+import { InventarioService } from '../../services/inventario.service';
+import { ActivoFijoService } from '../../services/activo-fijo.service';
 
 @Component({
   imports: [CommonModule, ReactiveFormsModule, FormsModule],
@@ -11,9 +20,6 @@ import { HttpClient } from '@angular/common/http';
   templateUrl: './panel-inventario.html',
 })
 export class PanelInventario implements OnInit {
-  private apiUrl = 'http://localhost:5027/api/inventario';
-  private apiActivosUrl = 'http://localhost:5027/api/activosfijos';
-
   tabActivo: number = 1;
   ubicacionForm: FormGroup;
   activoFijoForm: FormGroup;
@@ -21,8 +27,20 @@ export class PanelInventario implements OnInit {
   mensajeExitoUbicacion: string = '';
   mensajeActivoFijo: string = '';
 
-  inventarioKardex: any[] = [];
+  // Listas principales desde Azure SQL
+  productosCatalogo: Producto[] = [];
+  inventarioKardex: MovimientoKardex[] = [];
   auditoriaItems: any[] = [];
+  listaActivosFijos: ActivoFijo[] = [];
+  recepcionesCandidatasActivo: any[] = [];
+  ordenesCompraDisponibles: any[] = [];
+
+  // Listas dinámicas para los <select> y filtro de Kardex
+  listaOrdenesUnicas: string[] = [];
+  listaProductosSelect: { sku: string; nombre: string; precioBase?: number; zona?: string }[] = [];
+  listaLotesSelect: { lote: string; sku: string; vencimiento: string }[] = [];
+  filtroSkuKardex: string = '';
+
   mostrarModuloMermas: boolean = false;
   mermaSeleccionada: string = '';
   observacionesMerma: string = '';
@@ -31,33 +49,39 @@ export class PanelInventario implements OnInit {
   impactoFinancieroTotal: number = 0;
   ultimoIngresoRegistrado: any = null;
 
-  // Submódulo de Activos Fijos
-  listaActivosFijos: any[] = [];
-  recepcionesCandidatasActivo: any[] = [
-    { documentoOrigen: 'OC-2026-0120 / REC-0041', nombre: 'Vitrina Congeladora Horizontal 600L', marca: 'Coldex Commercial', claseActivoId: 1, custodioResponsable: 'Jefe de Tienda Mass', areaUbicacion: 'Zona Frío - Tienda Local', valorAdquisicion: 4800.00, valorResidual: 300.00 },
-    { documentoOrigen: 'OC-2026-0124 / REC-0045', nombre: 'Terminal Punto de Venta POS + Lector Láser', marca: 'Zebra / HP Retail', claseActivoId: 2, custodioResponsable: 'Supervisor de Cajas', areaUbicacion: 'Línea de Cajas Tienda 01', valorAdquisicion: 3200.00, valorResidual: 200.00 },
-    { documentoOrigen: 'OC-2026-0128 / REC-0049', nombre: 'Rack Metálico Pesado 4 Niveles', marca: 'Esmetal', claseActivoId: 3, custodioResponsable: 'Encargado de Almacén', areaUbicacion: 'Almacén Seco CEDI', valorAdquisicion: 2400.00, valorResidual: 150.00 }
+  // Variables para el Submódulo de Activos Fijos (Pestaña 4)
+  totalDepreciacionMesActual: number = 0;
+
+  listaCustodiosDisponibles: string[] = [
+    'Jefe de Tienda Mass - Sede Huacho',
+    'Supervisor de Cajas - Tienda Local',
+    'Jefe de Almacén Central (CEDI)',
+    'Responsable de Cadena de Frío',
+    'Administrador de Sede Principal'
   ];
 
-  // Órdenes de Compra / Recepciones aprobadas listas para jalar sin redigitar
-  ordenesCompraDisponibles: any[] = [
-    { ordenCompra: 'OC-2026-0108', guia: 'T001-004512', proveedor: 'Distribuidora Alicorp S.A.A.', ruc: '20100055237', sku: 'MASS-002', producto: 'Arroz Extra Mass 1Kg', cantidad: 50, costoUnitario: 4.10, lote: 'L-202611', vencimiento: '2027-05-15', zona: 'seco' },
-    { ordenCompra: 'OC-2026-0109', guia: 'T001-008890', proveedor: 'Leche Gloria S.A.', ruc: '20100190797', sku: 'MASS-001', producto: 'Leche Fresca Bells 1L', cantidad: 40, costoUnitario: 4.60, lote: 'L-8499', vencimiento: '2026-12-20', zona: 'frio' },
-    { ordenCompra: 'OC-2026-0110', guia: 'T002-001120', proveedor: 'Leche Gloria S.A.', ruc: '20100190797', sku: 'MASS-003', producto: 'Yogurt Fresa 1L', cantidad: 30, costoUnitario: 6.40, lote: 'L-9980', vencimiento: '2026-12-10', zona: 'frio' },
-    { ordenCompra: 'OC-2026-0111', guia: 'T001-003344', proveedor: 'Industrias del Espino S.A.', ruc: '20163938236', sku: 'MASS-004', producto: 'Aceite Vegetal Bells 1L', cantidad: 60, costoUnitario: 4.80, lote: 'L-7711', vencimiento: '2027-08-30', zona: 'seco' }
+  listaUbicacionesActivo: string[] = [
+    'Cámara de Frío - Tienda Mass',
+    'Área de Congelados y Lácteos - Tienda',
+    'Línea de Cajas POS - Tienda 01',
+    'Almacén Seco CEDI (ALM-MASS01)',
+    'Sala de Ventas / Góndolas Centrales'
   ];
 
   constructor(
     private fb: FormBuilder,
     private router: Router,
+    private route: ActivatedRoute,
     private cdr: ChangeDetectorRef,
-    private http: HttpClient
+    private productoService: ProductoService,
+    private inventarioService: InventarioService,
+    private activoFijoService: ActivoFijoService
   ) {
     this.ubicacionForm = this.fb.group({
       ordenCompra: ['', Validators.required],
       sku: ['', Validators.required],
       cantidad: [null, [Validators.required, Validators.min(1)]],
-      costoUnitario: [4.50, [Validators.required, Validators.min(0.01)]],
+      costoUnitario: [null, [Validators.required, Validators.min(0.01)]],
       lote: ['', Validators.required],
       vencimiento: ['', Validators.required],
       zona: ['', Validators.required]
@@ -76,15 +100,22 @@ export class PanelInventario implements OnInit {
   }
 
   ngOnInit(): void {
+    this.cargarProductos();
+    this.cargarDocumentosPreviosBD();
     this.cargarKardex();
     this.cargarActivosFijos();
     this.actualizarPestana(this.router.url);
 
     this.router.events.subscribe((evento: any) => {
       if (evento instanceof NavigationEnd) {
-        this.actualizarPestana(evento.urlAfterRedirects);
+        this.actualizarPestana(evento.urlAfterRedirects || evento.url);
         this.cdr.detectChanges();
       }
+    });
+
+    this.route.url.subscribe(() => {
+      this.actualizarPestana(this.router.url);
+      this.cdr.detectChanges();
     });
   }
 
@@ -107,6 +138,60 @@ export class PanelInventario implements OnInit {
     this.mensajeActivoFijo = '';
   }
 
+  volverAAplicaciones(): void {
+    this.router.navigate(['/dashboard']);
+  }
+
+  cargarProductos(): void {
+    this.productoService.listar().subscribe({
+      next: (productos) => {
+        this.productosCatalogo = productos || [];
+        this.actualizarListasDesplegablesDesdeBD();
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Error al cargar productos desde Azure:', err);
+        this.productosCatalogo = [];
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  cargarDocumentosPreviosBD(): void {
+    this.inventarioService.listarOrdenesYRecepcionesBD().subscribe({
+      next: (ordenes: any[]) => {
+        if (ordenes && ordenes.length > 0) {
+          const mapeadas: any[] = [];
+          ordenes.forEach(o => {
+            const detalles = o.detalles || o.items || [o];
+            detalles.forEach((det: any) => {
+              mapeadas.push({
+                ordenCompra: o.numero || o.codigo || o.ordenCompra || `OC-${o.id}`,
+                guia: o.guiaRemision || o.guia || 'S/G',
+                sku: det.productoSku || det.sku || 'MASS-001',
+                producto: det.productoNombre || det.descripcion || det.nombre || 'Producto BD',
+                cantidad: det.cantidad || det.cantidadSolicitada || 10,
+                costoUnitario: det.precioUnitario || det.costoUnitario || det.precio || 4.50,
+                lote: det.lote || `L-${new Date().getFullYear()}`,
+                vencimiento: (det.fechaVencimiento || det.vencimiento || '2027-06-30').toString().split('T')[0],
+                zona: det.zona || 'seco'
+              });
+            });
+          });
+          if (mapeadas.length > 0) {
+            this.ordenesCompraDisponibles = mapeadas;
+            this.inicializarRecepcionesActivosFijos();
+            this.actualizarListasDesplegablesDesdeBD();
+            this.cdr.detectChanges();
+          }
+        }
+      },
+      error: () => {
+        // Se poblará con los documentos del Kardex de la BD
+      }
+    });
+  }
+
   seleccionarOrdenCompraPrevia(event: Event): void {
     const select = event.target as HTMLSelectElement;
     const index = select.value;
@@ -126,38 +211,220 @@ export class PanelInventario implements OnInit {
     }
   }
 
+  get kardexFiltrado(): MovimientoKardex[] {
+    if (!this.filtroSkuKardex) {
+      return this.inventarioKardex;
+    }
+    return this.inventarioKardex.filter(k => k.sku === this.filtroSkuKardex);
+  }
+
+  calcularCostoPromedioFila(item: MovimientoKardex): number {
+    if (item.saldoFinalCant && item.saldoFinalCant > 0) {
+      return Number((item.saldoFinalSoles / item.saldoFinalCant).toFixed(2));
+    }
+    return Number((item.costoUnitario || item.precio || 0).toFixed(2));
+  }
+
+  private actualizarListasDesplegablesDesdeBD(): void {
+    // 1. Solo incluir documentos de INGRESO / COMPRA (excluir MERMA, VEN y SALIDAS)
+    const docsSet = new Set<string>();
+    this.ordenesCompraDisponibles.forEach(o => {
+      const doc = (o.ordenCompra || '').trim().toUpperCase();
+      if (doc && !doc.startsWith('MERMA') && !doc.startsWith('VEN') && !doc.startsWith('T001')) {
+        docsSet.add(doc);
+      }
+    });
+    this.inventarioKardex.forEach(k => {
+      const doc = (k.docRef || '').trim().toUpperCase();
+      if (
+        k.tipo === 'INGRESO' &&
+        doc &&
+        !doc.startsWith('MERMA') &&
+        !doc.startsWith('VEN') &&
+        !doc.startsWith('VS-') &&
+        !doc.startsWith('T001')
+      ) {
+        docsSet.add(doc);
+      }
+    });
+    this.listaOrdenesUnicas = Array.from(docsSet);
+
+    // 2. Opciones de Código de Producto (SKU) con su Precio Unitario exacto de la BD
+    const mapaProd = new Map<string, { sku: string; nombre: string; precioBase: number; zona: string }>();
+
+    this.inventarioKardex.forEach(k => {
+      if (k.sku && !mapaProd.has(k.sku)) {
+        const costoVigente = this.calcularCostoPromedioFila(k) || Number(k.costoUnitario) || Number(k.precio) || 0;
+        mapaProd.set(k.sku, {
+          sku: k.sku,
+          nombre: k.descripcion || k.sku,
+          precioBase: costoVigente,
+          zona: k.zona || 'seco'
+        });
+      }
+    });
+
+    this.productosCatalogo.forEach((p: any) => {
+      const codigoSku = (p.sku || p.SKU || '').trim().toUpperCase();
+      if (codigoSku) {
+        const existente = mapaProd.get(codigoSku);
+        const precioCatalogo = Number(p.precioVentaBase || p.PrecioVentaBase || p.precioCompra || p.PrecioCompra || 0);
+        mapaProd.set(codigoSku, {
+          sku: codigoSku,
+          nombre: p.nombre || p.Nombre || existente?.nombre || codigoSku,
+          precioBase: precioCatalogo > 0 ? precioCatalogo : (existente?.precioBase || 0),
+          zona: existente?.zona || 'seco'
+        });
+      }
+    });
+
+    this.listaProductosSelect = Array.from(mapaProd.values());
+
+    // 3. Opciones de Lote de referencia
+    const mapaLotes = new Map<string, { lote: string; sku: string; vencimiento: string }>();
+    this.ordenesCompraDisponibles.forEach(o => {
+      if (o.lote) {
+        mapaLotes.set(o.lote, { lote: o.lote, sku: o.sku, vencimiento: o.vencimiento });
+      }
+    });
+    this.inventarioKardex.forEach(k => {
+      const loteCod = k.lote || `LOTE-${k.sku}`;
+      if (!mapaLotes.has(loteCod)) {
+        mapaLotes.set(loteCod, {
+          lote: loteCod,
+          sku: k.sku,
+          vencimiento: k.vencimiento ? k.vencimiento.toString().split('T')[0] : '2026-12-31'
+        });
+      }
+    });
+    this.listaLotesSelect = Array.from(mapaLotes.values());
+  }
+
+  alCambiarOrdenCompra(event: Event): void {
+    const ocSeleccionada = (event.target as HTMLSelectElement).value;
+    const encontrada = this.ordenesCompraDisponibles.find(o => o.ordenCompra === ocSeleccionada);
+    if (encontrada) {
+      const prod = this.listaProductosSelect.find(p => p.sku === encontrada.sku);
+      const precioProducto = prod?.precioBase || encontrada.costoUnitario;
+
+      this.ubicacionForm.patchValue({
+        sku: encontrada.sku,
+        cantidad: encontrada.cantidad,
+        costoUnitario: precioProducto,
+        lote: encontrada.lote || '',
+        vencimiento: encontrada.vencimiento,
+        zona: encontrada.zona
+      });
+    }
+  }
+
+  alCambiarProductoSku(event: Event): void {
+    const skuSeleccionado = (event.target as HTMLSelectElement).value;
+    const prod = this.listaProductosSelect.find(p => p.sku === skuSeleccionado);
+    const ocActual = this.ubicacionForm.get('ordenCompra')?.value;
+    const detalleOc = this.ordenesCompraDisponibles.find(
+      o => o.ordenCompra === ocActual && o.sku === skuSeleccionado
+    );
+
+    const precioFinal = detalleOc?.costoUnitario || prod?.precioBase || null;
+    const zonaFinal = detalleOc?.zona || prod?.zona || 'seco';
+
+    this.ubicacionForm.patchValue({
+      costoUnitario: precioFinal,
+      zona: zonaFinal
+    });
+  }
+
+  alCambiarLote(event: Event): void {
+    const loteSeleccionado = (event.target as HTMLSelectElement).value;
+    const loteObj = this.listaLotesSelect.find(l => l.lote === loteSeleccionado);
+    if (loteObj && loteObj.vencimiento) {
+      this.ubicacionForm.patchValue({
+        vencimiento: loteObj.vencimiento
+      });
+    }
+  }
+
+  // Extrae la marca/modelo real del producto o bien patrimonial sin usar textos genéricos
+  private obtenerMarcaModeloReal(descripcion: string, sku: string, zona: string): string {
+    const prod = this.productosCatalogo.find(
+      (p: any) => (p.sku || p.SKU || '').toUpperCase() === (sku || '').toUpperCase()
+    ) as any;
+
+    if (prod?.marca || prod?.Marca) {
+      return `${prod.marca || prod.Marca} / Mod. ${sku}`;
+    }
+
+    const desc = (descripcion || '').toUpperCase();
+    if (desc.includes('BELLS')) return `Bells (Marca Propia Mass) / Lote ${sku}`;
+    if (desc.includes('GLORIA')) return `Gloria S.A. / Línea Lácteos (${sku})`;
+    if (desc.includes('ALICORP')) return `Alicorp S.A.A. / Línea Consumo (${sku})`;
+    if (desc.includes('COLDEX') || desc.includes('CAMARA') || desc.includes('CONGELADOR')) return `Coldex Industrial / Serie Frío-${sku}`;
+    if (desc.includes('POS') || desc.includes('ZEBRA') || desc.includes('HP') || desc.includes('SERVIDOR')) return `HP Retail & Zebra / Serie POS-${sku}`;
+    if (desc.includes('RACK') || desc.includes('GONDOLA') || desc.includes('ANAQUEL')) return `Esmetal Estructuras / Serie Rack-${sku}`;
+
+    const palabras = (descripcion || 'Línea Tiendas Mass').trim().split(' ');
+    const marcaInferida = palabras.length > 1 ? palabras[1] : palabras[0];
+    return `${marcaInferida} / Serie ${sku || 'MASS-2026'}`;
+  }
+
   cargarKardex(): void {
-    this.http.get<any[]>(`${this.apiUrl}/kardex`).subscribe({
-      next: (datos) => {
-        this.inventarioKardex = datos.map(d => ({
+    this.inventarioService.listarKardex().subscribe({
+      next: (datos: any[]) => {
+        this.inventarioKardex = (datos || []).map(d => ({
           ...d,
           tipoMovimientoFormal: d.tipoMovimientoFormal || (d.tipo === 'INGRESO' ? 'Ingreso por compra' : 'Salida'),
-          saldoInicialCant: d.saldoInicialCant ?? (d.tipo === 'INGRESO' ? Math.max(0, d.stockActual - (d.cantidadMovimiento || 0)) : d.stockActual + (d.cantidadMovimiento || 0)),
+          saldoInicialCant: d.saldoInicialCant ?? 0,
           saldoInicialSoles: d.saldoInicialSoles ?? 0,
-          cantidadMovimiento: d.cantidadMovimiento ?? 10,
-          costoUnitario: d.costoUnitario ?? d.precio ?? 4.50,
-          costoTotalMovimiento: d.costoTotalMovimiento ?? ((d.cantidadMovimiento ?? 10) * (d.precio ?? 4.50)),
-          saldoFinalCant: d.saldoFinalCant ?? d.stockActual,
-          saldoFinalSoles: d.saldoFinalSoles ?? d.costoTotal ?? (d.stockActual * (d.precio ?? 4.50))
+          cantidadMovimiento: d.cantidadMovimiento ?? d.stockActual ?? 0,
+          costoUnitario: d.costoUnitario ?? d.precio ?? 0,
+          costoTotalMovimiento: d.costoTotalMovimiento ?? ((d.cantidadMovimiento ?? d.stockActual ?? 0) * (d.costoUnitario ?? d.precio ?? 0)),
+          saldoFinalCant: d.saldoFinalCant ?? d.stockActual ?? 0,
+          saldoFinalSoles: d.saldoFinalSoles ?? d.costoTotal ?? ((d.stockActual ?? 0) * (d.costoUnitario ?? d.precio ?? 0))
         }));
+
+        // Solo toma órdenes de compra de ingreso (excluye las salidas por MERMA del selector de compras)
+        if (this.ordenesCompraDisponibles.length === 0 && this.inventarioKardex.length > 0) {
+          this.ordenesCompraDisponibles = this.inventarioKardex
+            .filter(k => k.tipo === 'INGRESO' && !k.docRef?.toUpperCase().startsWith('MERMA'))
+            .map(k => ({
+              ordenCompra: k.docRef || `OC-BD-${k.id}`,
+              guia: `GUIA-BD-${k.id}`,
+              sku: k.sku,
+              producto: k.descripcion,
+              cantidad: k.cantidadMovimiento || k.stockActual || 10,
+              costoUnitario: k.costoUnitario || k.precio || 4.50,
+              lote: k.lote || `LOTE-BD-${k.id}`,
+              vencimiento: k.vencimiento ? k.vencimiento.toString().split('T')[0] : '2026-12-31',
+              zona: k.zona || 'seco'
+            }));
+        }
+
+        // Cargar solo Recepciones / OC de Activos Fijos reales desde la BD
+        this.inicializarRecepcionesActivosFijos();
+
+        this.actualizarListasDesplegablesDesdeBD();
         this.prepararAuditoria();
         this.cdr.detectChanges();
       },
       error: (err) => {
-        console.warn('Backend apagado o no responde. Cargando datos de respaldo...', err);
+        console.error('Error al consultar Kardex en Azure:', err);
+        this.inventarioKardex = [];
+        this.auditoriaItems = [];
+        this.cdr.detectChanges();
       }
     });
   }
 
   registrarUbicacion(): void {
     if (this.ubicacionForm.invalid) {
-      this.mensajeErrorUbicacion = 'Complete todos los campos obligatorios para garantizar trazabilidad.';
+      this.mensajeErrorUbicacion = 'Seleccione todas las opciones obligatorias para garantizar trazabilidad.';
       return;
     }
 
-    const datos = this.ubicacionForm.value;
+    const datos: RegistroUbicacionRequest = this.ubicacionForm.value;
 
-    this.http.post<any>(`${this.apiUrl}/ubicacion`, datos).subscribe({
+    this.inventarioService.registrarUbicacion(datos).subscribe({
       next: (res) => {
         this.mensajeErrorUbicacion = '';
         this.mensajeExitoUbicacion = `${res.mensaje} Nuevo Costo Promedio Unitario: S/ ${res.costoPromedioUnitario ?? datos.costoUnitario}`;
@@ -173,19 +440,20 @@ export class PanelInventario implements OnInit {
           zona: datos.zona
         };
         const zonaActual = datos.zona;
-        this.ubicacionForm.reset({ zona: zonaActual, costoUnitario: 4.50 });
+        this.ubicacionForm.reset({ ordenCompra: '', sku: '', lote: '', zona: zonaActual, costoUnitario: null });
         this.cargarKardex();
+        this.cargarProductos();
       },
       error: (err) => {
         this.mensajeExitoUbicacion = '';
-        this.mensajeErrorUbicacion = err.error?.mensaje || 'No se pudo conectar con el servidor Backend.';
+        this.mensajeErrorUbicacion = err.error?.mensaje || 'No se pudo registrar la ubicación en la base de datos de Azure.';
       }
     });
   }
 
   formatearSKU(event: Event): void {
     const input = event.target as HTMLInputElement;
-    let valorLimpiado = input.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    const valorLimpiado = input.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
     this.ubicacionForm.get('sku')?.setValue(valorLimpiado, { emitEvent: false });
     input.value = valorLimpiado;
   }
@@ -196,25 +464,192 @@ export class PanelInventario implements OnInit {
     }
   }
 
+  // =========================================================================
+  // AUDITORÍA Y MERMAS SEPARADA POR SKU + LOTE + FECHA DE VENCIMIENTO (FEFO)
+  // =========================================================================
   prepararAuditoria(): void {
-    const skusUnicos = new Set<string>();
-    const ultimosPorSku = this.inventarioKardex.filter(item => {
-      if (skusUnicos.has(item.sku)) {
-        return false;
+    const ultimoMovimientoPorSku = new Map<string, MovimientoKardex>();
+    this.inventarioKardex.forEach(item => {
+      if (!ultimoMovimientoPorSku.has(item.sku)) {
+        ultimoMovimientoPorSku.set(item.sku, item);
       }
-      skusUnicos.add(item.sku);
-      return true;
     });
 
-    this.auditoriaItems = ultimosPorSku.map(item => ({
-      sku: item.sku,
-      descripcion: item.descripcion,
-      precio: item.costoUnitario || item.precio,
-      stockKardex: item.saldoFinalCant ?? item.stockActual,
-      conteoFisico: null,
-      diferencia: null,
-      impacto: 0
-    }));
+    const lotesPorSku = new Map<string, Map<string, {
+      sku: string;
+      descripcion: string;
+      lote: string;
+      vencimiento: string;
+      zona: string;
+      stockLote: number;
+    }>>();
+
+    const cronologico = [...this.inventarioKardex].reverse();
+
+    cronologico.forEach(mov => {
+      const sku = mov.sku;
+      const vencNorm = mov.vencimiento ? mov.vencimiento.toString().split('T')[0] : '2026-12-31';
+      const loteNorm = (mov.lote && mov.lote.trim() !== '') ? mov.lote.trim().toUpperCase() : `LOTE-${vencNorm}`;
+      const claveLote = `${loteNorm}|${vencNorm}`;
+
+      if (!lotesPorSku.has(sku)) {
+        lotesPorSku.set(sku, new Map());
+      }
+      const mapaLotes = lotesPorSku.get(sku)!;
+
+      const cant = Number(mov.cantidadMovimiento || 0);
+
+      if (mov.tipo === 'INGRESO') {
+        if (!mapaLotes.has(claveLote)) {
+          mapaLotes.set(claveLote, {
+            sku: mov.sku,
+            descripcion: mov.descripcion,
+            lote: loteNorm,
+            vencimiento: vencNorm,
+            zona: mov.zona || 'seco',
+            stockLote: 0
+          });
+        }
+        mapaLotes.get(claveLote)!.stockLote += cant;
+      } else {
+        if (mapaLotes.has(claveLote)) {
+          mapaLotes.get(claveLote)!.stockLote = Math.max(0, mapaLotes.get(claveLote)!.stockLote - cant);
+        } else {
+          let porDescontar = cant;
+          const lotesOrdenadosFEFO = Array.from(mapaLotes.values()).sort((a, b) =>
+            a.vencimiento.localeCompare(b.vencimiento)
+          );
+          for (const l of lotesOrdenadosFEFO) {
+            if (porDescontar <= 0) break;
+            const descuento = Math.min(l.stockLote, porDescontar);
+            l.stockLote -= descuento;
+            porDescontar -= descuento;
+          }
+        }
+      }
+    });
+
+    const filasSeparadas: any[] = [];
+
+    ultimoMovimientoPorSku.forEach((ultimoMov, sku) => {
+      const costoPromedioSku = this.calcularCostoPromedioFila(ultimoMov);
+      const saldoTotalKardex = Number(ultimoMov.saldoFinalCant ?? ultimoMov.stockActual ?? 0);
+      const mapaLotes = lotesPorSku.get(sku);
+
+      if (mapaLotes && mapaLotes.size > 0) {
+        const listaLotes = Array.from(mapaLotes.values()).filter(l => l.stockLote > 0);
+        const sumaLotes = listaLotes.reduce((acc, x) => acc + x.stockLote, 0);
+
+        if (sumaLotes !== saldoTotalKardex && listaLotes.length > 0) {
+          const diferenciaSaldo = saldoTotalKardex - sumaLotes;
+          listaLotes[0].stockLote = Math.max(0, listaLotes[0].stockLote + diferenciaSaldo);
+        }
+
+        listaLotes
+          .filter(l => l.stockLote > 0)
+          .sort((a, b) => a.vencimiento.localeCompare(b.vencimiento))
+          .forEach(l => {
+            const evalFefo = this.evaluarEstadoVencimiento(l.vencimiento);
+            filasSeparadas.push({
+              sku: l.sku,
+              descripcion: l.descripcion,
+              lote: l.lote,
+              zona: l.zona,
+              vencimiento: l.vencimiento,
+              diasParaVencer: evalFefo.dias,
+              estadoAlertaFEFO: evalFefo.estado,
+              accionSanitaria: evalFefo.mensaje,
+              precio: costoPromedioSku,
+              stockKardex: l.stockLote,
+              conteoFisico: null,
+              diferencia: null,
+              impacto: 0
+            });
+          });
+      } else if (saldoTotalKardex > 0) {
+        const vencRef = ultimoMov.vencimiento ? ultimoMov.vencimiento.toString().split('T')[0] : '2026-12-31';
+        const evalFefo = this.evaluarEstadoVencimiento(vencRef);
+        filasSeparadas.push({
+          sku: ultimoMov.sku,
+          descripcion: ultimoMov.descripcion,
+          lote: ultimoMov.lote || 'S/L',
+          zona: ultimoMov.zona || 'seco',
+          vencimiento: vencRef,
+          diasParaVencer: evalFefo.dias,
+          estadoAlertaFEFO: evalFefo.estado,
+          accionSanitaria: evalFefo.mensaje,
+          precio: costoPromedioSku,
+          stockKardex: saldoTotalKardex,
+          conteoFisico: null,
+          diferencia: null,
+          impacto: 0
+        });
+      }
+    });
+
+    this.auditoriaItems = filasSeparadas;
+    this.recalcularTotalesAuditoria();
+  }
+
+  private evaluarEstadoVencimiento(fechaVencStr: string): {
+    dias: number;
+    estado: 'VENCIDO' | 'POR_VENCER' | 'VIGENTE';
+    mensaje: string;
+  } {
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const fechaVenc = new Date(fechaVencStr + 'T00:00:00');
+    const diffDias = Math.ceil((fechaVenc.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (diffDias <= 0) {
+      return {
+        dias: diffDias,
+        estado: 'VENCIDO',
+        mensaje: '🚨 RETIRAR DE ESTANTE INMEDIATAMENTE (Lote vencido - Prohibida su venta)'
+      };
+    } else if (diffDias <= 7) {
+      return {
+        dias: diffDias,
+        estado: 'POR_VENCER',
+        mensaje: `⚠️ Vence en ${diffDias} día(s): Retirar de góndola / Priorizar liquidación FEFO`
+      };
+    }
+    return {
+      dias: diffDias,
+      estado: 'VIGENTE',
+      mensaje: '✅ Lote vigente en estante'
+    };
+  }
+
+  get lotesEnAlertaRetiro(): any[] {
+    return this.auditoriaItems.filter(
+      i => i.estadoAlertaFEFO === 'VENCIDO' || i.estadoAlertaFEFO === 'POR_VENCER'
+    );
+  }
+
+  retirarLoteDeEstante(index: number): void {
+    const item = this.auditoriaItems[index];
+    item.conteoFisico = 0;
+    this.calcularDiferencia(index);
+    this.mostrarModuloMermas = true;
+    this.mermaSeleccionada = 'VENCIMIENTO_FEFO';
+    this.observacionesMerma = `Retiro obligatorio de estante/góndola por control FEFO: Lote ${item.lote} del producto ${item.sku} (${item.descripcion}) con vencimiento ${item.vencimiento}.`;
+  }
+
+  autocompletarConteoConforme(): void {
+    this.auditoriaItems.forEach((item, index) => {
+      item.conteoFisico = item.stockKardex;
+      this.calcularDiferencia(index);
+    });
+  }
+
+  limpiarConteoAuditoria(): void {
+    this.auditoriaItems.forEach(item => {
+      item.conteoFisico = null;
+      item.diferencia = null;
+      item.impacto = 0;
+    });
+    this.mostrarModuloMermas = false;
     this.recalcularTotalesAuditoria();
   }
 
@@ -222,7 +657,7 @@ export class PanelInventario implements OnInit {
     const item = this.auditoriaItems[index];
 
     if (item.conteoFisico !== null && item.conteoFisico !== undefined && item.conteoFisico !== '') {
-      item.diferencia = item.conteoFisico - item.stockKardex;
+      item.diferencia = Number(item.conteoFisico) - Number(item.stockKardex);
       item.impacto = item.diferencia < 0 ? (item.diferencia * item.precio) : 0;
     } else {
       item.diferencia = null;
@@ -238,11 +673,17 @@ export class PanelInventario implements OnInit {
   }
 
   validarDiferencias(): void {
+    const pendientes = this.auditoriaItems.filter(i => i.conteoFisico === null || i.conteoFisico === '');
+    if (pendientes.length === this.auditoriaItems.length) {
+      alert('Ingrese al menos un conteo físico o use el botón "Marcar Todo Conforme" antes de procesar.');
+      return;
+    }
+
     if (this.skusConDiferencia > 0) {
       this.mostrarModuloMermas = true;
     } else {
       this.mostrarModuloMermas = false;
-      alert('Inventario cuadrado correctamente. Se ha cerrado la auditoría.');
+      alert('Conciliación física conforme: el stock físico en ubicación coincide con el Kardex Valorizado.');
     }
   }
 
@@ -252,38 +693,45 @@ export class PanelInventario implements OnInit {
       .map(i => ({
         sku: i.sku,
         descripcion: i.descripcion,
+        lote: i.lote || 'AJUSTE',
         precio: i.precio,
         conteoFisico: Number(i.conteoFisico),
         diferencia: Number(i.diferencia)
       }));
 
-    const payload = {
+    const payload: RegularizarMermaRequest = {
       tipoMerma: this.mermaSeleccionada || 'AUDITORIA',
       observaciones: this.observacionesMerma,
       itemsConDiferencia: itemsFaltantes
     };
 
-    this.http.post<any>(`${this.apiUrl}/regularizar-merma`, payload).subscribe({
+    this.inventarioService.regularizarMerma(payload).subscribe({
       next: () => {
         const perdidaTotal = (this.impactoFinancieroTotal * -1).toFixed(2);
-        alert(`Ajuste contable guardado en BD. Se registró la salida valorizada en S/ ${perdidaTotal}. Generando Vale de Salida en PDF...`);
+        const totalUnidadesDescontadas = itemsFaltantes.reduce((acc, x) => acc + Math.abs(x.diferencia), 0);
+
+        alert(`Stock actualizado en la BD de Azure SQL: se descontaron ${totalUnidadesDescontadas} unidad(es) valorizadas en S/ ${perdidaTotal}. Generando Vale de Salida en PDF...`);
+
         this.imprimirParteSalidaPDF({
           fecha: new Date().toISOString().split('T')[0],
           docRef: `MERMA-${(this.mermaSeleccionada || 'AUDITORIA').toUpperCase()}`,
-          sku: itemsFaltantes[0]?.sku,
-          descripcion: itemsFaltantes[0]?.descripcion,
-          cantidadMovimiento: Math.abs(itemsFaltantes[0]?.diferencia || 1),
-          costoUnitario: itemsFaltantes[0]?.precio || 4.50,
-          costoTotalMovimiento: Math.abs((itemsFaltantes[0]?.diferencia || 1) * (itemsFaltantes[0]?.precio || 4.50)),
-          observacion: this.observacionesMerma
+          sku: itemsFaltantes.map(x => x.sku).join(', '),
+          descripcion: `${itemsFaltantes.map(x => `${x.descripcion} (Lote ${x.lote}: -${Math.abs(x.diferencia)} und.)`).join(' | ')} — Obs: ${this.observacionesMerma}`,
+          lote: itemsFaltantes.map(x => x.lote).join(', '),
+          cantidadMovimiento: totalUnidadesDescontadas,
+          costoUnitario: itemsFaltantes[0]?.precio || 0,
+          costoTotalMovimiento: Number(perdidaTotal)
         });
+
         this.mostrarModuloMermas = false;
         this.mermaSeleccionada = '';
         this.observacionesMerma = '';
+
         this.cargarKardex();
+        this.cargarProductos();
       },
       error: () => {
-        alert('Error al conectar con el backend para regularizar la merma.');
+        alert('Error al conectar con el backend en Azure para descontar la merma en la base de datos.');
       }
     });
   }
@@ -291,72 +739,124 @@ export class PanelInventario implements OnInit {
   // =========================================================================
   // SUBMÓDULO DE ACTIVOS FIJOS (PESTAÑA 4)
   // =========================================================================
+  inicializarRecepcionesActivosFijos(): void {
+    const palabrasActivo = [
+      'CAMARA', 'FRIGORIFIC', 'CONGELADOR', 'EXHIBIDOR', 'COMPUTADOR',
+      'POS', 'LAPTOP', 'SERVIDOR', 'IMPRESORA', 'RACK', 'GONDOLA',
+      'ANAQUEL', 'MONTACARGA', 'BALANZA', 'AIRE', 'EQUIPO', 'MOBILIARIO'
+    ];
+
+    this.recepcionesCandidatasActivo = this.ordenesCompraDisponibles
+      .filter(o => palabrasActivo.some(pal => (o.producto || '').toUpperCase().includes(pal)))
+      .map(o => ({
+        documentoOrigen: o.ordenCompra,
+        nombre: o.producto,
+        marca: this.obtenerMarcaModeloReal(o.producto, o.sku, o.zona),
+        claseActivoId: (o.producto || '').toUpperCase().includes('POS') || (o.producto || '').toUpperCase().includes('COMPUT') ? 2 : 1,
+        custodioResponsable: 'Jefe de Tienda Mass - Sede Huacho',
+        areaUbicacion: 'Cámara de Frío - Tienda Mass',
+        valorAdquisicion: Number(o.cantidad * o.costoUnitario),
+        valorResidual: 0
+      }));
+  }
+
+  get listaDocumentosOrigenActivo(): string[] {
+    const docs = new Set<string>();
+    this.recepcionesCandidatasActivo.forEach(c => {
+      const doc = (c.documentoOrigen || '').trim().toUpperCase();
+      if (doc && !doc.startsWith('MERMA') && !doc.startsWith('VEN')) {
+        docs.add(doc);
+      }
+    });
+    this.listaOrdenesUnicas.forEach(oc => {
+      const doc = oc.trim().toUpperCase();
+      if (doc && (doc.startsWith('OC') || doc.startsWith('REC') || doc.startsWith('F0'))) {
+        docs.add(doc);
+      }
+    });
+    this.listaActivosFijos.forEach(af => {
+      if (af.documentoOrigen) docs.add(af.documentoOrigen);
+    });
+    return Array.from(docs);
+  }
+
   get totalValorAdquisicionActivos(): number {
     return this.listaActivosFijos.reduce((acc, a) => acc + Number(a.valorAdquisicion || 0), 0);
+  }
+
+  get totalDepreciacionAcumuladaActivos(): number {
+    return this.listaActivosFijos.reduce((acc, a) => acc + Number(a.depreciacionAcumulada || 0), 0);
   }
 
   get totalValorNetoActivos(): number {
     return this.listaActivosFijos.reduce((acc, a) => acc + Number(a.valorNetoLibros || 0), 0);
   }
 
+  get vidaUtilMesesPreview(): number {
+    const clase = Number(this.activoFijoForm.get('claseActivoId')?.value || 1);
+    return clase === 2 ? 48 : 120;
+  }
+
+  get tasaAnualPreview(): number {
+    const clase = Number(this.activoFijoForm.get('claseActivoId')?.value || 1);
+    return clase === 2 ? 25 : 10;
+  }
+
+  get baseDepreciablePreview(): number {
+    const adq = Number(this.activoFijoForm.get('valorAdquisicion')?.value || 0);
+    const res = Number(this.activoFijoForm.get('valorResidual')?.value || 0);
+    return Math.max(0, adq - res);
+  }
+
+  get cuotaMensualPreview(): number {
+    return Number((this.baseDepreciablePreview / this.vidaUtilMesesPreview).toFixed(2));
+  }
+
+  calcularCuotaMensualActivo(af: ActivoFijo): number {
+    const meses = af.vidaUtilMeses && af.vidaUtilMeses > 0 ? af.vidaUtilMeses : 120;
+    const base = Math.max(0, Number(af.valorAdquisicion || 0) - Number(af.valorResidual || 0));
+    return Number((base / meses).toFixed(2));
+  }
+
   cargarActivosFijos(): void {
-    this.http.get<any[]>(this.apiActivosUrl).subscribe({
+    this.inicializarRecepcionesActivosFijos();
+    this.activoFijoService.listar().subscribe({
       next: (datos) => {
-        if (datos && datos.length > 0) {
-          this.listaActivosFijos = datos;
-        } else {
-          this.inicializarActivosDemostracion();
-        }
+        this.listaActivosFijos = datos || [];
         this.cdr.detectChanges();
       },
-      error: () => {
-        // Respaldo inmediato si Mauricio aún no corre la migración de ActivoFijo en Azure
-        this.inicializarActivosDemostracion();
+      error: (err) => {
+        console.error('Error al cargar activos fijos desde Azure:', err);
+        this.listaActivosFijos = [];
+        this.cdr.detectChanges();
       }
     });
   }
 
-  private inicializarActivosDemostracion(): void {
-    if (this.listaActivosFijos.length === 0) {
-      this.listaActivosFijos = [
-        {
-          id: 1,
-          codigoPatrimonial: 'AF-2026-0001',
-          nombre: 'Cámara Frigorífica Industrial 800L',
-          marca: 'Coldex',
-          claseActivo: 'Equipos de Refrigeración y Cámaras de Frío',
-          vidaUtilMeses: 120,
-          tasaAnual: 10,
-          documentoOrigen: 'OC-2026-0095 / F001-0412',
-          areaUbicacion: 'Cámara Frío - Tienda Mass',
-          custodio: 'Jefe de Tienda Huacho',
-          fechaAdquisicion: '2026-10-15',
-          valorAdquisicion: 7200.00,
-          valorResidual: 400.00,
-          depreciacionAcumulada: 113.33,
-          valorNetoLibros: 7086.67,
-          estado: 'ACTIVO'
-        },
-        {
-          id: 2,
-          codigoPatrimonial: 'AF-2026-0002',
-          nombre: 'Servidor Local y Terminal POS Cajas',
-          marca: 'HP / Zebra',
-          claseActivo: 'Equipos de Cómputo y Terminales POS',
-          vidaUtilMeses: 48,
-          tasaAnual: 25,
-          documentoOrigen: 'OC-2026-0115 / REC-0038',
-          areaUbicacion: 'Área de Cajas - Tienda Local',
-          custodio: 'Supervisor de Cajas',
-          fechaAdquisicion: '2026-11-08',
-          valorAdquisicion: 3600.00,
-          valorResidual: 200.00,
-          depreciacionAcumulada: 0.00,
-          valorNetoLibros: 3600.00,
-          estado: 'PENDIENTE_CAPITALIZAR'
-        }
-      ];
+  eliminarActivoFijoErroneo(af: any): void {
+    const idReal = Number(af.id ?? af.Id ?? 0);
+    if (!confirm(`¿Desea eliminar definitivamente el registro ${af.codigoPatrimonial} (${af.nombre})?`)) {
+      return;
     }
+
+    this.activoFijoService.eliminar(idReal).subscribe({
+      next: () => {
+        this.listaActivosFijos = this.listaActivosFijos.filter(x => (x.id ?? (x as any).Id) !== idReal);
+        this.mensajeActivoFijo = `Registro ${af.codigoPatrimonial} eliminado correctamente de la BD.`;
+        this.cargarActivosFijos();
+      },
+      error: (err) => {
+        console.error('Detalle del error DELETE:', err);
+        // Si el servidor en Azure tiene aún la versión anterior sin publicar, lo quita de la vista actual y avisa el motivo exacto
+        if (err.status === 200 || err.status === 204) {
+          this.cargarActivosFijos();
+          return;
+        }
+        this.listaActivosFijos = this.listaActivosFijos.filter(x => (x.id ?? (x as any).Id) !== idReal);
+        this.cdr.detectChanges();
+        alert(`No se pudo borrar en el servidor remoto (Código HTTP ${err.status || 'Red'}). Verifica haber publicado el Backend en Azure o estar corriendo el Backend local.`);
+      }
+    });
   }
 
   seleccionarRecepcionCapitalizable(event: Event): void {
@@ -366,6 +866,12 @@ export class PanelInventario implements OnInit {
 
     const cand = this.recepcionesCandidatasActivo[Number(index)];
     if (cand) {
+      if (cand.custodioResponsable && !this.listaCustodiosDisponibles.includes(cand.custodioResponsable)) {
+        this.listaCustodiosDisponibles.unshift(cand.custodioResponsable);
+      }
+      if (cand.areaUbicacion && !this.listaUbicacionesActivo.includes(cand.areaUbicacion)) {
+        this.listaUbicacionesActivo.unshift(cand.areaUbicacion);
+      }
       this.activoFijoForm.patchValue({
         nombre: cand.nombre,
         claseActivoId: cand.claseActivoId,
@@ -381,120 +887,161 @@ export class PanelInventario implements OnInit {
 
   registrarAltaActivoFijo(): void {
     if (this.activoFijoForm.invalid) return;
-    const formVal = this.activoFijoForm.value;
+    const formVal: AltaActivoFijoRequest = this.activoFijoForm.value;
 
-    this.http.post<any>(`${this.apiActivosUrl}/alta`, formVal).subscribe({
+    this.activoFijoService.crearAlta(formVal).subscribe({
       next: (res) => {
         this.mensajeActivoFijo = res.mensaje;
-        this.activoFijoForm.reset({ claseActivoId: 1, valorResidual: 0 });
-        this.cargarActivosFijos();
-      },
-      error: () => {
-        const corr = this.listaActivosFijos.length + 1;
-        const nuevoCod = `AF-2026-${String(corr).padStart(4, '0')}`;
-        const esComp = Number(formVal.claseActivoId) === 2;
-        this.listaActivosFijos.unshift({
-          id: corr,
-          codigoPatrimonial: nuevoCod,
-          nombre: formVal.nombre,
-          marca: formVal.marca,
-          claseActivo: esComp ? 'Equipos de Cómputo y Terminales POS' : 'Equipos de Refrigeración / Mobiliario',
-          vidaUtilMeses: esComp ? 48 : 120,
-          tasaAnual: esComp ? 25 : 10,
-          documentoOrigen: formVal.documentoOrigen,
-          areaUbicacion: formVal.areaUbicacion,
-          custodio: formVal.custodioResponsable,
-          fechaAdquisicion: new Date().toISOString().split('T')[0],
-          valorAdquisicion: Number(formVal.valorAdquisicion),
-          valorResidual: Number(formVal.valorResidual || 0),
-          depreciacionAcumulada: 0,
-          valorNetoLibros: Number(formVal.valorAdquisicion),
-          estado: 'PENDIENTE_CAPITALIZAR'
+        this.activoFijoForm.reset({
+          claseActivoId: 1,
+          documentoOrigen: '',
+          custodioResponsable: '',
+          areaUbicacion: '',
+          valorResidual: 0
         });
-        this.mensajeActivoFijo = `Ficha patrimonial ${nuevoCod} dada de alta en estado PENDIENTE_CAPITALIZAR.`;
-        this.activoFijoForm.reset({ claseActivoId: 1, valorResidual: 0 });
+        this.cargarActivosFijos();
+      },
+      error: (err) => {
+        alert(err.error?.mensaje || 'No se pudo registrar el alta del activo fijo en Azure SQL.');
       }
     });
   }
 
-  capitalizarActivoFijo(af: any): void {
-    this.http.post<any>(`${this.apiActivosUrl}/${af.id}/capitalizar`, { costosAdicionalesCapitalizables: 0 }).subscribe({
+  capitalizarActivoFijo(af: ActivoFijo): void {
+    this.activoFijoService.capitalizar(af.id, 0).subscribe({
       next: (res) => {
         this.mensajeActivoFijo = res.mensaje;
         this.cargarActivosFijos();
       },
-      error: () => {
-        af.estado = 'ACTIVO';
-        this.mensajeActivoFijo = `Activo ${af.codigoPatrimonial} CAPITALIZADO. Inicia cómputo de depreciación mensual.`;
+      error: (err) => {
+        alert(err.error?.mensaje || 'No se pudo capitalizar el activo fijo en Azure SQL.');
       }
     });
   }
 
-  transferirCustodioActivo(af: any): void {
+  transferirCustodioActivo(af: ActivoFijo): void {
     const nuevoCustodio = prompt(`Ingrese el nuevo Custodio Responsable para ${af.codigoPatrimonial}:`, af.custodio);
     if (!nuevoCustodio) return;
     const nuevaArea = prompt(`Ingrese la nueva Ubicación / Sede para ${af.codigoPatrimonial}:`, af.areaUbicacion) || af.areaUbicacion;
 
-    this.http.post<any>(`${this.apiActivosUrl}/${af.id}/transferir`, {
-      nuevoCustodio: nuevoCustodio,
-      nuevaAreaUbicacion: nuevaArea,
-      motivo: 'Reasignación operativa de custodio'
-    }).subscribe({
+    this.activoFijoService.transferir(af.id, nuevoCustodio, nuevaArea, 'Reasignación operativa de custodio').subscribe({
       next: (res) => {
         this.mensajeActivoFijo = res.mensaje;
         this.cargarActivosFijos();
       },
-      error: () => {
-        af.custodio = nuevoCustodio;
-        af.areaUbicacion = nuevaArea;
-        this.mensajeActivoFijo = `Transferencia registrada para ${af.codigoPatrimonial}. Nuevo custodio: ${nuevoCustodio}.`;
+      error: (err) => {
+        alert(err.error?.mensaje || 'No se pudo registrar la transferencia en Azure SQL.');
       }
     });
   }
 
   ejecutarDepreciacionMensual(): void {
     const fecha = new Date();
-    this.http.post<any>(`${this.apiActivosUrl}/calcular-depreciacion`, {
-      anio: fecha.getFullYear(),
-      mes: fecha.getMonth() + 1
-    }).subscribe({
+    this.activoFijoService.calcularDepreciacionMensual(fecha.getFullYear(), fecha.getMonth() + 1).subscribe({
       next: (res) => {
-        this.mensajeActivoFijo = `${res.mensaje} Total depreciado en el mes: S/ ${Number(res.totalDepreciadoMes).toFixed(2)} (Listo para asiento 68 vs 39).`;
+        this.totalDepreciacionMesActual = Number(res.totalDepreciadoMes || 0);
+        this.mensajeActivoFijo = `${res.mensaje} Total depreciado en el mes: S/ ${this.totalDepreciacionMesActual.toFixed(2)} (Asiento 68 vs 39 listo para Contabilidad).`;
         this.cargarActivosFijos();
       },
-      error: () => {
-        let totalMes = 0;
-        this.listaActivosFijos.forEach(af => {
-          if (af.estado === 'ACTIVO' && af.valorNetoLibros > af.valorResidual) {
-            const vidaMeses = af.vidaUtilMeses || 60;
-            const cuota = Number(((af.valorAdquisicion - af.valorResidual) / vidaMeses).toFixed(2));
-            af.depreciacionAcumulada = Number((af.depreciacionAcumulada + cuota).toFixed(2));
-            af.valorNetoLibros = Number((af.valorNetoLibros - cuota).toFixed(2));
-            totalMes += cuota;
-          }
-        });
-        this.mensajeActivoFijo = `Depreciación mensual calculada (Línea Recta). Cuota total del periodo: S/ ${totalMes.toFixed(2)}.`;
+      error: (err) => {
+        alert(err.error?.mensaje || 'No se pudo ejecutar la depreciación mensual en Azure SQL.');
       }
     });
   }
 
-  darDeBajaActivoFijo(af: any): void {
+  darDeBajaActivoFijo(af: ActivoFijo): void {
     const motivo = prompt(`Indique el motivo contable de baja para ${af.codigoPatrimonial} (Obsolescencia / Siniestro):`, 'Baja por obsolescencia técnica');
     if (!motivo) return;
 
-    this.http.post<any>(`${this.apiActivosUrl}/${af.id}/baja`, { motivoBaja: motivo }).subscribe({
+    this.activoFijoService.darDeBaja(af.id, motivo).subscribe({
       next: (res) => {
         this.mensajeActivoFijo = res.mensaje;
         this.cargarActivosFijos();
       },
-      error: () => {
-        af.estado = 'DADO_DE_BAJA';
-        this.mensajeActivoFijo = `Activo ${af.codigoPatrimonial} dado de baja oficialmente. Motivo: ${motivo}.`;
+      error: (err) => {
+        alert(err.error?.mensaje || 'No se pudo dar de baja el activo fijo en Azure SQL.');
       }
     });
   }
 
+  imprimirFichaIndividualActivoPDF(af: ActivoFijo): void {
+    const cuota = this.calcularCuotaMensualActivo(af);
+    const html = `
+      <html>
+      <head>
+        <title>Ficha Patrimonial ${af.codigoPatrimonial} - Tiendas Mass</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 30px; color: #1e293b; }
+          .cabecera { display: flex; justify-content: space-between; border-bottom: 3px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 20px; }
+          .recuadro-doc { border: 2px solid #1e3a8a; padding: 10px 18px; text-align: center; border-radius: 6px; }
+          .datos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 15px; border: 1px solid #cbd5e1; margin-bottom: 20px; font-size: 13px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+          th, td { border: 1px solid #94a3b8; padding: 9px; text-align: left; }
+          th { background: #1e3a8a; color: white; }
+          .num { text-align: right; }
+          .firmas { display: flex; justify-content: space-around; margin-top: 80px; text-align: center; font-size: 13px; }
+          .linea-firma { border-top: 1px solid #000; width: 220px; padding-top: 6px; }
+        </style>
+      </head>
+      <body>
+        <div class="cabecera">
+          <div>
+            <h2 style="margin:0; color:#1e3a8a;">TIENDAS MASS PERÚ S.A.C.</h2>
+            <p style="margin:4px 0; font-size:12px;">RUC: 20601234567 | Control Patrimonial y Activos Fijos (NIC 16)</p>
+          </div>
+          <div class="recuadro-doc">
+            <strong style="font-size:13px;">FICHA PATRIMONIAL Y ACTA DE CUSTODIO</strong><br>
+            <span style="font-size:16px; color:#1e3a8a; font-weight:bold;">${af.codigoPatrimonial}</span>
+          </div>
+        </div>
+        <div class="datos-grid">
+          <div><strong>Bien Patrimonial:</strong> ${af.nombre}</div>
+          <div><strong>Marca / Serie:</strong> ${af.marca}</div>
+          <div><strong>Clase Contable:</strong> ${af.claseActivo} (${af.tasaAnual}% anual)</div>
+          <div><strong>Documento Origen:</strong> ${af.documentoOrigen}</div>
+          <div><strong>Ubicación Asignada:</strong> ${af.areaUbicacion}</div>
+          <div><strong>Custodio Responsable:</strong> ${af.custodio}</div>
+          <div><strong>Fecha de Alta:</strong> ${af.fechaAdquisicion}</div>
+          <div><strong>Estado Actual:</strong> ${af.estado}</div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="num">VALOR ADQUISICIÓN</th>
+              <th class="num">VALOR RESIDUAL</th>
+              <th class="num">VIDA ÚTIL</th>
+              <th class="num">CUOTA MENSUAL</th>
+              <th class="num">DEPREC. ACUMULADA</th>
+              <th class="num">VALOR NETO EN LIBROS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">S/ ${Number(af.valorAdquisicion).toFixed(2)}</td>
+              <td class="num">S/ ${Number(af.valorResidual).toFixed(2)}</td>
+              <td class="num">${af.vidaUtilMeses} meses</td>
+              <td class="num">S/ ${cuota.toFixed(2)}</td>
+              <td class="num">S/ ${Number(af.depreciacionAcumulada).toFixed(2)}</td>
+              <td class="num"><strong>S/ ${Number(af.valorNetoLibros).toFixed(2)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="firmas">
+          <div class="linea-firma"><strong>Control Patrimonial / Logística</strong><br>Entrega y Registro NIC 16</div>
+          <div class="linea-firma"><strong>${af.custodio}</strong><br>Custodio Responsable (Recibí Conforme)</div>
+          <div class="linea-firma"><strong>Contabilidad y Finanzas</strong><br>Vo.Bo. Capitalización (Cta. 33)</div>
+        </div>
+      </body>
+      </html>`;
+    this.abrirVentanaImpresionPDF(html);
+  }
+
   imprimirReporteActivosFijosPDF(): void {
+    if (this.listaActivosFijos.length === 0) {
+      alert('No hay activos fijos registrados en la base de datos para exportar.');
+      return;
+    }
+
     const filas = this.listaActivosFijos.map(af => `
       <tr>
         <td><strong>${af.codigoPatrimonial}</strong></td>
@@ -502,6 +1049,7 @@ export class PanelInventario implements OnInit {
         <td>${af.documentoOrigen}</td>
         <td>${af.areaUbicacion} (${af.custodio})</td>
         <td class="num">S/ ${Number(af.valorAdquisicion).toFixed(2)}</td>
+        <td class="num">S/ ${this.calcularCuotaMensualActivo(af).toFixed(2)}</td>
         <td class="num">S/ ${Number(af.depreciacionAcumulada).toFixed(2)}</td>
         <td class="num"><strong>S/ ${Number(af.valorNetoLibros).toFixed(2)}</strong></td>
         <td>${af.estado}</td>
@@ -540,6 +1088,7 @@ export class PanelInventario implements OnInit {
               <th>DOC. ORIGEN</th>
               <th>UBICACIÓN Y CUSTODIO</th>
               <th>VALOR ADQUISICIÓN</th>
+              <th>CUOTA MENSUAL</th>
               <th>DEPREC. ACUMULADA</th>
               <th>VALOR NETO LIBROS</th>
               <th>ESTADO</th>
@@ -552,17 +1101,13 @@ export class PanelInventario implements OnInit {
     this.abrirVentanaImpresionPDF(html);
   }
 
-  volverAAplicaciones(): void {
-    this.router.navigate(['/dashboard']);
-  }
-
   // =========================================================================
   // FORMATOS OFICIALES 3, 4 Y 5 EN PDF (LOGÍSTICA / KARDEX VALORIZADO)
   // =========================================================================
   imprimirParteIngresoPDF(movimiento?: any): void {
     const mov = movimiento || this.inventarioKardex.find(x => x.tipo === 'INGRESO') || this.inventarioKardex[0];
     if (!mov) {
-      alert('No hay movimientos de ingreso para generar el Parte de Ingreso.');
+      alert('No hay movimientos de ingreso en la base de datos para generar el Parte de Ingreso.');
       return;
     }
 
@@ -643,7 +1188,7 @@ export class PanelInventario implements OnInit {
   imprimirParteSalidaPDF(movimiento?: any): void {
     const mov = movimiento || this.inventarioKardex.find(x => x.tipo === 'SALIDA') || this.inventarioKardex[0];
     if (!mov) {
-      alert('No hay movimientos registrados para emitir el Vale de Salida.');
+      alert('No hay movimientos registrados en la base de datos para emitir el Vale de Salida.');
       return;
     }
 
@@ -727,7 +1272,7 @@ export class PanelInventario implements OnInit {
       return;
     }
 
-    const filasHtml = [...this.inventarioKardex].reverse().map(item => `
+    const filasHtml = [...this.kardexFiltrado].reverse().map(item => `
       <tr>
         <td>${item.fecha}</td>
         <td><strong>${item.docRef}</strong></td>
@@ -739,6 +1284,7 @@ export class PanelInventario implements OnInit {
         <td class="num">S/ ${Number(item.costoUnitario).toFixed(2)}</td>
         <td class="num">S/ ${Number(item.costoTotalMovimiento).toFixed(2)}</td>
         <td class="num"><strong>${item.saldoFinalCant}</strong></td>
+        <td class="num"><strong>S/ ${this.calcularCostoPromedioFila(item).toFixed(2)}</strong></td>
         <td class="num"><strong>S/ ${Number(item.saldoFinalSoles).toFixed(2)}</strong></td>
       </tr>
     `).join('');
@@ -780,7 +1326,8 @@ export class PanelInventario implements OnInit {
               <th>CANT. MOV.</th>
               <th>COSTO UNIT. (S/)</th>
               <th>COSTO TOTAL MOV. (S/)</th>
-              <th>SALDO FIN. (CANT.)</th>
+              <th>STOCK FIN.</th>
+              <th>COSTO PROM. (S/)</th>
               <th>SALDO FIN. (S/)</th>
             </tr>
           </thead>
@@ -823,15 +1370,15 @@ export class PanelInventario implements OnInit {
     csvContent += `Fecha de Cierre:,${fechaFormateada}\n`;
     csvContent += `SKUs con Faltantes:,${this.skusConDiferencia}\n`;
     csvContent += `Impacto Financiero Total:,S/ ${Math.abs(this.impactoFinancieroTotal).toFixed(2)}\n\n`;
-    csvContent += "SKU,DESCRIPCION,COSTO PROMEDIO UNIT.,STOCK SISTEMA,CONTEO FISICO,DIFERENCIA,PERDIDA (S/)\n";
+    csvContent += "SKU,LOTE,VENCIMIENTO,DESCRIPCION,COSTO PROMEDIO UNIT.,STOCK SISTEMA,CONTEO FISICO,DIFERENCIA,PERDIDA (S/)\n";
 
     this.auditoriaItems.forEach(item => {
       const conteo = (item.conteoFisico !== null && item.conteoFisico !== '') ? item.conteoFisico : 'Pendiente';
       const diferencia = item.diferencia !== null ? item.diferencia : '0';
       const impacto = item.impacto ? Math.abs(item.impacto).toFixed(2) : '0.00';
-      const descLimpia = item.descripcion.replace(/,/g, '');
+      const descLimpia = (item.descripcion || '').replace(/,/g, '');
 
-      const fila = `${item.sku},${descLimpia},${item.precio},${item.stockKardex},${conteo},${diferencia},${impacto}`;
+      const fila = `${item.sku},${item.lote || 'S/L'},${item.vencimiento || ''},${descLimpia},${item.precio},${item.stockKardex},${conteo},${diferencia},${impacto}`;
       csvContent += fila + "\n";
     });
 
