@@ -1,7 +1,62 @@
-<div class="titulo"><p class="miga">Compras › Cotizaciones</p><h2>Registrar respuestas de proveedores</h2><p class="bpmn">Compras registra aquí las ofertas que recibió de los proveedores invitados. Cada respuesta debe incluir precio por ítem, plazo y moneda.</p></div>
-@if (error()) { <div class="mensaje error arriba">{{ error() }}</div> } @if (mensaje()) { <div class="mensaje exito">{{ mensaje() }}</div> }
-<div class="form"><label class="campo"><span>Solicitud a cotizar</span><select [ngModel]="seleccionada()?.id ?? 0" (ngModelChange)="cargar(+$event)"><option [value]="0">Selecciona una SC por su número</option>@for (s of solicitudes(); track s.id) { <option [value]="s.id">{{ s.numero }} · {{ s.cantidadCotizaciones }}/3 respuestas · {{ s.estado }}</option> }</select></label>@if (!solicitudes().length) { <p class="vacio">No hay solicitudes pendientes de respuestas. Primero consolida solicitudes aprobadas y elige tres proveedores.</p> }</div>
-@if (seleccionada(); as s) { <div class="form"><h3>{{ s.numero }} · {{ respuestasRegistradas() }}/3 respuestas registradas</h3><p class="nota">Se necesitan tres respuestas completas para pasar al cuadro comparativo. Si una respuesta ya está registrada, guardar otra vez la reemplaza.</p><table class="tabla"><thead><tr><th>Ítem</th><th>Cantidad</th>@for (p of s.proveedores; track p.proveedorId) { <th>{{ p.razonSocial }}</th> }</tr></thead><tbody>@for (i of s.items; track i.id) { <tr><td>{{ i.descripcion }}</td><td>{{ i.cantidadTotal }}</td>@for (p of s.proveedores; track p.proveedorId) { <td><input type="number" min="0.01" [disabled]="s.estado !== 'ABIERTA' && s.estado !== 'COTIZADA'" [ngModel]="precio(i.id,p.proveedorId)" (ngModelChange)="setPrecio(i.id,p.proveedorId,+$event)" /></td> }</tr> }</tbody></table>
-@for (p of s.proveedores; track p.proveedorId) { <div class="acciones"><strong>{{ p.razonSocial }} {{ p.cotizo ? '(registrada)' : '' }}</strong><label>Plazo (días) <input type="number" min="1" [(ngModel)]="plazos[p.proveedorId]" /></label><label>Moneda <select [(ngModel)]="monedas[p.proveedorId]"><option value="PEN">PEN</option><option value="USD">USD</option></select></label><button type="button" class="btn-primario" [disabled]="!completo(p.proveedorId) || guardando()" (click)="registrar(p.proveedorId)">Guardar respuesta</button></div> }
-@if (respuestasRegistradas() >= 3) { <a class="btn-primario" routerLink="/compras/cotizaciones/comparativo" [queryParams]="{ id: s.id }">Continuar al cuadro comparativo</a> }
-@else { <p class="mensaje aviso">Faltan {{ 3 - respuestasRegistradas() }} respuestas para comparar proveedores.</p> }</div> }
+<div class="titulo">
+  <p class="miga">Compras › Cotizaciones</p>
+  <h2>Registrar respuestas de proveedores</h2>
+  <p class="bpmn">Compras registra el precio unitario y el plazo que ofrece cada proveedor para la misma cantidad solicitada.</p>
+</div>
+@if (error()) { <div class="mensaje error arriba">{{ error() }}</div> }
+@if (mensaje()) { <div class="mensaje exito">{{ mensaje() }}</div> }
+
+<div class="form">
+  <label class="campo"><span>Solicitud a cotizar</span>
+    <select [ngModel]="seleccionada()?.id ?? 0" (ngModelChange)="cargar(+$event)">
+      <option [value]="0">Selecciona una SC por su número</option>
+      @for (s of solicitudes(); track s.id) { <option [value]="s.id">{{ s.numero }} · {{ s.cantidadCotizaciones }}/3 respuestas · {{ s.estado }}</option> }
+    </select>
+  </label>
+  @if (!solicitudes().length) { <p class="vacio">No hay solicitudes pendientes de respuestas. Primero consolida solicitudes aprobadas y elige tres proveedores.</p> }
+</div>
+
+@if (seleccionada(); as s) {
+  <div class="form">
+    <h3>{{ s.numero }} · {{ respuestasRegistradas() }}/3 respuestas registradas</h3>
+    <p class="nota">La cantidad es la misma para los tres proveedores. En cada casilla escribe cuánto cobra ese proveedor por <strong>una unidad</strong>, no cuántas unidades entregará.</p>
+    <label class="campo"><span>Moneda de todas las ofertas de esta solicitud</span>
+      <select [ngModel]="monedaSolicitud()" (ngModelChange)="monedaSolicitud.set($event)" [disabled]="respuestasRegistradas() > 0">
+        <option value="PEN">PEN · soles peruanos</option>
+        <option value="USD">USD · dólares estadounidenses</option>
+      </select>
+    </label>
+    <p class="nota">PEN está seleccionado inicialmente. Elige USD antes de guardar la primera respuesta si todos cotizarán en dólares. El sistema exige la misma moneda para comparar las ofertas.</p>
+
+    <table class="tabla">
+      <thead><tr><th>Producto</th><th>Cantidad solicitada para todos</th>
+        @for (p of s.proveedores; track p.proveedorId) { <th>{{ p.razonSocial }}<br /><small>Precio por unidad ({{ monedaSolicitud() }})</small></th> }
+      </tr></thead>
+      <tbody>
+        @for (i of s.items; track i.id) {
+          <tr><td>{{ i.descripcion }}</td><td>{{ i.cantidadTotal }} {{ i.unidad }}</td>
+            @for (p of s.proveedores; track p.proveedorId) {
+              <td><input type="number" min="0.01" step="0.01" placeholder="0.00"
+                [attr.aria-label]="'Precio unitario ofrecido por ' + p.razonSocial + ' para ' + i.descripcion"
+                [disabled]="s.estado !== 'ABIERTA' && s.estado !== 'COTIZADA'"
+                [ngModel]="precio(i.id,p.proveedorId)" (ngModelChange)="setPrecio(i.id,p.proveedorId,+$event)" /></td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="nota">Ejemplo: si se solicitan 5 unidades y el proveedor cobra {{ monedaSolicitud() }} 10 por cada una, escribe <strong>10</strong>. El sistema calculará {{ monedaSolicitud() }} 50 para esa oferta.</p>
+
+    @for (p of s.proveedores; track p.proveedorId) {
+      <div class="acciones">
+        <strong>{{ p.razonSocial }} {{ p.cotizo ? '(respuesta registrada)' : '' }}</strong>
+        <label>Plazo de entrega ofrecido (días) <input type="number" min="1" [(ngModel)]="plazos[p.proveedorId]" /></label>
+        <button type="button" class="btn-primario" [disabled]="!completo(p.proveedorId) || guardando()" (click)="registrar(p.proveedorId)">Guardar respuesta</button>
+      </div>
+    }
+    <p class="nota">El plazo puede ser distinto por proveedor: cada uno indica cuántos días necesita para entregar. Compras comparará plazo y precio antes de proponer uno. Si vuelves a guardar la respuesta de un proveedor, reemplazas su oferta anterior.</p>
+
+    @if (respuestasRegistradas() >= 3) { <a class="btn-primario" routerLink="/compras/cotizaciones/comparativo" [queryParams]="{ id: s.id }">Continuar al cuadro comparativo</a> }
+    @else { <p class="mensaje aviso">Faltan {{ 3 - respuestasRegistradas() }} respuestas para comparar proveedores.</p> }
+  </div>
+}
