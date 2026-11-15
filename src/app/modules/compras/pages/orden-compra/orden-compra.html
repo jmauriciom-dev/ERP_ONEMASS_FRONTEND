@@ -1,27 +1,40 @@
-<div class="titulo"><p class="miga">Compras › Órdenes de compra</p><h2>Orden de compra</h2></div>
+<div class="titulo"><p class="miga">Compras › Órdenes de compra</p><h2>Generar y emitir orden de compra</h2><p class="bpmn">Selecciona una cotización aprobada, crea el borrador y después emite y registra el envío de la orden.</p></div>
 @if (error()) { <div class="mensaje error arriba">{{ error() }}</div> }
 
 <div class="form">
-  <h3>Generar desde cotización adjudicada</h3>
-  <div class="acciones">
-    <label>ID de solicitud de cotización <input type="number" [ngModel]="cotizacionId()" (ngModelChange)="cotizacionId.set(+$event); saldo.set(null)" /></label>
-    <button type="button" class="btn-primario" (click)="consultarSaldo()">Consultar saldo</button>
-    <label>Condición de pago <select [ngModel]="condicionId()" (ngModelChange)="condicionId.set(+$event)"><option [ngValue]="null">Selecciona...</option>@for (c of condiciones(); track c.condicionPagoId) { <option [ngValue]="c.condicionPagoId">{{ c.nombre }}</option> }</select></label>
-    <label>Tipo de cambio <input type="number" min="0.000001" [ngModel]="tipoCambio()" (ngModelChange)="tipoCambio.set(+$event)" /></label>
-  </div>
+  <h3>1. Elegir cotización aprobada</h3>
+  <p class="nota">Aquí aparecen las solicitudes de cotización aprobadas por el comité. El sistema conserva la referencia a las solicitudes de pedido originales.</p>
+  <label class="campo">Solicitud de cotización
+    <select [ngModel]="cotizacionId()" (ngModelChange)="seleccionarCotizacion(+$event)">
+      <option [ngValue]="null">Selecciona una SC por su número</option>
+      @for (s of solicitudesCotizacion(); track s.id) { <option [ngValue]="s.id">{{ s.numero }} · {{ s.estado }} · {{ s.cantidadCotizaciones }} cotizaciones</option> }
+    </select>
+  </label>
+  @if (!solicitudesCotizacion().length) { <p class="mensaje aviso">Todavía no hay cotizaciones aprobadas por el comité. Completa primero el cuadro comparativo.</p> }
   @if (saldo(); as s) {
-    <p>{{ s.numero }} · {{ s.tipoCompra }} · {{ s.estado }}</p>
+    @if (cotizacion(); as c) {
+      <div class="resumen-origen"><strong>{{ c.numero }} · {{ s.tipoCompra }}</strong><span>Solicitudes de pedido: {{ c.solicitudes.join(', ') }}</span><span>Proveedor aprobado: {{ proveedorGanador?.proveedorRazonSocial || 'Pendiente de selección' }}</span></div>
+    }
+    <h3>2. Definir cantidades y pago</h3>
+    <p class="nota">El saldo pendiente se carga automáticamente. Puedes reducir la cantidad de una línea para generar una compra parcial.</p>
     <table class="tabla"><thead><tr><th>Ítem</th><th>Solicitado</th><th>Pendiente</th><th>Comprar ahora</th></tr></thead><tbody>
       @for (l of s.lineas; track l.solicitudCotizacionItemId) {
         <tr><td>{{ l.descripcion }}</td><td>{{ l.cantidadTotal }} {{ l.unidad }}</td><td>{{ l.cantidadPendiente }}</td>
           <td><input type="number" min="0" [max]="l.cantidadPendiente" [ngModel]="cantidades[l.solicitudCotizacionItemId]" (ngModelChange)="cantidades[l.solicitudCotizacionItemId] = +$event" /></td></tr>
       }
     </tbody></table>
-    <button type="button" class="btn-primario" [disabled]="!condicionId() || procesando() || sinSaldo()" (click)="generar()">Generar OC por las cantidades indicadas</button>
+    @if (sinSaldo()) { <p class="mensaje exito">Todos los ítems ya tienen orden de compra. Selecciona una orden registrada para consultarla.</p> }
+    @else {
+      <div class="acciones">
+        <label class="campo">Condición de pago <select [ngModel]="condicionId()" (ngModelChange)="condicionId.set(+$event)"><option [ngValue]="null">Selecciona una condición</option>@for (c of condiciones(); track c.condicionPagoId) { <option [ngValue]="c.condicionPagoId">{{ c.nombre }}</option> }</select></label>
+        @if (requiereTipoCambio) { <label class="campo">Tipo de cambio a PEN <input type="number" min="0.000001" step="any" [ngModel]="tipoCambio()" (ngModelChange)="tipoCambio.set(+$event)" /></label> }
+      </div>
+      <button type="button" class="btn-primario" [disabled]="!condicionId() || !proveedorGanador || procesando() || (requiereTipoCambio && tipoCambio() <= 0)" (click)="generar()">Crear orden en borrador</button>
+    }
   }
 </div>
 
-<div class="form"><label class="campo"><span>Órdenes registradas</span><select [ngModel]="orden()?.ordenCompraId ?? 0" (ngModelChange)="cargar(+$event)"><option [value]="0">Selecciona...</option>@for (o of ordenes(); track o.ordenCompraId) { <option [value]="o.ordenCompraId">{{ o.numero }} · {{ o.estado }}</option> }</select></label></div>
+<div class="form"><h3>3. Revisar, emitir y registrar envío</h3><label class="campo"><span>Órdenes registradas</span><select [ngModel]="orden()?.ordenCompraId ?? 0" (ngModelChange)="cargar(+$event)"><option [value]="0">Selecciona una orden por su número</option>@for (o of ordenes(); track o.ordenCompraId) { <option [value]="o.ordenCompraId">{{ o.numero }} · {{ o.proveedorRazonSocial }} · {{ o.estado }}</option> }</select></label></div>
 
 @if (orden(); as o) {
   <div class="layout"><div class="apilado"><div class="tarjeta">
@@ -41,8 +54,8 @@
   <aside class="panel"><h3>Resumen</h3>
     <div class="linea"><span>Total</span><strong>{{ o.monedaCodigo }} {{ o.importeTotal | number:'1.2-2' }}</strong></div>
     <button type="button" class="btn-registrar" (click)="imprimir(o)">Imprimir / guardar PDF</button>
-    @if (o.estado === 'BORRADOR') { <button type="button" class="btn-registrar" [disabled]="procesando()" (click)="emitir()">Emitir OC</button> }
-    @else if (o.estado === 'EMITIDA') { <button type="button" class="btn-registrar" [disabled]="procesando()" (click)="enviar()">Enviar OC</button> }
+    @if (o.estado === 'BORRADOR') { <p class="nota">Revisa proveedor, cantidades e importes antes de emitir. Una orden emitida ya no se edita como borrador.</p><button type="button" class="btn-registrar" [disabled]="procesando()" (click)="emitir()">Confirmar emisión de OC</button> }
+    @else if (o.estado === 'EMITIDA') { <p class="nota">Registra el envío después de entregar la orden al proveedor. Esta acción guarda el estado y la fecha; no envía un correo automáticamente.</p><button type="button" class="btn-registrar" [disabled]="procesando()" (click)="enviar()">Registrar envío al proveedor</button> }
     @else if (o.tipoCompra === 'SERVICIO') {
       @if (o.fechaConformidadServicio) { <div class="mensaje exito">Servicio conforme. Pendiente de validación financiera del comprobante.</div> }
       @else { <label class="campo"><span>Conformidad del servicio</span><textarea rows="3" [ngModel]="observacionConformidad()" (ngModelChange)="observacionConformidad.set($event)"></textarea></label><button type="button" class="btn-registrar" [disabled]="procesando() || observacionConformidad().trim().length < 10" (click)="registrarConformidad()">Registrar conformidad</button> }

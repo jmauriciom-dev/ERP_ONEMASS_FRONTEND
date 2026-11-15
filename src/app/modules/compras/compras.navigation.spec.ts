@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { AutorizacionSolicitudes } from './pages/autorizacion-solicitudes/autorizacion-solicitudes';
@@ -37,12 +37,46 @@ describe('Enlaces entre pantallas de Compras', () => {
           listar: () => of([{ id: 7, estado: 'APROBADA' }]), obtener: () => of({ id: 7, detalles: [] }),
         } },
         { provide: ProveedorService, useValue: { getProveedores: () => of([]) } },
-        { provide: CotizacionService, useValue: {} },
+        { provide: CotizacionService, useValue: { listar: () => of([]) } },
       ],
     }).overrideComponent(ConsolidacionCotizaciones, { set: { template: '' } }).compileComponents();
     const fixture = TestBed.createComponent(ConsolidacionCotizaciones);
     fixture.detectChanges();
     expect(fixture.componentInstance.solSel()).toEqual([7]);
+  });
+
+  it('elige una SC aprobada por número y carga su saldo sin pedir el ID manual', async () => {
+    const obtenerCotizacion = vi.fn(() => of({
+      id: 8, numero: 'SC-2026-0008', solicitudes: ['SP-2026-0011'],
+      cotizaciones: [{ id: 3, estado: 'SELECCIONADA', proveedorRazonSocial: 'Proveedor de prueba', monedaCodigo: 'PEN' }],
+    }));
+    const saldoOrden = vi.fn(() => of({
+      id: 8, numero: 'SC-2026-0008', estado: 'ADJUDICADA', tipoCompra: 'MATERIAL',
+      lineas: [{ solicitudCotizacionItemId: 6, descripcion: 'Producto de prueba', unidad: 'UND', cantidadTotal: 10, cantidadPendiente: 5 }],
+    }));
+    await TestBed.configureTestingModule({
+      imports: [OrdenCompra],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
+        { provide: OrdenCompraService, useValue: { listar: () => of([]), condiciones: () => of([]) } },
+        { provide: CotizacionService, useValue: {
+          listar: () => of([{ id: 8, numero: 'SC-2026-0008', estado: 'ADJUDICADA', cantidadCotizaciones: 3 }]),
+          obtener: obtenerCotizacion, saldoOrden,
+        } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(OrdenCompra);
+    fixture.detectChanges();
+    const selector = (fixture.nativeElement as HTMLElement).querySelector('select')!;
+    expect(selector.textContent).toContain('SC-2026-0008');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('ID de solicitud de cotización');
+    fixture.componentInstance.seleccionarCotizacion(8);
+    fixture.detectChanges();
+    expect(obtenerCotizacion).toHaveBeenCalledWith(8);
+    expect(saldoOrden).toHaveBeenCalledWith(8);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Proveedor de prueba');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Producto de prueba');
   });
 
   it('carga la orden concreta al llegar desde la bandeja', async () => {
@@ -54,7 +88,7 @@ describe('Enlaces entre pantallas de Compras', () => {
         { provide: OrdenCompraService, useValue: {
           listar: () => of([]), condiciones: () => of([]), obtener,
         } },
-        { provide: CotizacionService, useValue: {} },
+        { provide: CotizacionService, useValue: { listar: () => of([]) } },
       ],
     }).overrideComponent(OrdenCompra, { set: { template: '' } }).compileComponents();
     const fixture = TestBed.createComponent(OrdenCompra);

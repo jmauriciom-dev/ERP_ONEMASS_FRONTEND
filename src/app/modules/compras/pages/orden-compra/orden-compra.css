@@ -128,3 +128,6 @@ h2 { margin: 0; color: var(--color-identidad02); font-size: 24px; }
 .datos span, .condiciones span { font-size: 12px; color: var(--texto-secundario); }
 .datos strong { font-size: 15px; }
 .condiciones { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.resumen-origen { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; margin: 18px 0; padding: 14px; border-left: 4px solid var(--color-identidad02); background: #F0EFFA; border-radius: 6px; font-size: 14px; }
+.resumen-origen strong { color: var(--color-identidad02); }
+.form > .nota { margin: 0 0 12px; }
