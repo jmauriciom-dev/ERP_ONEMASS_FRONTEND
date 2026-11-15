@@ -96,7 +96,7 @@
     <div class="card-section quick-access">
       <div class="section-title">
         <h4>
-          
+          <span class="title-icon"><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg></span>
           Accesos Rápidos al Módulo
         </h4>
       </div>
@@ -150,20 +150,16 @@
       </div>
 
       <div class="chart-wrap">
-        <!-- Eje Y (escala fija 0 - 80k, igual que el cálculo de las barras) -->
+        <!-- Eje Y dinámico: se ajusta al día con más movimiento -->
         <div class="chart-y" aria-hidden="true">
-          <span>80k</span>
-          <span>60k</span>
-          <span>40k</span>
-          <span>20k</span>
-          <span>0</span>
+          <span *ngFor="let t of ticksEscala">{{ formatoTick(t) }}</span>
         </div>
 
         <div class="chart-mockup">
           <div class="chart-bars" *ngFor="let mov of kpis.movimientosSemanales">
             <div class="bar-group">
-              <div class="bar entrada" [style.height.%]="(mov.entradas / 80000) * 100" title="Entradas: {{mov.entradas}}"></div>
-              <div class="bar salida" [style.height.%]="(mov.salidas / 80000) * 100" title="Salidas: {{mov.salidas}}"></div>
+              <div class="bar entrada" [style.height.%]="(mov.entradas / escalaMax) * 100" title="Entradas: {{mov.entradas}}"></div>
+              <div class="bar salida" [style.height.%]="(mov.salidas / escalaMax) * 100" title="Salidas: {{mov.salidas}}"></div>
             </div>
             <span class="bar-label">{{ mov.dia }}</span>
           </div>
