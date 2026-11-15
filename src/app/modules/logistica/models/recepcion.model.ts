@@ -362,3 +362,16 @@ export interface AlmacenOpcionDto {
   nombre: string;
   tipoAlmacen: string;
 }
+export interface MovimientoSemanalDto {
+  dia: string;
+  entradas: number;
+  salidas: number;
+}
+
+export interface DashboardKpisDto {
+  productosRegistrados: number;
+  stockDisponibleTotal: number;
+  recepcionesPendientes: number;
+  alertasStockCritico: number;
+  movimientosSemanales: MovimientoSemanalDto[];
+}

@@ -17,6 +17,8 @@ import {
   OrdenIngresoEmitidaDto,
   OrdenPendienteDto,
   RecepcionDto,
+  DashboardKpisDto,
+  MovimientoSemanalDto
 } from '../../models/recepcion.model';
 import { RecepcionService, RecepcionBandejaDto } from '../../services/recepcion.service';
 
@@ -80,6 +82,12 @@ export class RecepcionMercaderia implements OnInit {
   pasoActual = computed(() => this.pasos.find((p) => p.slug === this.etapa())?.numero ?? 1);
 
   // =====================================================================
+  // ESTADÍSTICAS Y KPIs DEL DASHBOARD CEDI (DINÁMICOS Y CONECTADOS A AZURE SQL)
+  // =====================================================================
+  kpisDashboard = signal<DashboardKpisDto | null>(null);
+  movimientosSemanales = signal<MovimientoSemanalDto[]>([]);
+
+  // =====================================================================
   // ESTADO DE LA BANDEJA (RETAIL GRID)
   // =====================================================================
   vistaBandeja = signal<boolean>(true); // Controla si mostramos la tabla o el stepper
@@ -87,10 +95,8 @@ export class RecepcionMercaderia implements OnInit {
   bandejaPagina = signal<number>(1);
   bandejaTotalPaginas = signal<number>(1);
   bandejaFiltroTexto = signal<string>('');
-
   cargando = signal<boolean>(false);
   errorApi = signal<string | null>(null);
-
   ordenesPendientes = signal<OrdenPendienteDto[]>([]);
   recepcionActual = signal<RecepcionDto | null>(null);
   bitacora = signal<BitacoraItemDto[]>([]);
@@ -100,6 +106,19 @@ export class RecepcionMercaderia implements OnInit {
   ngOnInit(): void {
     this.cargarCatalogosIniciales();
     this.cargarBandeja();
+    this.cargarDashboardKpis(); // <--- Carga dinámica de KPIs y gráficos en vivo
+  }
+
+  cargarDashboardKpis(): void {
+    this.recepcionService.obtenerDashboardKpis().subscribe({
+      next: (kpis) => {
+        this.kpisDashboard.set(kpis);
+        this.movimientosSemanales.set(kpis.movimientosSemanales || []);
+      },
+      error: (err) => {
+        this.manejarError(err, 'No se pudieron sincronizar las métricas del CEDI.');
+      }
+    });
   }
 
   cargarBandeja(): void {
@@ -139,6 +158,7 @@ export class RecepcionMercaderia implements OnInit {
   volverABandeja(): void {
     this.vistaBandeja.set(true);
     this.cargarBandeja();
+    this.cargarDashboardKpis(); // Refresca métricas al volver a la bandeja principal
     this.reiniciar();
   }
 
@@ -182,7 +202,7 @@ export class RecepcionMercaderia implements OnInit {
       next: (rec) => {
         this.hidratarDesdeRecepcion(rec);
         this.cargarBitacora(rec.id);
-        this.vistaBandeja.set(false); // Ocultar bandeja y mostrar flujos
+        this.vistaBandeja.set(false);
         this.cargando.set(false);
       },
       error: (err) => {
@@ -352,6 +372,7 @@ export class RecepcionMercaderia implements OnInit {
   horasValidas = computed(
     () => this.horaInicio() !== '' && this.horaFin() !== '' && this.horaFin() > this.horaInicio(),
   );
+
   descargaCompleta = computed(
     () =>
       this.recepcionId() !== null &&
@@ -441,6 +462,7 @@ export class RecepcionMercaderia implements OnInit {
   inspeccionForm = signal<Record<string, InspeccionFormSku>>({});
   inspeccionResultado = signal<InspeccionRegistradaDto | null>(null);
   clasificacionResultado = signal<ClasificacionLotesDto | null>(null);
+
   listaInspeccion = computed(() => Object.values(this.inspeccionForm()));
 
   actualizarInspeccionCampo(sku: string, cambios: Partial<InspeccionFormSku>): void {
@@ -681,6 +703,7 @@ export class RecepcionMercaderia implements OnInit {
           this.ordenEmitida.set(orden);
           this.cargarBitacora(id);
           this.cargarCatalogosIniciales();
+          this.cargarDashboardKpis(); // Actualiza contadores del CEDI al emitir ingreso
           this.cargando.set(false);
         },
         error: (err) => {

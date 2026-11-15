@@ -24,9 +24,10 @@ import {
   RegistrarInspeccionDto,
   RegistrarLlegadaDto,
   VerificarGuiaDto,
+  DashboardKpisDto // Asegúrate de tener este DTO importado en tu archivo de modelos
 } from '../models/recepcion.model';
 
-// --- NUEVAS INTERFACES PARA LA BANDEJA Paginada ---
+// --- INTERFACES PARA LA BANDEJA PAGINADA ---
 export interface RecepcionBandejaDto {
   id: number;
   numero: string;
@@ -52,18 +53,17 @@ export class RecepcionService {
   private readonly baseUrl = `${API_CONFIG.baseUrl}/recepciones`;
   private readonly requestTimeout = 30000;
 
-  // --- NUEVO ENDPOINT OPTIMIZADO PARA LA BANDEJA ---
+  // --- ENDPOINT OPTIMIZADO PARA LA BANDEJA ---
   listarBandeja(estado?: string, buscarTexto?: string, pagina: number = 1): Observable<PaginacionResult<RecepcionBandejaDto>> {
     let params = new HttpParams().set('pagina', pagina.toString());
     if (estado) params = params.set('estado', estado);
     if (buscarTexto) params = params.set('buscarTexto', buscarTexto);
-
     return this.http
       .get<PaginacionResult<RecepcionBandejaDto>>(`${this.baseUrl}/bandeja`, { params })
       .pipe(timeout(this.requestTimeout));
   }
 
-  // --- Consultas generales (Mantenidas por retrocompatibilidad) ---
+  // --- CONSULTAS GENERALES ---
   listar(estado?: string): Observable<RecepcionDto[]> {
     let params = new HttpParams();
     if (estado) params = params.set('estado', estado);
@@ -88,6 +88,11 @@ export class RecepcionService {
 
   obtenerDiscrepancias(id: number): Observable<DiscrepanciasRegistradasDto> {
     return this.http.get<DiscrepanciasRegistradasDto>(`${this.baseUrl}/${id}/discrepancias`).pipe(timeout(this.requestTimeout));
+  }
+
+  // --- DASHBOARD KPIS Y GRÁFICOS (DINÁMICOS CEDI) ---
+  obtenerDashboardKpis(): Observable<DashboardKpisDto> {
+    return this.http.get<DashboardKpisDto>(`${this.baseUrl}/dashboard-kpis`).pipe(timeout(this.requestTimeout));
   }
 
   // --- PO.02.01 Validación Documental ---
