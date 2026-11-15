@@ -582,9 +582,21 @@
                     <button type="submit" class="btn-primario-mass" [disabled]="activoFijoForm.invalid">
                         + Registrar Ficha de Activo Fijo
                     </button>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                    <button
+                        *ngIf="ultimoActivoEliminado"
+                        type="button"
+                        class="btn-actualizar-grilla"
+                        style="background-color: #fffbeb; color: #b45309; border: 1px solid #f59e0b; font-weight: 600;"
+                        (click)="restablecerUltimoActivoEliminado()"
+                        title="Restaurar en la BD el último activo fijo eliminado en esta sesión">
+                        ↩️ Restablecer ({{ ultimoActivoEliminado.nombre }})
+                    </button>
+
                     <button type="button" class="btn-actualizar-grilla" (click)="cargarActivosFijos()">
                         🔄 Actualizar Grilla
                     </button>
+                </div>
                 </div>
             </form>
 
