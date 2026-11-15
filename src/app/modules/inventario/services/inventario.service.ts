@@ -1,51 +1,42 @@
-    import { Injectable, inject } from '@angular/core';
-    import { HttpClient } from '@angular/common/http';
-    import { Observable } from 'rxjs';
-    import { API_CONFIG } from '../../../core/config/api.config';
-    import {
-    MovimientoKardex,
-    RegistroUbicacionRequest,
-    RegularizarMermaRequest,
-    } from '../models/inventario.model';
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { API_CONFIG } from '../../../core/config/api.config';
+import {
+  MovimientoKardex,
+  RegistroUbicacionRequest,
+  RegularizarMermaRequest,
+} from '../models/inventario.model';
 
-    @Injectable({
-    providedIn: 'root',
-    })
-    export class InventarioService {
-    private readonly http = inject(HttpClient);
-    private readonly baseUrl = API_CONFIG.baseUrl;
-    private readonly apiUrl = `${this.baseUrl}/inventario`;
+@Injectable({
+  providedIn: 'root',
+})
+export class InventarioService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = API_CONFIG.baseUrl;
+  private readonly apiUrl = `${this.baseUrl}/inventario`;
 
-    listarKardex(): Observable<MovimientoKardex[]> {
-        return this.http.get<MovimientoKardex[]>(`${this.apiUrl}/kardex`);
-    }
+  listarKardex(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/kardex`);
+  }
 
-    // Consulta las Órdenes de Compra o Recepciones registradas en la BD de Azure
-    listarOrdenesYRecepcionesBD(): Observable<any[]> {
-        return this.http.get<any[]>(`${this.baseUrl}/ordenes-compra`);
-    }
+  listarOrdenesYRecepcionesBD(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/ordenes-compra`);
+  }
 
-    listarRecepcionesMercaderiaBD(): Observable<any[]> {
-        return this.http.get<any[]>(`${this.baseUrl}/recepciones`);
-    }
+  listarRecepcionesMercaderiaBD(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/recepciones`);
+  }
 
-    obtenerMovimientoPorId(id: number): Observable<MovimientoKardex> {
-        return this.http.get<MovimientoKardex>(`${this.apiUrl}/kardex/${id}`);
-    }
+  obtenerMovimientoPorId(id: number): Observable<MovimientoKardex> {
+    return this.http.get<MovimientoKardex>(`${this.apiUrl}/kardex/${id}`);
+  }
 
-    registrarUbicacion(datos: RegistroUbicacionRequest): Observable<any> {
-        return this.http.post<any>(`${this.apiUrl}/ubicacion`, datos);
-    }
+  registrarUbicacion(datos: any): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/almacenes/ubicar-mercaderia`, datos);
+  }
 
-    regularizarMerma(payload: RegularizarMermaRequest): Observable<any> {
-        return this.http.post<any>(`${this.apiUrl}/regularizar-merma`, payload);
-    }
-
-    editarMovimiento(id: number, datos: Partial<MovimientoKardex>): Observable<any> {
-        return this.http.put<any>(`${this.apiUrl}/kardex/${id}`, datos);
-    }
-
-    eliminarMovimiento(id: number): Observable<void> {
-        return this.http.delete<void>(`${this.apiUrl}/kardex/${id}`);
-    }
-    }
+  regularizarMerma(payload: RegularizarMermaRequest): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/regularizar-diferencias`, payload);
+  }
+}

@@ -45,3 +45,14 @@ export interface RegularizarMermaRequest {
   observaciones: string;
   itemsConDiferencia: ItemMermaDiferencia[];
 }
+
+export interface UbicarLineaDto {
+  ordenIngresoDetalleId: number;
+  ubicacionAnaquelId: number;
+}
+
+export interface UbicarOrdenIngresoDto {
+  ordenIngresoId: number;
+  observacion?: string;
+  lineas: UbicarLineaDto[];
+}
