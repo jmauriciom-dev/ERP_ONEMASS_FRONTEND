@@ -52,6 +52,7 @@ export class PanelInventario implements OnInit {
 
   // Variables para el Submódulo de Activos Fijos (Pestaña 4)
   totalDepreciacionMesActual: number = 0;
+  ultimoActivoEliminado: AltaActivoFijoRequest | null = null;
 
   listaCustodiosDisponibles: string[] = [
     'Jefe de Tienda Mass - Sede Huacho',
@@ -1014,28 +1015,119 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
 
   eliminarActivoFijoErroneo(af: any): void {
     const idReal = Number(af.id ?? af.Id ?? 0);
-    if (!confirm(`¿Desea eliminar definitivamente el registro ${af.codigoPatrimonial} (${af.nombre})?`)) {
+    if (!confirm(`¿Desea eliminar el registro ${af.codigoPatrimonial} (${af.nombre})?`)) {
       return;
     }
 
+    // Captura dinámicamente los datos reales del registro antes de borrarlo en la BD
+    const esComputo =
+      (af.claseActivo || '').toUpperCase().includes('COMPUT') ||
+      (af.claseActivo || '').toUpperCase().includes('POS') ||
+      Number(af.tasaAnual) === 25;
+
+    const respaldo: AltaActivoFijoRequest = {
+      nombre: af.nombre,
+      claseActivoId: Number(af.claseActivoId) || (esComputo ? 2 : 1),
+      marca: af.marca,
+      documentoOrigen: af.documentoOrigen,
+      custodioResponsable: af.custodio,
+      areaUbicacion: af.areaUbicacion,
+      valorAdquisicion: Number(af.valorAdquisicion),
+      valorResidual: Number(af.valorResidual || 0)
+    };
+
     this.activoFijoService.eliminar(idReal).subscribe({
       next: () => {
+        this.ultimoActivoEliminado = respaldo;
         this.listaActivosFijos = this.listaActivosFijos.filter(x => (x.id ?? (x as any).Id) !== idReal);
-        this.mensajeActivoFijo = `Registro ${af.codigoPatrimonial} eliminado correctamente de la BD.`;
+        this.mensajeActivoFijo = `Registro ${af.codigoPatrimonial} (${af.nombre}) eliminado correctamente de la BD.`;
         this.cargarActivosFijos();
       },
       error: (err) => {
-        console.error('Detalle del error DELETE:', err);
-        // Si el servidor en Azure tiene aún la versión anterior sin publicar, lo quita de la vista actual y avisa el motivo exacto
         if (err.status === 200 || err.status === 204) {
+          this.ultimoActivoEliminado = respaldo;
           this.cargarActivosFijos();
           return;
         }
-        this.listaActivosFijos = this.listaActivosFijos.filter(x => (x.id ?? (x as any).Id) !== idReal);
-        this.cdr.detectChanges();
-        alert(`No se pudo borrar en el servidor remoto (Código HTTP ${err.status || 'Red'}). Verifica haber publicado el Backend en Azure o estar corriendo el Backend local.`);
+        alert(`No se pudo borrar en el servidor remoto (Código HTTP ${err.status || 'Red'}).`);
       }
     });
+  }
+
+  restablecerUltimoActivoEliminado(): void {
+    if (!this.ultimoActivoEliminado) return;
+
+    const u = this.ultimoActivoEliminado;
+    const claseId = Number(u.claseActivoId) || 1;
+    const desglose = this.extraerMarcaModeloSerie(u.marca);
+
+    const payload: any = {
+      almacenId: 1,
+      tiendaId: 1,
+      nombre: String(u.nombre || '').trim(),
+      descripcion: `Alta desde recepción validada (${String(u.documentoOrigen || '').trim().toUpperCase()})`,
+      claseActivoId: claseId,
+      marca: desglose.marca,
+      modelo: desglose.modelo,
+      numeroSerie: desglose.numeroSerie,
+      serie: desglose.numeroSerie,
+      documentoOrigen: String(u.documentoOrigen || '').trim().toUpperCase(),
+      custodioResponsable: String(u.custodioResponsable || '').trim(),
+      custodio: String(u.custodioResponsable || '').trim(),
+      areaUbicacion: String(u.areaUbicacion || '').trim(),
+      ubicacion: String(u.areaUbicacion || '').trim(),
+      valorAdquisicion: Number(u.valorAdquisicion),
+      valorResidual: Number(u.valorResidual ?? 0),
+      vidaUtilMeses: claseId === 2 ? 48 : 120,
+      tasaAnual: claseId === 2 ? 25 : 10,
+      fechaAdquisicion: new Date().toISOString()
+    };
+
+    this.activoFijoService.crearAlta(payload).subscribe({
+      next: (res) => {
+        this.mensajeActivoFijo = res?.mensaje || `Registro "${u.nombre}" restablecido correctamente en la BD.`;
+        this.ultimoActivoEliminado = null;
+        this.cargarActivosFijos();
+      },
+      error: (err) => {
+        const detalleValidacion = err.error?.errors
+          ? Object.values(err.error.errors).flat().join(' | ')
+          : (err.error?.mensaje || err.error?.title || JSON.stringify(err.error));
+        alert(`Error del servidor al restablecer: ${detalleValidacion}`);
+      }
+    });
+  }
+
+  private extraerMarcaModeloSerie(textoInput: string): { marca: string; modelo: string; numeroSerie: string } {
+    const limpio = String(textoInput || '').trim();
+    const partes = limpio.split('/').map(p => p.trim()).filter(p => p.length > 0);
+
+    const marca = partes[0] || limpio || 'S/M';
+    let modelo = 'S/M';
+    let numeroSerie = 'S/N';
+
+    if (partes.length === 2) {
+      const p2 = partes[1];
+      if (/^(serie|sn|s\/n)/i.test(p2)) {
+        numeroSerie = p2.replace(/^(serie|sn|s\/n)[:\s-]*/i, '').trim() || p2;
+        modelo = p2;
+      } else {
+        modelo = p2.replace(/^(mod\.?|modelo)[:\s-]*/i, '').trim() || p2;
+        numeroSerie = modelo;
+      }
+    } else if (partes.length >= 3) {
+      modelo = partes[1].replace(/^(mod\.?|modelo)[:\s-]*/i, '').trim() || partes[1];
+      numeroSerie = partes[2].replace(/^(serie|sn|s\/n)[:\s-]*/i, '').trim() || partes[2];
+    } else {
+      modelo = limpio;
+      numeroSerie = limpio;
+    }
+
+    return {
+      marca: limpio, // Mantiene el texto completo visible en la columna de tu tabla web
+      modelo,
+      numeroSerie
+    };
   }
 
   seleccionarRecepcionCapitalizable(event: Event): void {
@@ -1065,12 +1157,40 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
   }
 
   registrarAltaActivoFijo(): void {
-    if (this.activoFijoForm.invalid) return;
-    const formVal: AltaActivoFijoRequest = this.activoFijoForm.value;
+    if (this.activoFijoForm.invalid) {
+      alert('Complete todos los campos obligatorios del activo fijo.');
+      return;
+    }
 
-    this.activoFijoService.crearAlta(formVal).subscribe({
+    const v = this.activoFijoForm.value;
+    const claseId = Number(v.claseActivoId) || 1;
+    const desglose = this.extraerMarcaModeloSerie(v.marca);
+
+    const payload: any = {
+      almacenId: 1,
+      tiendaId: 1,
+      nombre: String(v.nombre || '').trim(),
+      descripcion: `Alta desde recepción validada (${String(v.documentoOrigen || '').trim().toUpperCase()})`,
+      claseActivoId: claseId,
+      marca: desglose.marca,
+      modelo: desglose.modelo,
+      numeroSerie: desglose.numeroSerie,
+      serie: desglose.numeroSerie,
+      documentoOrigen: String(v.documentoOrigen || '').trim().toUpperCase(),
+      custodioResponsable: String(v.custodioResponsable || '').trim(),
+      custodio: String(v.custodioResponsable || '').trim(),
+      areaUbicacion: String(v.areaUbicacion || '').trim(),
+      ubicacion: String(v.areaUbicacion || '').trim(),
+      valorAdquisicion: Number(v.valorAdquisicion),
+      valorResidual: Number(v.valorResidual ?? 0),
+      vidaUtilMeses: claseId === 2 ? 48 : 120,
+      tasaAnual: claseId === 2 ? 25 : 10,
+      fechaAdquisicion: new Date().toISOString()
+    };
+
+    this.activoFijoService.crearAlta(payload).subscribe({
       next: (res) => {
-        this.mensajeActivoFijo = res.mensaje;
+        this.mensajeActivoFijo = res?.mensaje || 'Ficha de Activo Fijo registrada correctamente en la BD.';
         this.activoFijoForm.reset({
           claseActivoId: 1,
           documentoOrigen: '',
@@ -1081,7 +1201,10 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
         this.cargarActivosFijos();
       },
       error: (err) => {
-        alert(err.error?.mensaje || 'No se pudo registrar el alta del activo fijo en Azure SQL.');
+        const detalleValidacion = err.error?.errors
+          ? Object.values(err.error.errors).flat().join(' | ')
+          : (err.error?.mensaje || err.error?.title || JSON.stringify(err.error));
+        alert(`No se pudo registrar el alta: ${detalleValidacion}`);
       }
     });
   }
