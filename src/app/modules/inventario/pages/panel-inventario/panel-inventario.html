@@ -243,12 +243,31 @@
                                     Prom: S/ {{ calcularCostoPromedioFila(item) | number:'1.2-2' }}
                                 </small>
                             </td>
-                            <td style="text-align: center;">
-                                <button class="btn-accion-indigo"
-                                        (click)="item.tipo === 'INGRESO' ? imprimirParteIngresoPDF(item) : imprimirParteSalidaPDF(item)"
-                                        title="Emitir Documento Oficial PDF">
-                                    PDF
-                                </button>
+                            <td style="text-align: center; white-space: nowrap;">
+                                <div style="display: inline-flex; align-items: center; gap: 6px;">
+                                    <button type="button"
+                                            class="btn-accion-indigo"
+                                            (click)="item.tipo === 'INGRESO' ? imprimirParteIngresoPDF(item) : imprimirParteSalidaPDF(item)"
+                                            title="Emitir Documento Oficial PDF">
+                                        PDF
+                                    </button>
+                                    <button type="button"
+                                            class="btn-accion-indigo"
+                                            style="background-color: #f8fafc; color: #1e293b; border: 1px solid #cbd5e1;"
+                                            (click)="verDetalleMovimientoKardex(item)"
+                                            title="Ver trazabilidad completa del movimiento">
+                                        Detalle
+                                    </button>
+                                    <button type="button"
+                                            class="btn-accion-indigo"
+                                            style="background-color: #fffbeb; color: #b45309; border: 1px solid #fcd34d;"
+                                            [style.opacity]="(item.docRef || '').toUpperCase().includes('EXTORNO') ? '0.45' : '1'"
+                                            [disabled]="(item.docRef || '').toUpperCase().includes('EXTORNO')"
+                                            (click)="extornarMovimientoKardex(item)"
+                                            title="Extornar / Reversar movimiento (NIC 2)">
+                                        Anular Movimiento
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     </tbody>

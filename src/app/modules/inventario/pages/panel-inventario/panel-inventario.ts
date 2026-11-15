@@ -12,6 +12,7 @@ import { ActivoFijo, AltaActivoFijoRequest } from '../../models/activo-fijo.mode
 import { ProductoService } from '../../services/producto.service';
 import { InventarioService } from '../../services/inventario.service';
 import { ActivoFijoService } from '../../services/activo-fijo.service';
+import { UbicarOrdenIngresoDto } from '../../models/inventario.model';
 
 @Component({
   imports: [CommonModule, ReactiveFormsModule, FormsModule],
@@ -157,24 +158,28 @@ export class PanelInventario implements OnInit {
     });
   }
 
-  cargarDocumentosPreviosBD(): void {
+ cargarDocumentosPreviosBD(): void {
+    // 1. Intentar traer primero las órdenes de ingreso pendientes de ubicar (traen OrdenIngresoId y OrdenIngresoDetalleId reales)
     this.inventarioService.listarOrdenesYRecepcionesBD().subscribe({
       next: (ordenes: any[]) => {
         if (ordenes && ordenes.length > 0) {
           const mapeadas: any[] = [];
           ordenes.forEach(o => {
-            const detalles = o.detalles || o.items || [o];
+            const detalles = o.lineas || o.detalles || o.items || [o];
             detalles.forEach((det: any) => {
               mapeadas.push({
-                ordenCompra: o.numero || o.codigo || o.ordenCompra || `OC-${o.id}`,
-                guia: o.guiaRemision || o.guia || 'S/G',
+                id: o.ordenIngresoId || o.id || 1,
+                ordenIngresoId: o.ordenIngresoId || o.id || 1,
+                ordenIngresoDetalleId: det.ordenIngresoDetalleId || det.id || 1,
+                ordenCompra: o.numeroOrdenCompra || o.numero || o.codigo || o.ordenCompra || `OC-${o.id || 1}`,
+                guia: o.numeroOrdenIngreso || o.guiaRemision || o.guia || 'S/G',
                 sku: det.productoSku || det.sku || 'MASS-001',
-                producto: det.productoNombre || det.descripcion || det.nombre || 'Producto BD',
-                cantidad: det.cantidad || det.cantidadSolicitada || 10,
-                costoUnitario: det.precioUnitario || det.costoUnitario || det.precio || 4.50,
-                lote: det.lote || `L-${new Date().getFullYear()}`,
+                producto: det.productoNombre || det.producto || det.descripcion || det.nombre || 'Producto BD',
+                cantidad: det.cantidadAceptada || det.cantidad || det.cantidadSolicitada || 10,
+                costoUnitario: det.costoUnitario || det.precioUnitario || det.precio || 4.50,
+                lote: det.codigoLote || det.lote || `L-${new Date().getFullYear()}`,
                 vencimiento: (det.fechaVencimiento || det.vencimiento || '2027-06-30').toString().split('T')[0],
-                zona: det.zona || 'seco'
+                zona: (det.condicionAlmacenamiento || det.zona || 'seco').toString().toLowerCase().includes('frio') ? 'frio' : 'seco'
               });
             });
           });
@@ -186,9 +191,7 @@ export class PanelInventario implements OnInit {
           }
         }
       },
-      error: () => {
-        // Se poblará con los documentos del Kardex de la BD
-      }
+      error: () => {}
     });
   }
 
@@ -371,49 +374,191 @@ export class PanelInventario implements OnInit {
   cargarKardex(): void {
     this.inventarioService.listarKardex().subscribe({
       next: (datos: any[]) => {
-        this.inventarioKardex = (datos || []).map(d => ({
-          ...d,
-          tipoMovimientoFormal: d.tipoMovimientoFormal || (d.tipo === 'INGRESO' ? 'Ingreso por compra' : 'Salida'),
-          saldoInicialCant: d.saldoInicialCant ?? 0,
-          saldoInicialSoles: d.saldoInicialSoles ?? 0,
-          cantidadMovimiento: d.cantidadMovimiento ?? d.stockActual ?? 0,
-          costoUnitario: d.costoUnitario ?? d.precio ?? 0,
-          costoTotalMovimiento: d.costoTotalMovimiento ?? ((d.cantidadMovimiento ?? d.stockActual ?? 0) * (d.costoUnitario ?? d.precio ?? 0)),
-          saldoFinalCant: d.saldoFinalCant ?? d.stockActual ?? 0,
-          saldoFinalSoles: d.saldoFinalSoles ?? d.costoTotal ?? ((d.stockActual ?? 0) * (d.costoUnitario ?? d.precio ?? 0))
-        }));
+        this.inventarioKardex = (datos || []).map((m: any) => {
+          const entrada = Number(m.entrada ?? m.cantidadEntrada ?? 0);
+          const salida = Number(m.salida ?? m.cantidadSalida ?? 0);
+          const tipoRaw = String(m.tipo ?? m.tipoMovimiento ?? m.tipoMovimientoCodigo ?? '').toUpperCase();
 
-        // Solo toma órdenes de compra de ingreso (excluye las salidas por MERMA del selector de compras)
-        if (this.ordenesCompraDisponibles.length === 0 && this.inventarioKardex.length > 0) {
-          this.ordenesCompraDisponibles = this.inventarioKardex
-            .filter(k => k.tipo === 'INGRESO' && !k.docRef?.toUpperCase().startsWith('MERMA'))
-            .map(k => ({
-              ordenCompra: k.docRef || `OC-BD-${k.id}`,
-              guia: `GUIA-BD-${k.id}`,
-              sku: k.sku,
-              producto: k.descripcion,
-              cantidad: k.cantidadMovimiento || k.stockActual || 10,
-              costoUnitario: k.costoUnitario || k.precio || 4.50,
-              lote: k.lote || `LOTE-BD-${k.id}`,
-              vencimiento: k.vencimiento ? k.vencimiento.toString().split('T')[0] : '2026-12-31',
-              zona: k.zona || 'seco'
-            }));
-        }
+          const esEntrada =
+            entrada > 0 ||
+            tipoRaw === 'INGRESO' ||
+            tipoRaw === 'ENTRADA' ||
+            tipoRaw.includes('INGRESO') ||
+            tipoRaw.includes('COMPRA');
 
-        // Cargar solo Recepciones / OC de Activos Fijos reales desde la BD
-        this.inicializarRecepcionesActivosFijos();
+          const cantMov = Math.abs(
+            Number(m.cantidadMovimiento ?? (esEntrada ? entrada : salida) ?? 0)
+          );
+          const costoUnit = Number(m.costoUnitario ?? m.precio ?? 0);
+
+          const saldoFinCant = Number(
+            m.saldoFinalCant ?? m.saldoFinalCantidad ?? m.saldoFisico ?? m.cantidadSaldo ?? 0
+          );
+          const saldoFinVal = Number(
+            m.saldoFinalSoles ?? m.saldoFinalValorizado ?? m.valorSaldo ?? +(saldoFinCant * costoUnit).toFixed(2)
+          );
+          const costoTotal = Number(
+            m.costoTotalMovimiento ?? m.valorMovimiento ?? m.costoTotal ?? +(cantMov * costoUnit).toFixed(2)
+          );
+
+          const saldoIniCant = Number(
+            m.saldoInicialCant ??
+              m.saldoInicialCantidad ??
+              (esEntrada ? Math.max(0, saldoFinCant - cantMov) : saldoFinCant + cantMov)
+          );
+          const saldoIniVal = Number(
+            m.saldoInicialSoles ??
+              m.saldoInicialValorizado ??
+              (esEntrada
+                ? Math.max(0, +(saldoFinVal - costoTotal).toFixed(2))
+                : +(saldoFinVal + costoTotal).toFixed(2))
+          );
+
+          const fechaRaw = m.fecha ?? m.fechaMovimiento ?? new Date().toISOString();
+          const fechaLimpia = String(fechaRaw).includes('T')
+            ? String(fechaRaw).split('T')[0]
+            : String(fechaRaw);
+
+          return {
+            id: m.id ?? m.kardexValorizadoId ?? 0,
+            fecha: fechaLimpia,
+            docRef: m.docRef || m.documento || m.documentoReferencia || 'OC-ALM',
+            sku: m.sku || '',
+            descripcion: m.descripcion || m.producto || m.observacion || '',
+            tipo: (esEntrada ? 'INGRESO' : 'SALIDA') as any,
+            tipoMovimiento: esEntrada ? 'ENTRADA' : 'SALIDA',
+            tipoMovimientoFormal: m.tipoOperacionSunat
+              ? `${m.tipoOperacionSunat} - ${esEntrada ? 'COMPRA / INGRESO' : 'SALIDA / MERMA'}`
+              : (esEntrada ? 'INGRESO' : 'SALIDA'),
+            saldoInicialCant: saldoIniCant,
+            saldoInicialSoles: saldoIniVal,
+            saldoInicialCantidad: saldoIniCant,
+            saldoInicialValorizado: saldoIniVal,
+            cantidadMovimiento: cantMov,
+            costoUnitario: costoUnit,
+            precio: costoUnit,
+            costoTotalMovimiento: costoTotal,
+            saldoFinalCant: saldoFinCant,
+            saldoFinalSoles: saldoFinVal,
+            saldoFinalCantidad: saldoFinCant,
+            saldoFinalValorizado: saldoFinVal,
+            stockActual: saldoFinCant,
+            costoPromedioResultante: costoUnit,
+            lote: m.lote || 'S/L',
+            vencimiento: m.vencimiento || '2027-06-30',
+            zona: m.zona || m.almacen || 'ALM-MASS01'
+          } as any;
+        });
 
         this.actualizarListasDesplegablesDesdeBD();
         this.prepararAuditoria();
         this.cdr.detectChanges();
       },
       error: (err) => {
-        console.error('Error al consultar Kardex en Azure:', err);
-        this.inventarioKardex = [];
-        this.auditoriaItems = [];
+        console.error('Error al cargar Kardex:', err);
         this.cdr.detectChanges();
       }
     });
+  }
+
+  // Botón 1: Ver el detalle completo de trazabilidad del movimiento
+  verDetalleMovimientoKardex(item: any): void {
+    const tipoOperacion = item.tipo === 'INGRESO'
+      ? '02 - COMPRA / INGRESO A ALMACÉN'
+      : '10 - SALIDA / MERMA / EXTORNO';
+
+    const detalle =
+      `📋 TRAZABILIDAD DEL MOVIMIENTO KARDEX (NIC 2 - SUNAT)\n` +
+      `--------------------------------------------------------\n` +
+      `• ID Registro Kardex: #${item.id || 1}\n` +
+      `• Fecha de Transacción: ${item.fecha}\n` +
+      `• Documento Referencia: ${item.docRef}\n` +
+      `• Producto / SKU: ${item.sku} — ${item.descripcion}\n` +
+      `• Lote y Ubicación: Lote ${item.lote || 'S/L'} | Zona: ${(item.zona || 'ALM-MASS01').toUpperCase()}\n` +
+      `• Tipo Operación SUNAT: ${tipoOperacion}\n` +
+      `--------------------------------------------------------\n` +
+      `• Saldo Inicial: ${item.saldoInicialCant} und. (S/ ${Number(item.saldoInicialSoles).toFixed(2)})\n` +
+      `• Cantidad Movimiento: ${item.tipo === 'INGRESO' ? '+' : '-'}${item.cantidadMovimiento} und. a S/ ${Number(item.costoUnitario).toFixed(2)} c/u\n` +
+      `• Valor Total Movimiento: S/ ${Number(item.costoTotalMovimiento).toFixed(2)}\n` +
+      `• Saldo Final Resultante: ${item.saldoFinalCant} und. (S/ ${Number(item.saldoFinalSoles).toFixed(2)})`;
+
+    alert(detalle);
+  }
+
+  // Botón 2: Extornar (reversar contablemente sin borrar la fila histórica)
+  extornarMovimientoKardex(item: any): void {
+    if ((item.docRef || '').toUpperCase().includes('EXTORNO')) {
+      alert('Este registro ya corresponde a un asiento de extorno y no puede volver a extornarse.');
+      return;
+    }
+
+    const accionContraria = item.tipo === 'INGRESO' ? 'SALIDA (Descargo)' : 'ENTRADA (Reingreso)';
+    const motivo = prompt(
+      `🔄 EXTORNO CONTABLE SUNAT (NIC 2)\n` +
+      `Se generará un asiento inverso de ${accionContraria} por ${item.cantidadMovimiento} und. de ${item.sku} (Lote: ${item.lote}) para anular el efecto de ${item.docRef}.\n\n` +
+      `Ingrese el motivo de auditoría para el extorno:`,
+      `Corrección de digitación en doc. ${item.docRef}`
+    );
+
+    if (!motivo || !motivo.trim()) return;
+
+    const cantMov = Math.abs(Number(item.cantidadMovimiento || 0));
+    if (cantMov <= 0) return;
+
+    // Caso A: Si el movimiento original fue un INGRESO, el extorno descuenta el stock
+    if (item.tipo === 'INGRESO') {
+      const ultimoMovSku = this.inventarioKardex.find(k => k.sku === item.sku);
+      const stockActualSku = Number(ultimoMovSku?.saldoFinalCant ?? item.saldoFinalCant ?? 0);
+      const nuevoConteo = Math.max(0, stockActualSku - cantMov);
+
+      const payloadExtorno = {
+        motivo: 'EXTORNO',
+        observaciones: `Extorno de ${item.docRef}: ${motivo.trim()}`,
+        items: [
+          {
+            sku: item.sku,
+            lote: item.lote || 'L-2026',
+            cantidadContada: nuevoConteo
+          }
+        ]
+      };
+
+      this.inventarioService.regularizarMerma(payloadExtorno as any).subscribe({
+        next: () => {
+          alert(`Extorno aplicado con éxito. Se generó el asiento inverso de SALIDA por ${cantMov} und. de ${item.sku}.`);
+          this.cargarKardex();
+          this.cargarProductos();
+        },
+        error: (err) => {
+          alert(err.error?.mensaje || 'No se pudo procesar el extorno en Azure SQL.');
+        }
+      });
+    } else {
+      // Caso B: Si el movimiento original fue una SALIDA, el extorno reingresa el stock
+      const payloadReingreso = {
+        ordenIngresoId: 1,
+        observacion: `Extorno de salida ${item.docRef}: ${motivo.trim()}`,
+        lineas: [],
+        ordenCompra: `EXTORNO-${item.docRef}`,
+        sku: item.sku,
+        cantidad: cantMov,
+        costoUnitario: Number(item.costoUnitario || 4.50),
+        lote: item.lote || 'L-2026',
+        fechaVencimiento: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
+        zona: (item.zona || 'seco').toLowerCase().includes('frio') ? 'frio' : 'seco'
+      };
+
+      this.inventarioService.registrarUbicacion(payloadReingreso).subscribe({
+        next: () => {
+          alert(`Extorno aplicado con éxito. Se reingresaron ${cantMov} und. de ${item.sku} al Kardex.`);
+          this.cargarKardex();
+          this.cargarProductos();
+        },
+        error: (err) => {
+          alert(err.error?.mensaje || 'No se pudo procesar el reingreso por extorno en Azure SQL.');
+        }
+      });
+    }
   }
 
   registrarUbicacion(): void {
@@ -422,31 +567,69 @@ export class PanelInventario implements OnInit {
       return;
     }
 
-    const datos: RegistroUbicacionRequest = this.ubicacionForm.value;
+    const formVal = this.ubicacionForm.value;
+    const ocEncontrada =
+      this.ordenesCompraDisponibles.find(
+        o => o.ordenCompra === formVal.ordenCompra && o.sku === formVal.sku
+      ) ||
+      this.ordenesCompraDisponibles.find(
+        o => o.ordenCompra === formVal.ordenCompra
+      );
 
-    this.inventarioService.registrarUbicacion(datos).subscribe({
+    // Convertir fecha dd/mm/yyyy o yyyy-mm-dd a formato ISO válido para C# DateTime
+    let fechaIso = formVal.vencimiento;
+    if (fechaIso && fechaIso.includes('/')) {
+      const partes = fechaIso.split('/');
+      if (partes.length === 3) {
+        fechaIso = `${partes[2]}-${partes[1].padStart(2, '0')}-${partes[0].padStart(2, '0')}`;
+      }
+    }
+
+    const payload = {
+      ordenIngresoId: Number(ocEncontrada?.ordenIngresoId ?? ocEncontrada?.id ?? 1),
+      observacion: `Ingreso según ${formVal.ordenCompra} - Lote ${formVal.lote}`,
+      lineas: [
+        {
+          ordenIngresoDetalleId: Number(ocEncontrada?.ordenIngresoDetalleId ?? 1),
+          ubicacionAnaquelId: formVal.zona === 'frio' ? 2 : 1
+        }
+      ],
+      ordenCompra: String(formVal.ordenCompra || '').trim(),
+      sku: String(formVal.sku || '').trim(),
+      cantidad: Number(formVal.cantidad),
+      costoUnitario: Number(formVal.costoUnitario),
+      lote: String(formVal.lote || '').trim(),
+      fechaVencimiento: fechaIso ? new Date(fechaIso).toISOString() : new Date().toISOString(),
+      zona: String(formVal.zona || 'seco')
+    };
+
+    this.inventarioService.registrarUbicacion(payload).subscribe({
       next: (res) => {
         this.mensajeErrorUbicacion = '';
-        this.mensajeExitoUbicacion = `${res.mensaje} Nuevo Costo Promedio Unitario: S/ ${res.costoPromedioUnitario ?? datos.costoUnitario}`;
+        this.mensajeExitoUbicacion = `${res?.mensaje || 'Ingreso ubicado y valorizado en Kardex.'} Nuevo Costo Promedio Unitario: S/ ${res?.costoPromedioUnitario ?? formVal.costoUnitario}`;
         this.ultimoIngresoRegistrado = {
           fecha: new Date().toISOString().split('T')[0],
-          docRef: datos.ordenCompra,
-          sku: datos.sku,
-          descripcion: `Mercadería recibida según ${datos.ordenCompra}`,
-          cantidadMovimiento: datos.cantidad,
-          costoUnitario: datos.costoUnitario,
-          costoTotalMovimiento: (datos.cantidad * datos.costoUnitario).toFixed(2),
-          lote: datos.lote,
-          zona: datos.zona
+          docRef: formVal.ordenCompra,
+          sku: formVal.sku,
+          descripcion: `Mercadería recibida según ${formVal.ordenCompra}`,
+          cantidadMovimiento: Number(formVal.cantidad),
+          costoUnitario: Number(formVal.costoUnitario),
+          costoTotalMovimiento: (Number(formVal.cantidad) * Number(formVal.costoUnitario)).toFixed(2),
+          lote: formVal.lote,
+          zona: formVal.zona
         };
-        const zonaActual = datos.zona;
+        const zonaActual = formVal.zona;
         this.ubicacionForm.reset({ ordenCompra: '', sku: '', lote: '', zona: zonaActual, costoUnitario: null });
         this.cargarKardex();
         this.cargarProductos();
       },
       error: (err) => {
+        console.error('Detalle completo del 400:', err.error);
         this.mensajeExitoUbicacion = '';
-        this.mensajeErrorUbicacion = err.error?.mensaje || 'No se pudo registrar la ubicación en la base de datos de Azure.';
+        this.mensajeErrorUbicacion =
+          err.error?.mensaje ||
+          err.error?.title ||
+          'No se pudo registrar la ubicación. Asegúrate de haber publicado los cambios del Backend en Azure.';
       }
     });
   }
@@ -688,53 +871,49 @@ export class PanelInventario implements OnInit {
   }
 
   aprobarRegularizacion(): void {
-    const itemsFaltantes = this.auditoriaItems
-      .filter(i => i.diferencia !== null && i.diferencia < 0)
-      .map(i => ({
-        sku: i.sku,
-        descripcion: i.descripcion,
-        lote: i.lote || 'AJUSTE',
-        precio: i.precio,
-        conteoFisico: Number(i.conteoFisico),
-        diferencia: Number(i.diferencia)
-      }));
+const itemsFaltantes = this.auditoriaItems
+  .filter(i => i.diferencia !== null && i.diferencia < 0)
+  .map(i => ({
+    sku: i.sku,
+    lote: i.lote || 'AJUSTE',
+    cantidadContada: Number(i.conteoFisico)
+  }));
 
-    const payload: RegularizarMermaRequest = {
-      tipoMerma: this.mermaSeleccionada || 'AUDITORIA',
-      observaciones: this.observacionesMerma,
-      itemsConDiferencia: itemsFaltantes
-    };
+const payload = {
+  motivo: this.mermaSeleccionada || 'AUDITORIA',
+  observaciones: this.observacionesMerma,
+  items: itemsFaltantes
+};
 
-    this.inventarioService.regularizarMerma(payload).subscribe({
-      next: () => {
-        const perdidaTotal = (this.impactoFinancieroTotal * -1).toFixed(2);
-        const totalUnidadesDescontadas = itemsFaltantes.reduce((acc, x) => acc + Math.abs(x.diferencia), 0);
+// Usamos any para evitar errores de modelo en Angular y forzar el envío JSON directo
+this.inventarioService.regularizarMerma(payload as any).subscribe({
+  next: () => {
+    const perdidaTotal = (this.impactoFinancieroTotal * -1).toFixed(2);
+    const totalUnidadesDescontadas = itemsFaltantes.reduce((acc, x) => acc + Math.abs(Number(this.auditoriaItems.find(a => a.sku === x.sku)?.diferencia || 0)), 0);
 
-        alert(`Stock actualizado en la BD de Azure SQL: se descontaron ${totalUnidadesDescontadas} unidad(es) valorizadas en S/ ${perdidaTotal}. Generando Vale de Salida en PDF...`);
+    alert(`Stock actualizado en la BD de Azure SQL: se descontaron ${totalUnidadesDescontadas} unidad(es) valorizadas en S/ ${perdidaTotal}. Generando Vale de Salida en PDF...`);
 
-        this.imprimirParteSalidaPDF({
-          fecha: new Date().toISOString().split('T')[0],
-          docRef: `MERMA-${(this.mermaSeleccionada || 'AUDITORIA').toUpperCase()}`,
-          sku: itemsFaltantes.map(x => x.sku).join(', '),
-          descripcion: `${itemsFaltantes.map(x => `${x.descripcion} (Lote ${x.lote}: -${Math.abs(x.diferencia)} und.)`).join(' | ')} — Obs: ${this.observacionesMerma}`,
-          lote: itemsFaltantes.map(x => x.lote).join(', '),
-          cantidadMovimiento: totalUnidadesDescontadas,
-          costoUnitario: itemsFaltantes[0]?.precio || 0,
-          costoTotalMovimiento: Number(perdidaTotal)
-        });
-
-        this.mostrarModuloMermas = false;
-        this.mermaSeleccionada = '';
-        this.observacionesMerma = '';
-
-        this.cargarKardex();
-        this.cargarProductos();
-      },
-      error: () => {
-        alert('Error al conectar con el backend en Azure para descontar la merma en la base de datos.');
-      }
+    this.imprimirParteSalidaPDF({
+      fecha: new Date().toISOString().split('T')[0],
+      docRef: `MERMA-${(this.mermaSeleccionada || 'AUDITORIA').toUpperCase()}`,
+      sku: itemsFaltantes.map(x => x.sku).join(', '),
+      descripcion: `Mermas registradas — Obs: ${this.observacionesMerma}`,
+      lote: itemsFaltantes.map(x => x.lote).join(', '),
+      cantidadMovimiento: totalUnidadesDescontadas,
+      costoUnitario: 0,
+      costoTotalMovimiento: Number(perdidaTotal)
     });
+
+    this.mostrarModuloMermas = false;
+    this.mermaSeleccionada = '';
+    this.observacionesMerma = '';
+    this.cargarKardex();
+  },
+  error: (err) => {
+    alert(err.error?.mensaje || 'Error al conectar con el backend en Azure para descontar la merma en la base de datos.');
   }
+});
+}
 
   // =========================================================================
   // SUBMÓDULO DE ACTIVOS FIJOS (PESTAÑA 4)
