@@ -1,0 +1,93 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
+import { AuthService, CrearUsuarioErp, RolErp, UsuarioErp } from '../../../../core/services/auth';
+import { mensajeDeError } from '../../../../core/utils/mensaje-error';
+
+const GRUPOS = [
+  { nombre: 'Seguridad', codigos: ['ADMIN_ERP', 'AUDITOR', 'GERENCIA'] },
+  { nombre: 'Datos maestros', codigos: ['GESTOR_MAESTROS'] },
+  { nombre: 'Compras', codigos: ['SOLICITANTE_AREA', 'JEFATURA_AREA', 'ANALISTA_COMPRAS', 'COMITE_COMPRAS'] },
+  { nombre: 'Recepción, inventario y activos', codigos: ['OPERADOR_RECEPCION', 'INSPECTOR_CALIDAD', 'CONTROL_INVENTARIO', 'CONTROL_PATRIMONIAL'] },
+  { nombre: 'Distribución y transporte', codigos: ['OPERADOR_TIENDA', 'COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR'] },
+  { nombre: 'Planeamiento', codigos: ['ANALISTA_PLANEAMIENTO'] },
+  { nombre: 'Finanzas', codigos: ['ANALISTA_CXP', 'PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'EJECUTOR_TESORERIA', 'CONTADOR'] },
+  { nombre: 'Ventas y CRM', codigos: ['VENDEDOR_CAJERO', 'ATENCION_CLIENTE'] },
+];
+const ROLES_EXCLUSIVOS = ['ADMIN_ERP', 'AUDITOR', 'GERENCIA'];
+
+@Component({
+  selector: 'app-usuarios-seguridad',
+  imports: [FormsModule],
+  templateUrl: './usuarios-seguridad.html',
+  styleUrl: './usuarios-seguridad.css',
+})
+export class UsuariosSeguridad implements OnInit {
+  private readonly auth = inject(AuthService);
+  readonly grupos = GRUPOS;
+  readonly usuarios = signal<UsuarioErp[]>([]);
+  readonly roles = signal<RolErp[]>([]);
+  readonly editando = signal<UsuarioErp | null>(null);
+  readonly rolesEdicion = signal<string[]>([]);
+  readonly procesando = signal(false);
+  readonly error = signal('');
+  readonly mensaje = signal('');
+  nuevo: CrearUsuarioErp = this.formularioVacio();
+
+  ngOnInit(): void { this.cargar(); }
+
+  cargar(): void {
+    forkJoin({ usuarios: this.auth.usuarios(), roles: this.auth.roles() }).subscribe({
+      next: datos => { this.usuarios.set(datos.usuarios); this.roles.set(datos.roles); },
+      error: err => this.error.set(mensajeDeError(err, 'No se pudieron cargar los usuarios y roles.')),
+    });
+  }
+
+  rolesDelGrupo(codigos: string[]): RolErp[] { return this.roles().filter(rol => codigos.includes(rol.codigo)); }
+
+  rolIncompatible(codigo: string, edicion = false): boolean {
+    const seleccionados = edicion ? this.rolesEdicion() : this.nuevo.roles;
+    if (seleccionados.includes(codigo) || seleccionados.length === 0) return false;
+    return ROLES_EXCLUSIVOS.includes(codigo) || seleccionados.some(rol => ROLES_EXCLUSIVOS.includes(rol));
+  }
+
+  cambiarRol(codigo: string, activo: boolean, edicion = false): void {
+    const actuales = edicion ? this.rolesEdicion() : this.nuevo.roles;
+    const nuevos = activo ? [...actuales, codigo] : actuales.filter(r => r !== codigo);
+    if (edicion) this.rolesEdicion.set([...new Set(nuevos)]);
+    else this.nuevo.roles = [...new Set(nuevos)];
+  }
+
+  crear(): void {
+    if (this.procesando() || !this.nuevo.roles.length) return;
+    this.procesando.set(true); this.error.set(''); this.mensaje.set('');
+    this.auth.crearUsuario(this.nuevo).subscribe({
+      next: usuario => {
+        this.usuarios.update(lista => [...lista, usuario].sort((a, b) => a.correo.localeCompare(b.correo)));
+        this.nuevo = this.formularioVacio(); this.mensaje.set('Usuario creado. Ya puede iniciar sesión con el correo y la contraseña asignados.');
+        this.procesando.set(false);
+      },
+      error: err => { this.error.set(mensajeDeError(err, 'No se pudo crear el usuario.')); this.procesando.set(false); },
+    });
+  }
+
+  editar(usuario: UsuarioErp): void { this.editando.set(usuario); this.rolesEdicion.set([...usuario.roles]); this.error.set(''); }
+
+  guardarRoles(): void {
+    const usuario = this.editando();
+    if (!usuario || !this.rolesEdicion().length || this.procesando()) return;
+    this.procesando.set(true); this.error.set(''); this.mensaje.set('');
+    this.auth.asignarRoles(usuario.usuarioId, this.rolesEdicion()).subscribe({
+      next: actualizado => {
+        this.usuarios.update(lista => lista.map(u => u.usuarioId === actualizado.usuarioId ? actualizado : u));
+        this.editando.set(null); this.mensaje.set('Roles actualizados. El cambio se aplica a las siguientes solicitudes del usuario.');
+        this.procesando.set(false);
+      },
+      error: err => { this.error.set(mensajeDeError(err, 'No se pudieron actualizar los roles.')); this.procesando.set(false); },
+    });
+  }
+
+  private formularioVacio(): CrearUsuarioErp {
+    return { correo: '', contrasena: '', nombre: '', apellidos: '', tipoDocumento: 'DNI', numeroDocumento: '', roles: [] };
+  }
+}

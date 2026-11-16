@@ -24,6 +24,11 @@ export interface AppMenu {
 
 export const MENU: AppMenu[] = [
   {
+    nombre: 'Seguridad y usuarios',
+    ruta: '/seguridad',
+    grupos: [{ nombre: 'Administración', opciones: [{ nombre: 'Usuarios y roles', ruta: '/seguridad/usuarios' }] }],
+  },
+  {
     nombre: 'Compras y Abastecimiento',
     ruta: '/compras',
     grupos: [
