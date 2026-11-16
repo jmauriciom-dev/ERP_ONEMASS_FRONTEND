@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/guards/auth';
+import { ROLES_MODULO } from './core/config/acceso.config';
 
 export const routes: Routes = [
   {
@@ -7,17 +9,37 @@ export const routes: Routes = [
   },
   {
     path: 'dashboard',
+    canActivate: [authGuard],
     loadComponent: () => import('./layout/pages/dashboard/dashboard').then((m) => m.Dashboard),
+  },
+  {
+    path: 'acceso-denegado',
+    canActivate: [authGuard],
+    loadComponent: () => import('./modules/auth/pages/acceso-denegado/acceso-denegado').then(m => m.AccesoDenegado),
+  },
+  {
+    path: 'seguridad',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['seguridad'] },
+    loadComponent: () => import('./layout/pages/marco-app/marco-app').then(m => m.MarcoApp),
+    children: [
+      { path: '', redirectTo: 'usuarios', pathMatch: 'full' },
+      { path: 'usuarios', loadComponent: () => import('./modules/auth/pages/usuarios-seguridad/usuarios-seguridad').then(m => m.UsuariosSeguridad) },
+    ],
   },
   // Módulos
   {
     path: 'compras',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['compras'] },
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
     loadChildren: () =>
       import('./modules/compras/compras.routes').then((m) => m.COMPRAS_ROUTES),
   },
   {
     path: 'inventarios',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['inventarios'] },
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
     children: [
       {
@@ -69,6 +91,8 @@ export const routes: Routes = [
   },
   {
     path: 'ventas',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['ventas'] },
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
     children: [
       {
@@ -152,6 +176,8 @@ export const routes: Routes = [
   },
   {
     path: 'crm',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['crm'] },
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
     children: [
       {
@@ -209,6 +235,8 @@ export const routes: Routes = [
   },
   {
     path: 'contabilidad',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['contabilidad'] },
     loadComponent: () =>
       import('./layout/pages/marco-app/marco-app').then(
         (m) => m.MarcoApp
@@ -222,17 +250,23 @@ export const routes: Routes = [
   },
   {
     path: 'planeamiento',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['planeamiento'] },
     loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
     loadChildren: () =>
       import('./modules/planeamiento/planeamiento.routes').then((m) => m.PLANEAMIENTO_ROUTES),
   },
   {
     path: 'rrhh',
+    canActivate: [authGuard],
+    data: { roles: [] },
     loadComponent: () =>
       import('./modules/rrhh/pages/panel-rrhh/panel-rrhh').then((m) => m.PanelRrhh),
   },
   {
     path: 'mantenimiento',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['mantenimiento'] },
     loadComponent: () =>
       import('./modules/mantenimiento/pages/panel-mantenimiento/panel-mantenimiento').then(
         (m) => m.PanelMantenimiento,
@@ -240,6 +274,8 @@ export const routes: Routes = [
   },
   {
     path: 'reportes',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['reportes'] },
     loadComponent: () =>
       import('./modules/reportes/pages/panel-reportes/panel-reportes').then((m) => m.PanelReportes),
   },

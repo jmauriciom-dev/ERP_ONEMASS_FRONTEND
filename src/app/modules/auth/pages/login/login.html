@@ -15,13 +15,13 @@
         <h1>Iniciar sesión</h1>
 
         <div class="field">
-          <label for="usuario">Usuario / correo</label>
+          <label for="usuario">Correo del usuario</label>
           <div class="input-wrap">
             <span class="input-icon"></span>
             <input
               id="usuario"
               name="usuario"
-              type="text"
+              type="email"
               [(ngModel)]="usuario"
               placeholder="usuario@tiendamass.pe"
               autocomplete="username"
@@ -52,11 +52,6 @@
           </div>
         </div>
 
-        <label class="remember">
-          <input type="checkbox" name="recordarme" [(ngModel)]="recordarme" />
-          Recordarme
-        </label>
-
         @if (errorMsg()) {
           <div class="error-box">{{ errorMsg() }}</div>
         }
@@ -65,7 +60,6 @@
           {{ cargando() ? 'Ingresando...' : 'Ingresar' }}
         </button>
 
-        <a class="forgot" href="#">¿Olvidó su contraseña?</a>
       </form>
 
       <p class="login-footer">Acceso al sistema empresarial Tienda Mass</p>

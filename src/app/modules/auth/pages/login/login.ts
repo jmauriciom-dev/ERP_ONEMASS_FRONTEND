@@ -1,12 +1,14 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
+import { AuthService } from '../../../../core/services/auth';
+import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule],
   templateUrl: './login.html',
   styleUrls: ['./login.css']
 })
@@ -14,13 +16,12 @@ export class Login {
 
   usuario = '';
   password = '';
-  recordarme = false;
 
   mostrarPassword = signal(false);
   cargando = signal(false);
   errorMsg = signal('');
 
-  constructor(private router: Router) {}
+  constructor(private router: Router, private auth: AuthService) {}
 
   togglePassword(): void {
     this.mostrarPassword.update(v => !v);
@@ -37,19 +38,9 @@ export class Login {
 
     this.cargando.set(true);
 
-    setTimeout(() => {
-
-      if (
-        this.usuario === 'admin@mass.pe' &&
-        this.password === '123456'
-      ) {
-        this.router.navigate(['/dashboard']);
-      } else {
-        this.errorMsg.set('Usuario o contraseña incorrectos.');
-      }
-
-      this.cargando.set(false);
-
-    }, 800);
+    this.auth.login(this.usuario.trim(), this.password).subscribe({
+      next: () => { this.password = ''; this.cargando.set(false); this.router.navigate(['/dashboard']); },
+      error: err => { this.errorMsg.set(mensajeDeError(err, 'No se pudo iniciar sesión.')); this.cargando.set(false); },
+    });
   }
 }

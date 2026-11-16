@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Header } from "../../components/header/header";
+import { AuthService } from '../../../core/services/auth';
+import { ROLES_MODULO } from '../../../core/config/acceso.config';
 
 interface ModuloERP {
   id: string;
@@ -99,16 +101,24 @@ export class Dashboard {
       grupos: 4,
       ruta: '/reportes',
       imagen: '/imagenes/reporte.png'
+    },
+    {
+      id: 'seguridad',
+      titulo: 'Seguridad y usuarios',
+      grupos: 1,
+      ruta: '/seguridad/usuarios',
+      imagen: '/imagenes/reporte.png'
     }
   ];
 
   get modulosFiltrados(): ModuloERP[] {
     const termino = this.terminoBusqueda.trim().toLowerCase();
-    if (!termino) return this.modulos;
-    return this.modulos.filter(m => m.titulo.toLowerCase().includes(termino));
+    return this.modulos.filter(m =>
+      (ROLES_MODULO[m.id]?.some(rol => this.auth.tieneRol(rol)) ?? false) &&
+      (!termino || m.titulo.toLowerCase().includes(termino)));
   }
 
-  constructor(private router: Router) {}
+  constructor(private router: Router, readonly auth: AuthService) {}
 
   seleccionarModulo(modulo: ModuloERP): void {
     this.router.navigate([modulo.ruta]);
