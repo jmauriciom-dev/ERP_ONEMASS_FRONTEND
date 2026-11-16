@@ -4,7 +4,7 @@
   <p>Crea cuentas y define qué procesos del ERP puede utilizar cada persona.</p>
 </div>
 
-@if (error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
+@if (!modalAbierto() && error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
 @if (mensaje()) { <div class="mensaje exito" role="status">{{ mensaje() }}</div> }
 
 <div class="columnas">
@@ -13,7 +13,7 @@
       <div><h3>Usuarios</h3><p>{{ usuarios().length }} cuentas registradas</p></div>
       <button type="button" class="secundario" (click)="cargar()">Actualizar lista</button>
     </div>
-    <div class="tabla-contenedor">
+    <div class="tabla-contenedor" tabindex="0" aria-label="Lista de usuarios; desplázate para ver más">
       <table>
         <thead><tr><th>Usuario</th><th>Acceso</th><th><span class="sr-only">Acciones</span></th></tr></thead>
         <tbody>
@@ -38,56 +38,49 @@
   </section>
 
   <section class="panel editor-panel">
-    @if (editando(); as usuario) {
-      <div class="editor-cabecera">
-        <div class="avatar" aria-hidden="true">{{ usuario.nombre.charAt(0) }}{{ usuario.apellidos.charAt(0) }}</div>
-        <div><p class="sobretitulo">Editar permisos</p><h3>{{ usuario.nombre }} {{ usuario.apellidos }}</h3><p class="correo">{{ usuario.correo }}</p></div>
+    <div class="editor-cabecera">
+      <div class="avatar nuevo-avatar" aria-hidden="true">+</div>
+      <div><p class="sobretitulo">Nueva cuenta</p><h3>Crear usuario</h3><p class="correo">Los roles se asignan en el siguiente paso.</p></div>
+    </div>
+    <form #nuevoForm="ngForm" (ngSubmit)="abrirRolesNuevo()">
+      <div class="form-grid">
+        <label>Nombre<input name="nombre" [(ngModel)]="nuevo.nombre" required /></label>
+        <label>Apellidos<input name="apellidos" [(ngModel)]="nuevo.apellidos" required /></label>
+        <label class="campo-ancho">Correo<input name="correo" [(ngModel)]="nuevo.correo" type="email" required /></label>
+        <label class="campo-ancho">Contraseña inicial<input name="contrasena" [(ngModel)]="nuevo.contrasena" type="password" minlength="10" required /></label>
+        <label>Tipo de documento<input name="tipoDocumento" [(ngModel)]="nuevo.tipoDocumento" required /></label>
+        <label>Número de documento<input name="numeroDocumento" [(ngModel)]="nuevo.numeroDocumento" required /></label>
       </div>
-      <div class="resumen-roles">
-        <span>{{ rolesEdicion().length }} {{ rolesEdicion().length === 1 ? 'rol seleccionado' : 'roles seleccionados' }}</span>
-        <span>Los cambios se aplican en la siguiente solicitud.</span>
-      </div>
-      @if (accesoGeneralDisponible(true) && !rolesEdicion().includes(rolGeneral)) {
-        <div class="acceso-rapido">
-          <div><strong>Cuenta compartida de pruebas</strong><p>Habilita todos los módulos para las pruebas del equipo.</p></div>
-          <button type="button" class="secundario" (click)="seleccionarAccesoGeneral(true)">Dar acceso general</button>
-        </div>
-      }
-      <div class="grupos-roles">
-        @for (grupo of grupos; track grupo.nombre) {
-          @if (rolesDelGrupo(grupo.codigos).length) {
-            <fieldset class="grupo-roles"><legend>{{ grupo.nombre }}</legend>
-              @for (rol of rolesDelGrupo(grupo.codigos); track rol.codigo) {
-                <label class="rol" [class.seleccionado]="rolesEdicion().includes(rol.codigo)" [class.bloqueado]="rolIncompatible(rol.codigo, true)">
-                  <input type="checkbox" [checked]="rolesEdicion().includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo, true) || procesando()" (change)="cambiarRol(rol.codigo, $any($event.target).checked, true)" />
-                  <span>{{ rol.nombre }}</span>
-                </label>
-              }
-            </fieldset>
+      <div class="acciones"><button type="submit" class="primario" [disabled]="procesando() || nuevoForm.invalid">Crear usuario</button></div>
+    </form>
+  </section>
+</div>
+
+@if (modalAbierto(); as modo) {
+  <div class="modal-capa">
+    <section class="roles-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-roles">
+      <div class="modal-cabecera">
+        <div>
+          <p class="sobretitulo">{{ modo === 'nuevo' ? 'Nueva cuenta' : 'Editar permisos' }}</p>
+          <h3 id="titulo-roles">{{ modo === 'nuevo' ? 'Roles del nuevo usuario' : 'Roles a seleccionar' }}</h3>
+          @if (modo === 'editar') {
+            @if (editando(); as usuario) { <p class="correo"><strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong> · {{ usuario.correo }}</p> }
+          } @else {
+            <p class="correo"><strong>{{ nuevo.nombre }} {{ nuevo.apellidos }}</strong> · {{ nuevo.correo }}</p>
           }
-        }
-      </div>
-      <p class="nota">Administrador, Auditor, Gerencia y Acceso general requieren cuentas exclusivas. El acceso general solo puede asignarse a una cuenta.</p>
-      <div class="acciones"><button type="button" class="primario" [disabled]="procesando() || !rolesEdicion().length" (click)="guardarRoles()">Guardar cambios</button><button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button></div>
-    } @else {
-      <div class="editor-cabecera">
-        <div class="avatar nuevo-avatar" aria-hidden="true">+</div>
-        <div><p class="sobretitulo">Nueva cuenta</p><h3>Crear usuario</h3><p class="correo">Cada cuenta accede con su correo y contraseña.</p></div>
-      </div>
-      <form (ngSubmit)="crear()">
-        <div class="form-grid">
-          <label>Nombre<input name="nombre" [(ngModel)]="nuevo.nombre" required /></label>
-          <label>Apellidos<input name="apellidos" [(ngModel)]="nuevo.apellidos" required /></label>
-          <label class="campo-ancho">Correo<input name="correo" [(ngModel)]="nuevo.correo" type="email" required /></label>
-          <label class="campo-ancho">Contraseña inicial<input name="contrasena" [(ngModel)]="nuevo.contrasena" type="password" minlength="10" required /></label>
-          <label>Tipo de documento<input name="tipoDocumento" [(ngModel)]="nuevo.tipoDocumento" required /></label>
-          <label>Número de documento<input name="numeroDocumento" [(ngModel)]="nuevo.numeroDocumento" required /></label>
         </div>
-        <div class="seccion-roles"><h4>Roles del nuevo usuario</h4><span>{{ nuevo.roles.length }} seleccionados</span></div>
-        @if (accesoGeneralDisponible() && !nuevo.roles.includes(rolGeneral)) {
+        <button type="button" class="cerrar-modal" aria-label="Cerrar selección de roles" [disabled]="procesando()" (click)="cerrarModal()">×</button>
+      </div>
+      <div class="modal-contenido">
+        @if (error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
+        <div class="resumen-roles">
+          <span>{{ modo === 'editar' ? rolesEdicion().length : nuevo.roles.length }} roles seleccionados</span>
+          <span>Selecciona las funciones que necesita esta cuenta.</span>
+        </div>
+        @if (accesoGeneralDisponible(modo === 'editar') && !(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rolGeneral)) {
           <div class="acceso-rapido">
             <div><strong>Cuenta compartida de pruebas</strong><p>Habilita todos los módulos para las pruebas del equipo.</p></div>
-            <button type="button" class="secundario" (click)="seleccionarAccesoGeneral()">Dar acceso general</button>
+            <button type="button" class="secundario" (click)="seleccionarAccesoGeneral(modo === 'editar')">Dar acceso general</button>
           </div>
         }
         <div class="grupos-roles">
@@ -95,8 +88,8 @@
             @if (rolesDelGrupo(grupo.codigos).length) {
               <fieldset class="grupo-roles"><legend>{{ grupo.nombre }}</legend>
                 @for (rol of rolesDelGrupo(grupo.codigos); track rol.codigo) {
-                  <label class="rol" [class.seleccionado]="nuevo.roles.includes(rol.codigo)" [class.bloqueado]="rolIncompatible(rol.codigo)">
-                    <input type="checkbox" [checked]="nuevo.roles.includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo) || procesando()" (change)="cambiarRol(rol.codigo, $any($event.target).checked)" />
+                  <label class="rol" [class.seleccionado]="(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rol.codigo)" [class.bloqueado]="rolIncompatible(rol.codigo, modo === 'editar')">
+                    <input type="checkbox" [checked]="(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo, modo === 'editar') || procesando()" (change)="cambiarRol(rol.codigo, $any($event.target).checked, modo === 'editar')" />
                     <span>{{ rol.nombre }}</span>
                   </label>
                 }
@@ -105,8 +98,15 @@
           }
         </div>
         <p class="nota">Administrador, Auditor, Gerencia y Acceso general requieren cuentas exclusivas. El acceso general solo puede asignarse a una cuenta.</p>
-        <div class="acciones"><button type="submit" class="primario" [disabled]="procesando() || !nuevo.roles.length">Crear usuario</button></div>
-      </form>
-    }
-  </section>
-</div>
+      </div>
+      <div class="modal-acciones">
+        <button type="button" class="secundario" [disabled]="procesando()" (click)="cerrarModal()">Cancelar</button>
+        @if (modo === 'editar') {
+          <button type="button" class="primario" [disabled]="procesando() || !rolesEdicion().length" (click)="guardarRoles()">Guardar roles</button>
+        } @else {
+          <button type="button" class="primario" [disabled]="procesando() || !nuevo.roles.length" (click)="crear()">Confirmar y crear usuario</button>
+        }
+      </div>
+    </section>
+  </div>
+}

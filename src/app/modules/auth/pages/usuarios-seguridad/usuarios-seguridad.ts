@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, HostListener, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { AuthService, CrearUsuarioErp, RolErp, UsuarioErp } from '../../../../core/services/auth';
@@ -31,6 +31,7 @@ export class UsuariosSeguridad implements OnInit {
   readonly usuarios = signal<UsuarioErp[]>([]);
   readonly roles = signal<RolErp[]>([]);
   readonly editando = signal<UsuarioErp | null>(null);
+  readonly modalAbierto = signal<'nuevo' | 'editar' | null>(null);
   readonly rolesEdicion = signal<string[]>([]);
   readonly procesando = signal(false);
   readonly error = signal('');
@@ -75,29 +76,52 @@ export class UsuariosSeguridad implements OnInit {
     else this.nuevo.roles = [...new Set(nuevos)];
   }
 
+  abrirRolesNuevo(): void {
+    if (this.procesando()) return;
+    this.error.set('');
+    this.modalAbierto.set('nuevo');
+  }
+
+  cerrarModal(): void {
+    if (this.procesando()) return;
+    this.modalAbierto.set(null);
+    this.editando.set(null);
+    this.error.set('');
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarConEscape(): void { if (this.modalAbierto()) this.cerrarModal(); }
+
   crear(): void {
-    if (this.procesando() || !this.nuevo.roles.length) return;
+    if (this.procesando() || this.modalAbierto() !== 'nuevo' || !this.nuevo.roles.length) return;
     this.procesando.set(true); this.error.set(''); this.mensaje.set('');
     this.auth.crearUsuario(this.nuevo).subscribe({
       next: usuario => {
         this.usuarios.update(lista => [...lista, usuario].sort((a, b) => a.correo.localeCompare(b.correo)));
-        this.nuevo = this.formularioVacio(); this.mensaje.set('Usuario creado. Ya puede iniciar sesión con el correo y la contraseña asignados.');
+        this.nuevo = this.formularioVacio(); this.modalAbierto.set(null);
+        this.mensaje.set('Usuario creado. Ya puede iniciar sesión con el correo y la contraseña asignados.');
         this.procesando.set(false);
       },
       error: err => { this.error.set(mensajeDeError(err, 'No se pudo crear el usuario.')); this.procesando.set(false); },
     });
   }
 
-  editar(usuario: UsuarioErp): void { this.editando.set(usuario); this.rolesEdicion.set([...usuario.roles]); this.error.set(''); }
+  editar(usuario: UsuarioErp): void {
+    this.editando.set(usuario);
+    this.rolesEdicion.set([...usuario.roles]);
+    this.error.set('');
+    this.modalAbierto.set('editar');
+  }
 
   guardarRoles(): void {
     const usuario = this.editando();
-    if (!usuario || !this.rolesEdicion().length || this.procesando()) return;
+    if (!usuario || this.modalAbierto() !== 'editar' || !this.rolesEdicion().length || this.procesando()) return;
     this.procesando.set(true); this.error.set(''); this.mensaje.set('');
     this.auth.asignarRoles(usuario.usuarioId, this.rolesEdicion()).subscribe({
       next: actualizado => {
         this.usuarios.update(lista => lista.map(u => u.usuarioId === actualizado.usuarioId ? actualizado : u));
-        this.editando.set(null); this.mensaje.set('Roles actualizados. El cambio se aplica a las siguientes solicitudes del usuario.');
+        this.editando.set(null); this.modalAbierto.set(null);
+        this.mensaje.set('Roles actualizados. El cambio se aplica a las siguientes solicitudes del usuario.');
         this.procesando.set(false);
       },
       error: err => { this.error.set(mensajeDeError(err, 'No se pudieron actualizar los roles.')); this.procesando.set(false); },
