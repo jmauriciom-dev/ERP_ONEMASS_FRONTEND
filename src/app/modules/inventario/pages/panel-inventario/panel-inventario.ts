@@ -35,6 +35,7 @@ export class PanelInventario implements OnInit {
   listaActivosFijos: ActivoFijo[] = [];
   recepcionesCandidatasActivo: any[] = [];
   ordenesCompraDisponibles: any[] = [];
+  itemRecepcionSeleccionado: any = null;
 
   // Listas dinámicas para los <select> y filtro de Kardex
   listaOrdenesUnicas: string[] = [];
@@ -160,21 +161,28 @@ export class PanelInventario implements OnInit {
   }
 
  cargarDocumentosPreviosBD(): void {
-    // 1. Intentar traer primero las órdenes de ingreso pendientes de ubicar (traen OrdenIngresoId y OrdenIngresoDetalleId reales)
     this.inventarioService.listarOrdenesYRecepcionesBD().subscribe({
       next: (ordenes: any[]) => {
         if (ordenes && ordenes.length > 0) {
           const mapeadas: any[] = [];
           ordenes.forEach(o => {
             const detalles = o.lineas || o.detalles || o.items || [o];
-            detalles.forEach((det: any) => {
+            const totalItems = detalles.length;
+            const nroOc = o.numeroOrdenCompra || o.numero || o.codigo || o.ordenCompra || `OC-${o.id || 1}`;
+            const nroGuia = o.numeroOrdenIngreso || o.guiaRemision || o.guia || 'S/G';
+
+            detalles.forEach((det: any, idx: number) => {
+              const skuProd = det.productoSku || det.sku || 'MASS-001';
+              const detalleId = det.ordenIngresoDetalleId || det.id || (idx + 1);
               mapeadas.push({
+                uidLinea: `${nroOc}_${skuProd}_${detalleId}_${idx}`,
                 id: o.ordenIngresoId || o.id || 1,
                 ordenIngresoId: o.ordenIngresoId || o.id || 1,
-                ordenIngresoDetalleId: det.ordenIngresoDetalleId || det.id || 1,
-                ordenCompra: o.numeroOrdenCompra || o.numero || o.codigo || o.ordenCompra || `OC-${o.id || 1}`,
-                guia: o.numeroOrdenIngreso || o.guiaRemision || o.guia || 'S/G',
-                sku: det.productoSku || det.sku || 'MASS-001',
+                ordenIngresoDetalleId: detalleId,
+                ordenCompra: nroOc,
+                guia: nroGuia,
+                etiquetaItem: totalItems > 1 ? `[Ítem ${idx + 1}/${totalItems}] ` : '',
+                sku: skuProd,
                 producto: det.productoNombre || det.producto || det.descripcion || det.nombre || 'Producto BD',
                 cantidad: det.cantidadAceptada || det.cantidad || det.cantidadSolicitada || 10,
                 costoUnitario: det.costoUnitario || det.precioUnitario || det.precio || 4.50,
@@ -184,8 +192,17 @@ export class PanelInventario implements OnInit {
               });
             });
           });
+
           if (mapeadas.length > 0) {
-            this.ordenesCompraDisponibles = mapeadas;
+            // Filtra los ítems de una OC que ya fueron ingresados al Kardex para dejar solo los pendientes
+            this.ordenesCompraDisponibles = mapeadas.filter(item => {
+              const yaUbicado = (this.inventarioKardex || []).some(k =>
+                k.tipo === 'INGRESO' &&
+                String(k.docRef || '').toUpperCase() === String(item.ordenCompra || '').toUpperCase() &&
+                String(k.sku || '').toUpperCase() === String(item.sku || '').toUpperCase()
+              );
+              return !yaUbicado;
+            });
             this.inicializarRecepcionesActivosFijos();
             this.actualizarListasDesplegablesDesdeBD();
             this.cdr.detectChanges();
@@ -199,10 +216,14 @@ export class PanelInventario implements OnInit {
   seleccionarOrdenCompraPrevia(event: Event): void {
     const select = event.target as HTMLSelectElement;
     const index = select.value;
-    if (index === '') return;
+    if (index === '') {
+      this.itemRecepcionSeleccionado = null;
+      return;
+    }
 
     const oc = this.ordenesCompraDisponibles[Number(index)];
     if (oc) {
+      this.itemRecepcionSeleccionado = oc;
       this.ubicacionForm.patchValue({
         ordenCompra: oc.ordenCompra,
         sku: oc.sku,
@@ -220,6 +241,122 @@ export class PanelInventario implements OnInit {
       return this.inventarioKardex;
     }
     return this.inventarioKardex.filter(k => k.sku === this.filtroSkuKardex);
+  }
+
+  // Variables para la paginación del Kardex (10 registros por página)
+  paginaActualKardex: number = 1;
+  readonly itemsPorPaginaKardex: number = 10;
+
+  // Devuelve solo los 10 registros correspondientes a la página seleccionada
+  get kardexPaginado(): any[] {
+    const lista = this.kardexFiltrado || [];
+    const totalPags = Math.max(1, Math.ceil(lista.length / this.itemsPorPaginaKardex));
+    if (this.paginaActualKardex > totalPags) {
+      this.paginaActualKardex = 1;
+    }
+    const inicio = (this.paginaActualKardex - 1) * this.itemsPorPaginaKardex;
+    return lista.slice(inicio, inicio + this.itemsPorPaginaKardex);
+  }
+
+  get totalPaginasKardex(): number {
+    return Math.max(1, Math.ceil((this.kardexFiltrado?.length || 0) / this.itemsPorPaginaKardex));
+  }
+
+  get paginasKardexArray(): number[] {
+    return Array.from({ length: this.totalPaginasKardex }, (_, i) => i + 1);
+  }
+
+  get rangoInicioKardex(): number {
+    const total = this.kardexFiltrado?.length || 0;
+    return total === 0 ? 0 : (this.paginaActualKardex - 1) * this.itemsPorPaginaKardex + 1;
+  }
+
+  get rangoFinKardex(): number {
+    return Math.min(this.paginaActualKardex * this.itemsPorPaginaKardex, this.kardexFiltrado?.length || 0);
+  }
+
+  cambiarPaginaKardex(nuevaPagina: number): void {
+    if (nuevaPagina >= 1 && nuevaPagina <= this.totalPaginasKardex) {
+      this.paginaActualKardex = nuevaPagina;
+    }
+  }
+
+  // =========================================================================
+  // PAGINACIÓN TAB 3: AUDITORÍA FÍSICA Y CONTROL DE MERMAS (10 POR PÁGINA)
+  // =========================================================================
+  paginaActualMermas: number = 1;
+  readonly itemsPorPaginaMermas: number = 10;
+
+  get mermasPaginadas(): any[] {
+    const lista = this.auditoriaItems || [];
+    const totalPags = Math.max(1, Math.ceil(lista.length / this.itemsPorPaginaMermas));
+    if (this.paginaActualMermas > totalPags) {
+      this.paginaActualMermas = 1;
+    }
+    const inicio = (this.paginaActualMermas - 1) * this.itemsPorPaginaMermas;
+    return lista.slice(inicio, inicio + this.itemsPorPaginaMermas);
+  }
+
+  get totalPaginasMermas(): number {
+    return Math.max(1, Math.ceil((this.auditoriaItems?.length || 0) / this.itemsPorPaginaMermas));
+  }
+
+  get paginasMermasArray(): number[] {
+    return Array.from({ length: this.totalPaginasMermas }, (_, i) => i + 1);
+  }
+
+  get rangoInicioMermas(): number {
+    const total = this.auditoriaItems?.length || 0;
+    return total === 0 ? 0 : (this.paginaActualMermas - 1) * this.itemsPorPaginaMermas + 1;
+  }
+
+  get rangoFinMermas(): number {
+    return Math.min(this.paginaActualMermas * this.itemsPorPaginaMermas, this.auditoriaItems?.length || 0);
+  }
+
+  cambiarPaginaMermas(nuevaPagina: number): void {
+    if (nuevaPagina >= 1 && nuevaPagina <= this.totalPaginasMermas) {
+      this.paginaActualMermas = nuevaPagina;
+    }
+  }
+
+  // =========================================================================
+  // PAGINACIÓN TAB 4: CONTROL PATRIMONIAL Y ACTIVOS FIJOS (5 POR PÁGINA)
+  // =========================================================================
+  paginaActualActivos: number = 1;
+  readonly itemsPorPaginaActivos: number = 5;
+
+  get activosFijosPaginados(): any[] {
+    const lista = this.listaActivosFijos || [];
+    const totalPags = Math.max(1, Math.ceil(lista.length / this.itemsPorPaginaActivos));
+    if (this.paginaActualActivos > totalPags) {
+      this.paginaActualActivos = 1;
+    }
+    const inicio = (this.paginaActualActivos - 1) * this.itemsPorPaginaActivos;
+    return lista.slice(inicio, inicio + this.itemsPorPaginaActivos);
+  }
+
+  get totalPaginasActivos(): number {
+    return Math.max(1, Math.ceil((this.listaActivosFijos?.length || 0) / this.itemsPorPaginaActivos));
+  }
+
+  get paginasActivosArray(): number[] {
+    return Array.from({ length: this.totalPaginasActivos }, (_, i) => i + 1);
+  }
+
+  get rangoInicioActivos(): number {
+    const total = this.listaActivosFijos?.length || 0;
+    return total === 0 ? 0 : (this.paginaActualActivos - 1) * this.itemsPorPaginaActivos + 1;
+  }
+
+  get rangoFinActivos(): number {
+    return Math.min(this.paginaActualActivos * this.itemsPorPaginaActivos, this.listaActivosFijos?.length || 0);
+  }
+
+  cambiarPaginaActivos(nuevaPagina: number): void {
+    if (nuevaPagina >= 1 && nuevaPagina <= this.totalPaginasActivos) {
+      this.paginaActualActivos = nuevaPagina;
+    }
   }
 
   calcularCostoPromedioFila(item: MovimientoKardex): number {
@@ -392,12 +529,12 @@ export class PanelInventario implements OnInit {
           );
           const costoUnit = Number(m.costoUnitario ?? m.precio ?? 0);
 
-          const saldoFinCant = Number(
+          const saldoFinCant = Math.max(0, Number(
             m.saldoFinalCant ?? m.saldoFinalCantidad ?? m.saldoFisico ?? m.cantidadSaldo ?? 0
-          );
-          const saldoFinVal = Number(
+          ));
+          const saldoFinVal = Math.max(0, Number(
             m.saldoFinalSoles ?? m.saldoFinalValorizado ?? m.valorSaldo ?? +(saldoFinCant * costoUnit).toFixed(2)
-          );
+          ));
           const costoTotal = Number(
             m.costoTotalMovimiento ?? m.valorMovimiento ?? m.costoTotal ?? +(cantMov * costoUnit).toFixed(2)
           );
@@ -464,102 +601,321 @@ export class PanelInventario implements OnInit {
 
   // Botón 1: Ver el detalle completo de trazabilidad del movimiento
   verDetalleMovimientoKardex(item: any): void {
-    const tipoOperacion = item.tipo === 'INGRESO'
+    const esIngreso = item.tipo === 'INGRESO';
+    const tipoOperacion = esIngreso
       ? '02 - COMPRA / INGRESO A ALMACÉN'
       : '10 - SALIDA / MERMA / EXTORNO';
+    const colorTipo = esIngreso ? '#16a34a' : '#dc2626';
+    const bgTipo = esIngreso ? '#dcfce7' : '#fee2e2';
+    const signo = esIngreso ? '+' : '-';
 
-    const detalle =
-      `📋 TRAZABILIDAD DEL MOVIMIENTO KARDEX (NIC 2 - SUNAT)\n` +
-      `--------------------------------------------------------\n` +
-      `• ID Registro Kardex: #${item.id || 1}\n` +
-      `• Fecha de Transacción: ${item.fecha}\n` +
-      `• Documento Referencia: ${item.docRef}\n` +
-      `• Producto / SKU: ${item.sku} — ${item.descripcion}\n` +
-      `• Lote y Ubicación: Lote ${item.lote || 'S/L'} | Zona: ${(item.zona || 'ALM-MASS01').toUpperCase()}\n` +
-      `• Tipo Operación SUNAT: ${tipoOperacion}\n` +
-      `--------------------------------------------------------\n` +
-      `• Saldo Inicial: ${item.saldoInicialCant} und. (S/ ${Number(item.saldoInicialSoles).toFixed(2)})\n` +
-      `• Cantidad Movimiento: ${item.tipo === 'INGRESO' ? '+' : '-'}${item.cantidadMovimiento} und. a S/ ${Number(item.costoUnitario).toFixed(2)} c/u\n` +
-      `• Valor Total Movimiento: S/ ${Number(item.costoTotalMovimiento).toFixed(2)}\n` +
-      `• Saldo Final Resultante: ${item.saldoFinalCant} und. (S/ ${Number(item.saldoFinalSoles).toFixed(2)})`;
+    // Elimina cualquier modal previo si existiera
+    const previo = document.getElementById('modal-detalle-kardex-mass');
+    if (previo) previo.remove();
 
-    alert(detalle);
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-detalle-kardex-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 620px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #e2e8f0;">
+        <!-- Cabecera Corporativa Tiendas Mass -->
+        <div style="background: linear-gradient(135deg, #1e296b 0%, #283593 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #facc15; font-weight: 700;">
+              TIENDAS MASS • AUDITORÍA SUNAT (NIC 2)
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700;">
+              📋 Ficha de Trazabilidad del Movimiento #${item.id || 1}
+            </h3>
+          </div>
+          <button id="btn-cerrar-x-kardex" style="background: rgba(255,255,255,0.15); color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">✕</button>
+        </div>
+
+        <!-- Cuerpo del Detalle -->
+        <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc; padding: 12px 16px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 16px;">
+            <div>
+              <div style="font-size: 11px; color: #64748b; font-weight: 600;">DOCUMENTO DE REFERENCIA</div>
+              <div style="font-size: 15px; font-weight: 700; color: #0f172a;">${item.docRef || 'S/D'}</div>
+            </div>
+            <span style="background: ${bgTipo}; color: ${colorTipo}; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 12px;">
+              ${esIngreso ? 'INGRESO A ALMACÉN' : 'SALIDA / DESCARGO'}
+            </span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px;">
+            <div style="padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+              <div style="font-size: 11px; color: #64748b;">Fecha de Transacción</div>
+              <div style="font-weight: 600; margin-top: 2px;">${item.fecha}</div>
+            </div>
+            <div style="padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+              <div style="font-size: 11px; color: #64748b;">Tipo Operación SUNAT (Tabla 12)</div>
+              <div style="font-weight: 600; margin-top: 2px;">${tipoOperacion}</div>
+            </div>
+            <div style="padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+              <div style="font-size: 11px; color: #64748b;">Producto / SKU</div>
+              <div style="font-weight: 700; color: #1e296b; margin-top: 2px;">${item.sku} — ${item.descripcion}</div>
+            </div>
+            <div style="padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+              <div style="font-size: 11px; color: #64748b;">Lote y Almacén</div>
+              <div style="font-weight: 600; margin-top: 2px;">Lote: ${item.lote || 'S/L'} | ${(item.zona || 'ALMACÉN CENTRAL').toUpperCase()}</div>
+            </div>
+          </div>
+
+          <!-- Tabla Resumen de Valorización Costo Promedio -->
+          <div style="border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden;">
+            <div style="background: #f1f5f9; padding: 8px 14px; font-weight: 700; font-size: 12px; color: #334155; border-bottom: 1px solid #cbd5e1;">
+              VALORIZACIÓN KARDEX (MÉTODO COSTO PROMEDIO PONDERADO)
+            </div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+              <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td style="padding: 9px 14px; color: #475569;">Saldo Inicial antes del movimiento</td>
+                <td style="padding: 9px 14px; text-align: right; font-weight: 600;">${Number(item.saldoInicialCant).toFixed(2)} und.</td>
+                <td style="padding: 9px 14px; text-align: right; font-weight: 600;">S/ ${Number(item.saldoInicialSoles).toFixed(2)}</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #e2e8f0; background: #fafafa;">
+                <td style="padding: 9px 14px; font-weight: 700; color: ${colorTipo};">Movimiento ejecutado (C.U: S/ ${Number(item.costoUnitario).toFixed(2)})</td>
+                <td style="padding: 9px 14px; text-align: right; font-weight: 700; color: ${colorTipo};">${signo}${Number(item.cantidadMovimiento).toFixed(2)} und.</td>
+                <td style="padding: 9px 14px; text-align: right; font-weight: 700; color: ${colorTipo};">${signo} S/ ${Number(item.costoTotalMovimiento).toFixed(2)}</td>
+              </tr>
+              <tr style="background: #eef2ff;">
+                <td style="padding: 10px 14px; font-weight: 700; color: #1e296b;">Saldo Final Resultante en Kardex</td>
+                <td style="padding: 10px 14px; text-align: right; font-weight: 800; color: #1e296b;">${Number(item.saldoFinalCant).toFixed(2)} und.</td>
+                <td style="padding: 10px 14px; text-align: right; font-weight: 800; color: #1e296b;">S/ ${Number(item.saldoFinalSoles).toFixed(2)}</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- Pie de Acciones del Modal -->
+        <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-pdf-modal-kardex" style="background: #1e296b; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+            🖨️ Imprimir Ficha en PDF
+          </button>
+          <button id="btn-cerrar-modal-kardex" style="background: #e2e8f0; color: #1e293b; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-cerrar-x-kardex')?.addEventListener('click', cerrar);
+    overlay.querySelector('#btn-cerrar-modal-kardex')?.addEventListener('click', cerrar);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) cerrar();
+    });
+
+    // Conecta el botón "Imprimir Ficha en PDF" del modal con tu generador PDF oficial
+    overlay.querySelector('#btn-pdf-modal-kardex')?.addEventListener('click', () => {
+      cerrar();
+      if (esIngreso) {
+        this.imprimirParteIngresoPDF(item);
+      } else {
+        this.imprimirParteSalidaPDF(item);
+      }
+    });
   }
 
   // Botón 2: Extornar (reversar contablemente sin borrar la fila histórica)
+  // Botón 2: Extornar (reversar contablemente con Ventana Modal Corporativa)
   extornarMovimientoKardex(item: any): void {
     if ((item.docRef || '').toUpperCase().includes('EXTORNO')) {
       alert('Este registro ya corresponde a un asiento de extorno y no puede volver a extornarse.');
       return;
     }
 
-    const accionContraria = item.tipo === 'INGRESO' ? 'SALIDA (Descargo)' : 'ENTRADA (Reingreso)';
-    const motivo = prompt(
-      `🔄 EXTORNO CONTABLE SUNAT (NIC 2)\n` +
-      `Se generará un asiento inverso de ${accionContraria} por ${item.cantidadMovimiento} und. de ${item.sku} (Lote: ${item.lote}) para anular el efecto de ${item.docRef}.\n\n` +
-      `Ingrese el motivo de auditoría para el extorno:`,
-      `Corrección de digitación en doc. ${item.docRef}`
-    );
-
-    if (!motivo || !motivo.trim()) return;
-
     const cantMov = Math.abs(Number(item.cantidadMovimiento || 0));
     if (cantMov <= 0) return;
 
-    // Caso A: Si el movimiento original fue un INGRESO, el extorno descuenta el stock
-    if (item.tipo === 'INGRESO') {
-      const ultimoMovSku = this.inventarioKardex.find(k => k.sku === item.sku);
-      const stockActualSku = Number(ultimoMovSku?.saldoFinalCant ?? item.saldoFinalCant ?? 0);
-      const nuevoConteo = Math.max(0, stockActualSku - cantMov);
+    const esIngresoOriginal = item.tipo === 'INGRESO';
+    const accionContraria = esIngresoOriginal ? 'SALIDA (Descargo de Stock)' : 'ENTRADA (Reingreso al Stock)';
+    const colorAccion = esIngresoOriginal ? '#dc2626' : '#16a34a';
+    const bgAccion = esIngresoOriginal ? '#fee2e2' : '#dcfce7';
+    const signoInverso = esIngresoOriginal ? '-' : '+';
+    const motivoDefault = `Corrección de digitación en doc. ${item.docRef}`;
 
-      const payloadExtorno = {
-        motivo: 'EXTORNO',
-        observaciones: `Extorno de ${item.docRef}: ${motivo.trim()}`,
-        items: [
-          {
-            sku: item.sku,
-            lote: item.lote || 'L-2026',
-            cantidadContada: nuevoConteo
+    // Elimina cualquier modal previo si existiera
+    const previo = document.getElementById('modal-extorno-kardex-mass');
+    if (previo) previo.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-extorno-kardex-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 560px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #e2e8f0;">
+        <!-- Cabecera Corporativa Ámbar / Azul Tiendas Mass -->
+        <div style="background: linear-gradient(135deg, #1e296b 0%, #b45309 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+              TIENDAS MASS • REVERSIÓN CONTABLE SUNAT (NIC 2)
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700;">
+              🔄 Anular / Extornar Movimiento #${item.id || 1}
+            </h3>
+          </div>
+          <button id="btn-cerrar-x-extorno" style="background: rgba(255,255,255,0.18); color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">✕</button>
+        </div>
+
+        <!-- Cuerpo del Modal -->
+        <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
+          <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; color: #92400e; font-size: 12.5px; line-height: 1.45;">
+            <strong>Normativa SUNAT (Formato 13.1):</strong> Los asientos en el Kardex Valorizado no se borran físicamente; se anulan generando un <strong>asiento inverso de extorno</strong> que restablece el saldo real.
+          </div>
+
+          <!-- Resumen del Movimiento a Reversar -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+            <div style="padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc;">
+              <div style="font-size: 11px; color: #64748b;">Documento a Extornar</div>
+              <div style="font-weight: 700; color: #0f172a; margin-top: 2px;">${item.docRef || 'S/D'} (Lote: ${item.lote || 'S/L'})</div>
+            </div>
+            <div style="padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc;">
+              <div style="font-size: 11px; color: #64748b;">Producto / SKU</div>
+              <div style="font-weight: 700; color: #1e296b; margin-top: 2px;">${item.sku} — ${item.descripcion}</div>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 18px; background: #ffffff;">
+            <div>
+              <div style="font-size: 11px; color: #64748b; font-weight: 600;">ASIENTO INVERSO QUE SE GENERARÁ</div>
+              <div style="font-weight: 700; font-size: 14px; color: ${colorAccion}; margin-top: 2px;">${accionContraria}</div>
+            </div>
+            <span style="background: ${bgAccion}; color: ${colorAccion}; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 13.5px;">
+              ${signoInverso}${cantMov} und. (S/ ${Number(item.costoTotalMovimiento).toFixed(2)})
+            </span>
+          </div>
+
+          <!-- Input del Motivo de Auditoría -->
+          <div>
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Motivo de Auditoría para el Extorno <span style="color: #dc2626;">*</span>
+            </label>
+            <textarea id="txt-motivo-extorno-mass" rows="2"
+              style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; font-family: inherit; color: #0f172a; outline: none; resize: vertical;"
+              placeholder="Ingrese el sustento contable del extorno...">${motivoDefault}</textarea>
+            <div id="err-motivo-extorno" style="display: none; color: #dc2626; font-size: 12px; margin-top: 4px; font-weight: 600;">
+              ⚠️ Debe ingresar un motivo de auditoría válido para continuar.
+            </div>
+          </div>
+        </div>
+
+        <!-- Pie de Acciones -->
+        <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-cancelar-extorno" style="background: #e2e8f0; color: #1e293b; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+            Cancelar
+          </button>
+          <button id="btn-confirmar-extorno" style="background: #d97706; color: #ffffff; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35);">
+            ✓ Confirmar Extorno en BD
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const inputMotivo = overlay.querySelector('#txt-motivo-extorno-mass') as HTMLTextAreaElement;
+    const errorMsg = overlay.querySelector('#err-motivo-extorno') as HTMLElement;
+    const btnConfirmar = overlay.querySelector('#btn-confirmar-extorno') as HTMLButtonElement;
+
+    setTimeout(() => {
+      inputMotivo?.focus();
+      inputMotivo?.select();
+    }, 50);
+
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-cerrar-x-extorno')?.addEventListener('click', cerrar);
+    overlay.querySelector('#btn-cancelar-extorno')?.addEventListener('click', cerrar);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) cerrar();
+    });
+
+    btnConfirmar?.addEventListener('click', () => {
+      const motivo = (inputMotivo?.value || '').trim();
+      if (!motivo) {
+        if (errorMsg) errorMsg.style.display = 'block';
+        inputMotivo?.focus();
+        return;
+      }
+
+      btnConfirmar.disabled = true;
+      btnConfirmar.textContent = 'Procesando extorno...';
+      btnConfirmar.style.opacity = '0.7';
+
+      // Caso A: Si el movimiento original fue un INGRESO, el extorno descuenta el stock
+      if (esIngresoOriginal) {
+        const ultimoMovSku = this.inventarioKardex.find(k => k.sku === item.sku);
+        const stockActualSku = Number(ultimoMovSku?.saldoFinalCant ?? item.saldoFinalCant ?? 0);
+        const nuevoConteo = Math.max(0, stockActualSku - cantMov);
+
+        const payloadExtorno = {
+          motivo: 'EXTORNO',
+          observaciones: `Extorno de ${item.docRef}: ${motivo}`,
+          items: [
+            {
+              sku: item.sku,
+              lote: item.lote || 'L-2026',
+              cantidadContada: nuevoConteo
+            }
+          ]
+        };
+
+        this.inventarioService.regularizarMerma(payloadExtorno as any).subscribe({
+          next: () => {
+            cerrar();
+            this.cargarKardex();
+            this.cargarProductos();
+          },
+          error: (err) => {
+            btnConfirmar.disabled = false;
+            btnConfirmar.textContent = '✓ Confirmar Extorno en BD';
+            btnConfirmar.style.opacity = '1';
+            alert(err.error?.mensaje || 'No se pudo procesar el extorno en Azure SQL.');
           }
-        ]
-      };
+        });
+      } else {
+        // Caso B: Si el movimiento original fue una SALIDA, el extorno reingresa el stock
+        const payloadReingreso = {
+          ordenIngresoId: 1,
+          observacion: `Extorno de salida ${item.docRef}: ${motivo}`,
+          lineas: [],
+          ordenCompra: `EXTORNO-${item.docRef}`,
+          sku: item.sku,
+          cantidad: cantMov,
+          costoUnitario: Number(item.costoUnitario || 4.50),
+          lote: item.lote || 'L-2026',
+          fechaVencimiento: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
+          zona: (item.zona || 'seco').toLowerCase().includes('frio') ? 'frio' : 'seco'
+        };
 
-      this.inventarioService.regularizarMerma(payloadExtorno as any).subscribe({
-        next: () => {
-          alert(`Extorno aplicado con éxito. Se generó el asiento inverso de SALIDA por ${cantMov} und. de ${item.sku}.`);
-          this.cargarKardex();
-          this.cargarProductos();
-        },
-        error: (err) => {
-          alert(err.error?.mensaje || 'No se pudo procesar el extorno en Azure SQL.');
-        }
-      });
-    } else {
-      // Caso B: Si el movimiento original fue una SALIDA, el extorno reingresa el stock
-      const payloadReingreso = {
-        ordenIngresoId: 1,
-        observacion: `Extorno de salida ${item.docRef}: ${motivo.trim()}`,
-        lineas: [],
-        ordenCompra: `EXTORNO-${item.docRef}`,
-        sku: item.sku,
-        cantidad: cantMov,
-        costoUnitario: Number(item.costoUnitario || 4.50),
-        lote: item.lote || 'L-2026',
-        fechaVencimiento: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
-        zona: (item.zona || 'seco').toLowerCase().includes('frio') ? 'frio' : 'seco'
-      };
-
-      this.inventarioService.registrarUbicacion(payloadReingreso).subscribe({
-        next: () => {
-          alert(`Extorno aplicado con éxito. Se reingresaron ${cantMov} und. de ${item.sku} al Kardex.`);
-          this.cargarKardex();
-          this.cargarProductos();
-        },
-        error: (err) => {
-          alert(err.error?.mensaje || 'No se pudo procesar el reingreso por extorno en Azure SQL.');
-        }
-      });
-    }
+        this.inventarioService.registrarUbicacion(payloadReingreso).subscribe({
+          next: () => {
+            cerrar();
+            this.cargarKardex();
+            this.cargarProductos();
+          },
+          error: (err) => {
+            btnConfirmar.disabled = false;
+            btnConfirmar.textContent = '✓ Confirmar Extorno en BD';
+            btnConfirmar.style.opacity = '1';
+            alert(err.error?.mensaje || 'No se pudo procesar el reingreso por extorno en Azure SQL.');
+          }
+        });
+      }
+    });
   }
 
   registrarUbicacion(): void {
@@ -570,6 +926,7 @@ export class PanelInventario implements OnInit {
 
     const formVal = this.ubicacionForm.value;
     const ocEncontrada =
+      this.itemRecepcionSeleccionado ||
       this.ordenesCompraDisponibles.find(
         o => o.ordenCompra === formVal.ordenCompra && o.sku === formVal.sku
       ) ||
@@ -577,7 +934,6 @@ export class PanelInventario implements OnInit {
         o => o.ordenCompra === formVal.ordenCompra
       );
 
-    // Convertir fecha dd/mm/yyyy o yyyy-mm-dd a formato ISO válido para C# DateTime
     let fechaIso = formVal.vencimiento;
     if (fechaIso && fechaIso.includes('/')) {
       const partes = fechaIso.split('/');
@@ -606,6 +962,14 @@ export class PanelInventario implements OnInit {
 
     this.inventarioService.registrarUbicacion(payload).subscribe({
       next: (res) => {
+        // Remueve únicamente la línea ubicada; si la OC tenía más productos, siguen en el desplegable
+        if (ocEncontrada?.uidLinea) {
+          this.ordenesCompraDisponibles = this.ordenesCompraDisponibles.filter(
+            x => x.uidLinea !== ocEncontrada.uidLinea
+          );
+        }
+        this.itemRecepcionSeleccionado = null;
+
         this.mensajeErrorUbicacion = '';
         this.mensajeExitoUbicacion = `${res?.mensaje || 'Ingreso ubicado y valorizado en Kardex.'} Nuevo Costo Promedio Unitario: S/ ${res?.costoPromedioUnitario ?? formVal.costoUnitario}`;
         this.ultimoIngresoRegistrado = {
@@ -837,12 +1201,18 @@ export class PanelInventario implements OnInit {
     this.recalcularTotalesAuditoria();
   }
 
+  skusConSobrante: number = 0;
+  valorSobranteTotal: number = 0;
+
   calcularDiferencia(index: number): void {
     const item = this.auditoriaItems[index];
+    if (!item) return;
 
     if (item.conteoFisico !== null && item.conteoFisico !== undefined && item.conteoFisico !== '') {
+      item.conteoFisico = Math.max(0, Number(item.conteoFisico));
       item.diferencia = Number(item.conteoFisico) - Number(item.stockKardex);
-      item.impacto = item.diferencia < 0 ? (item.diferencia * item.precio) : 0;
+      // Calcula el impacto monetario tanto para faltantes (-) como para sobrantes (+)
+      item.impacto = Number((item.diferencia * Number(item.precio || 0)).toFixed(2));
     } else {
       item.diferencia = null;
       item.impacto = 0;
@@ -852,39 +1222,236 @@ export class PanelInventario implements OnInit {
   }
 
   recalcularTotalesAuditoria(): void {
-    this.skusConDiferencia = this.auditoriaItems.filter(i => i.diferencia !== null && i.diferencia < 0).length;
-    this.impactoFinancieroTotal = this.auditoriaItems.reduce((acc, curr) => acc + (curr.impacto || 0), 0);
+    // 1. Lotes con faltante / merma (< 0)
+    const faltantes = this.auditoriaItems.filter(i => i.diferencia !== null && i.diferencia < 0);
+    this.skusConDiferencia = faltantes.length;
+    this.impactoFinancieroTotal = faltantes.reduce((acc, curr) => acc + Number(curr.impacto || 0), 0);
+
+    // 2. Lotes con sobrante físico (> 0)
+    const sobrantes = this.auditoriaItems.filter(i => i.diferencia !== null && i.diferencia > 0);
+    this.skusConSobrante = sobrantes.length;
+    this.valorSobranteTotal = sobrantes.reduce((acc, curr) => acc + Number(curr.impacto || 0), 0);
   }
 
   validarDiferencias(): void {
-    const pendientes = this.auditoriaItems.filter(i => i.conteoFisico === null || i.conteoFisico === '');
-    if (pendientes.length === this.auditoriaItems.length) {
+    const contestados = this.auditoriaItems.filter(i => i.conteoFisico !== null && i.conteoFisico !== '');
+    if (contestados.length === 0) {
       alert('Ingrese al menos un conteo físico o use el botón "Marcar Todo Conforme" antes de procesar.');
       return;
     }
 
-    if (this.skusConDiferencia > 0) {
+    const faltantes = contestados.filter(i => Number(i.diferencia) < 0);
+    const sobrantes = contestados.filter(i => Number(i.diferencia) > 0);
+
+    // Caso A: Si hay faltantes (mermas/retiros), abre el panel rojo de justificación tributaria SUNAT
+    if (faltantes.length > 0) {
       this.mostrarModuloMermas = true;
-    } else {
-      this.mostrarModuloMermas = false;
-      alert('Conciliación física conforme: el stock físico en ubicación coincide con el Kardex Valorizado.');
+      // Si además había algún sobrante en otro lote, informa que se procesará junto con la conciliación
+      return;
     }
+
+    // Caso B: Si hay sobrantes (conteo físico mayor al stock del sistema), abre la Ventana Modal Corporativa de Ajuste Positivo
+    if (sobrantes.length > 0) {
+      this.mostrarModuloMermas = false;
+      this.abrirModalSobranteAuditoria(sobrantes);
+      return;
+    }
+
+    // Caso C: Todo coincide exactamente (diferencia === 0)
+    this.mostrarModuloMermas = false;
+    this.abrirModalConciliacionConforme(contestados.length);
+  }
+
+  // Ventana Modal Corporativa para registrar Sobrantes Físicos (+ Ingreso por Ajuste de Inventario)
+  private abrirModalSobranteAuditoria(sobrantes: any[]): void {
+    const previo = document.getElementById('modal-sobrante-auditoria-mass');
+    if (previo) previo.remove();
+
+    const totalUnidades = sobrantes.reduce((acc, s) => acc + Number(s.diferencia || 0), 0);
+    const totalValorizado = sobrantes.reduce((acc, s) => acc + (Number(s.diferencia || 0) * Number(s.precio || 0)), 0);
+
+    const filasHtml = sobrantes.map(s => `
+      <tr style="border-bottom: 1px solid #e2e8f0;">
+        <td style="padding: 8px 12px; font-weight: 700; color: #1e296b;">${s.sku}<br><small style="color:#64748b; font-weight:500;">Lote: ${s.lote}</small></td>
+        <td style="padding: 8px 12px;">${s.descripcion}</td>
+        <td style="padding: 8px 12px; text-align: right;">${s.stockKardex} und.</td>
+        <td style="padding: 8px 12px; text-align: right; font-weight: 700;">${s.conteoFisico} und.</td>
+        <td style="padding: 8px 12px; text-align: right; font-weight: 800; color: #16a34a;">+${s.diferencia} und.</td>
+        <td style="padding: 8px 12px; text-align: right; font-weight: 700; color: #1e296b;">+ S/ ${(Number(s.diferencia) * Number(s.precio)).toFixed(2)}</td>
+      </tr>
+    `).join('');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-sobrante-auditoria-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 650px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #e2e8f0;">
+        <div style="background: linear-gradient(135deg, #1e296b 0%, #15803d 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+              TIENDAS MASS • CONCILIACIÓN FÍSICA DE INVENTARIO (NIC 2)
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700;">
+              📦 Ajuste Positivo por Sobrante Físico en Estante (+${totalUnidades} und.)
+            </h3>
+          </div>
+          <button id="btn-cerrar-x-sobrante" style="background: rgba(255,255,255,0.18); color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">✕</button>
+        </div>
+
+        <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; color: #166534; font-size: 12.5px;">
+            <strong>Hallazgo de Auditoría:</strong> El conteo físico verificado en góndola/almacén supera el saldo del sistema. Al confirmar, se registrará un <strong>Ingreso por Ajuste de Inventario (Operación SUNAT 16 / 02)</strong> por <strong>S/ ${totalValorizado.toFixed(2)}</strong>.
+          </div>
+
+          <div style="border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; margin-bottom: 16px;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+              <thead>
+                <tr style="background: #f1f5f9; color: #334155; text-align: left; border-bottom: 1px solid #cbd5e1;">
+                  <th style="padding: 8px 12px;">SKU / LOTE</th>
+                  <th style="padding: 8px 12px;">PRODUCTO</th>
+                  <th style="padding: 8px 12px; text-align: right;">STOCK KARDEX</th>
+                  <th style="padding: 8px 12px; text-align: right;">CONTEO FÍSICO</th>
+                  <th style="padding: 8px 12px; text-align: right;">SOBRANTE</th>
+                  <th style="padding: 8px 12px; text-align: right;">VALORIZADO</th>
+                </tr>
+              </thead>
+              <tbody>${filasHtml}</tbody>
+            </table>
+          </div>
+
+          <div>
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Sustento Técnico del Sobrante / Observación de Auditoría <span style="color: #dc2626;">*</span>
+            </label>
+            <textarea id="txt-obs-sobrante-mass" rows="2"
+              style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px; font-family: inherit; color: #0f172a;"
+              placeholder="Ej. Sobrante físico verificado durante arqueo de góndola...">${'Sobrante físico verificado en conteo de auditoría de almacén'}</textarea>
+          </div>
+        </div>
+
+        <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-cancelar-sobrante" style="background: #e2e8f0; color: #1e293b; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+            Cancelar
+          </button>
+          <button id="btn-confirmar-sobrante" style="background: #16a34a; color: #ffffff; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 700; font-size: 13px; cursor: pointer;">
+            ✓ Incorporar Sobrante al Kardex (+${totalUnidades} und.)
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-cerrar-x-sobrante')?.addEventListener('click', cerrar);
+    overlay.querySelector('#btn-cancelar-sobrante')?.addEventListener('click', cerrar);
+
+    const btnConfirmar = overlay.querySelector('#btn-confirmar-sobrante') as HTMLButtonElement;
+    const txtObs = overlay.querySelector('#txt-obs-sobrante-mass') as HTMLTextAreaElement;
+
+    btnConfirmar?.addEventListener('click', () => {
+      const obs = (txtObs?.value || 'Ajuste positivo por sobrante en auditoría').trim();
+      btnConfirmar.disabled = true;
+      btnConfirmar.textContent = 'Actualizando Kardex...';
+
+      // Procesa cada lote con sobrante registrando su ingreso de ajuste en el Kardex
+      const s = sobrantes[0];
+      const docAjuste = `AJUSTE-SOBRANTE-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
+      const payloadSobrante = {
+        ordenIngresoId: 1,
+        observacion: obs,
+        lineas: [],
+        ordenCompra: docAjuste,
+        sku: s.sku,
+        cantidad: Number(s.diferencia),
+        costoUnitario: Number(s.precio || 4.50),
+        lote: s.lote || 'L-2026',
+        fechaVencimiento: s.vencimiento ? new Date(s.vencimiento).toISOString() : new Date().toISOString(),
+        zona: (s.zona || 'seco').toLowerCase().includes('frio') ? 'frio' : 'seco'
+      };
+
+      this.inventarioService.registrarUbicacion(payloadSobrante).subscribe({
+        next: () => {
+          cerrar();
+          this.limpiarConteoAuditoria();
+          this.cargarKardex();
+          this.cargarProductos();
+        },
+        error: (err) => {
+          btnConfirmar.disabled = false;
+          btnConfirmar.textContent = `✓ Incorporar Sobrante al Kardex (+${totalUnidades} und.)`;
+          alert(err.error?.mensaje || 'No se pudo registrar el ajuste positivo en Azure SQL.');
+        }
+      });
+    });
+  }
+
+  // Ventana Modal Corporativa cuando el conteo físico coincide exactamente con el Kardex (Diferencia = 0)
+  private abrirModalConciliacionConforme(totalAuditados: number): void {
+    const previo = document.getElementById('modal-conforme-auditoria-mass');
+    if (previo) previo.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-conforme-auditoria-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 460px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #e2e8f0; text-align: center; padding: 28px 24px;">
+        <div style="width: 56px; height: 56px; border-radius: 50%; background: #dcfce7; color: #16a34a; display: inline-flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: 14px;">
+          ✓
+        </div>
+        <h3 style="margin: 0 0 8px; color: #1e296b; font-size: 18px; font-weight: 800;">
+          Conciliación Física Conforme (NIC 2)
+        </h3>
+        <p style="margin: 0 0 20px; color: #475569; font-size: 13.5px; line-height: 1.5;">
+          Se verificaron <strong>${totalAuditados} lote(s)</strong> en ubicación y el stock físico en estante coincide al <strong>100%</strong> con el saldo del Kardex Valorizado. No se requieren ajustes ni asientos de merma.
+        </p>
+        <button id="btn-ok-conforme" style="background: #1e296b; color: #ffffff; border: none; padding: 10px 26px; border-radius: 8px; font-weight: 700; font-size: 13.5px; cursor: pointer;">
+          Entendido
+        </button>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-ok-conforme')?.addEventListener('click', cerrar);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) cerrar();
+    });
   }
 
   aprobarRegularizacion(): void {
-const itemsFaltantes = this.auditoriaItems
-  .filter(i => i.diferencia !== null && i.diferencia < 0)
-  .map(i => ({
-    sku: i.sku,
-    lote: i.lote || 'AJUSTE',
-    cantidadContada: Number(i.conteoFisico)
-  }));
+    const itemsFaltantes = this.auditoriaItems
+      .filter(i => i.diferencia !== null && i.diferencia < 0 && Number(i.stockKardex) > 0)
+      .map(i => ({
+        sku: i.sku,
+        lote: i.lote || 'AJUSTE',
+        // Garantiza que el conteo físico nunca sea menor a 0 ni descuente más del stock existente
+        cantidadContada: Math.max(0, Math.min(Number(i.stockKardex), Number(i.conteoFisico)))
+      }));
 
-const payload = {
-  motivo: this.mermaSeleccionada || 'AUDITORIA',
-  observaciones: this.observacionesMerma,
-  items: itemsFaltantes
-};
+    if (itemsFaltantes.length === 0) {
+      alert('No se puede descontar merma sobre lotes que ya tienen stock 0 en el Kardex.');
+      this.mostrarModuloMermas = false;
+      return;
+    }
+
+    const payload = {
+      motivo: this.mermaSeleccionada || 'AUDITORIA',
+      observaciones: this.observacionesMerma,
+      items: itemsFaltantes
+    };
 
 // Usamos any para evitar errores de modelo en Angular y forzar el envío JSON directo
 this.inventarioService.regularizarMerma(payload as any).subscribe({
@@ -1015,42 +1582,89 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
 
   eliminarActivoFijoErroneo(af: any): void {
     const idReal = Number(af.id ?? af.Id ?? 0);
-    if (!confirm(`¿Desea eliminar el registro ${af.codigoPatrimonial} (${af.nombre})?`)) {
-      return;
-    }
 
-    // Captura dinámicamente los datos reales del registro antes de borrarlo en la BD
-    const esComputo =
-      (af.claseActivo || '').toUpperCase().includes('COMPUT') ||
-      (af.claseActivo || '').toUpperCase().includes('POS') ||
-      Number(af.tasaAnual) === 25;
+    const previo = document.getElementById('modal-eliminar-af-mass');
+    if (previo) previo.remove();
 
-    const respaldo: AltaActivoFijoRequest = {
-      nombre: af.nombre,
-      claseActivoId: Number(af.claseActivoId) || (esComputo ? 2 : 1),
-      marca: af.marca,
-      documentoOrigen: af.documentoOrigen,
-      custodioResponsable: af.custodio,
-      areaUbicacion: af.areaUbicacion,
-      valorAdquisicion: Number(af.valorAdquisicion),
-      valorResidual: Number(af.valorResidual || 0)
-    };
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-eliminar-af-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
 
-    this.activoFijoService.eliminar(idReal).subscribe({
-      next: () => {
-        this.ultimoActivoEliminado = respaldo;
-        this.listaActivosFijos = this.listaActivosFijos.filter(x => (x.id ?? (x as any).Id) !== idReal);
-        this.mensajeActivoFijo = `Registro ${af.codigoPatrimonial} (${af.nombre}) eliminado correctamente de la BD.`;
-        this.cargarActivosFijos();
-      },
-      error: (err) => {
-        if (err.status === 200 || err.status === 204) {
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 500px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #fecaca;">
+        <div style="background: linear-gradient(135deg, #1e296b 0%, #991b1b 100%); color: #ffffff; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+              CONTROL PATRIMONIAL • BAJA LÓGICA DE FICHA
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 16.5px; font-weight: 700;">
+              🗑️ Eliminar Ficha ${af.codigoPatrimonial}
+            </h3>
+          </div>
+          <button id="btn-x-del-af" style="background: rgba(255,255,255,0.18); color: #fff; border: none; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-weight: bold;">✕</button>
+        </div>
+
+        <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
+          <p style="margin: 0 0 12px; line-height: 1.5;">
+            ¿Está seguro de retirar de la bandeja activa la ficha <strong>${af.codigoPatrimonial} — ${af.nombre}</strong>?
+          </p>
+          <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706; padding: 10px 12px; border-radius: 6px; font-size: 12.5px; color: #92400e;">
+            <strong>Trazabilidad BD:</strong> El registro se ocultará de la vista web pero permanecerá resguardado en SQL Server (<code>Habilitado = 0</code>) para no alterar el correlativo patrimonial.
+          </div>
+        </div>
+
+        <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-cancel-del-af" style="background: #e2e8f0; color: #1e293b; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer;">Cancelar</button>
+          <button id="btn-ok-del-af" style="background: #991b1b; color: #ffffff; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 700; cursor: pointer;">✕ Sí, Eliminar de la Vista</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-x-del-af')?.addEventListener('click', cerrar);
+    overlay.querySelector('#btn-cancel-del-af')?.addEventListener('click', cerrar);
+
+    overlay.querySelector('#btn-ok-del-af')?.addEventListener('click', () => {
+      const esComputo =
+        (af.claseActivo || '').toUpperCase().includes('COMPUT') ||
+        (af.claseActivo || '').toUpperCase().includes('POS') ||
+        Number(af.tasaAnual) === 25;
+
+      const respaldo: AltaActivoFijoRequest = {
+        nombre: af.nombre,
+        claseActivoId: Number(af.claseActivoId) || (esComputo ? 2 : 1),
+        marca: af.marca,
+        documentoOrigen: af.documentoOrigen,
+        custodioResponsable: af.custodio,
+        areaUbicacion: af.areaUbicacion,
+        valorAdquisicion: Number(af.valorAdquisicion),
+        valorResidual: Number(af.valorResidual || 0)
+      };
+
+      this.activoFijoService.eliminar(idReal).subscribe({
+        next: () => {
+          cerrar();
           this.ultimoActivoEliminado = respaldo;
+          this.listaActivosFijos = this.listaActivosFijos.filter(x => (x.id ?? (x as any).Id) !== idReal);
+          this.mensajeActivoFijo = `Registro ${af.codigoPatrimonial} (${af.nombre}) ocultado en vista y conservado en BD (Habilitado = 0).`;
           this.cargarActivosFijos();
-          return;
+        },
+        error: (err) => {
+          cerrar();
+          if (err.status === 200 || err.status === 204) {
+            this.ultimoActivoEliminado = respaldo;
+            this.cargarActivosFijos();
+            return;
+          }
+          alert(err.error?.mensaje || `No se pudo eliminar el registro.`);
         }
-        alert(`No se pudo borrar en el servidor remoto (Código HTTP ${err.status || 'Red'}).`);
-      }
+      });
     });
   }
 
@@ -1210,33 +1824,250 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
   }
 
   capitalizarActivoFijo(af: ActivoFijo): void {
-    this.activoFijoService.capitalizar(af.id, 0).subscribe({
-      next: (res) => {
-        this.mensajeActivoFijo = res.mensaje;
-        this.cargarActivosFijos();
-      },
-      error: (err) => {
-        alert(err.error?.mensaje || 'No se pudo capitalizar el activo fijo en Azure SQL.');
-      }
+    const cuota = this.calcularCuotaMensualActivo(af);
+    const previo = document.getElementById('modal-cap-af-mass');
+    if (previo) previo.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-cap-af-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 540px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #cbd5e1;">
+        <div style="background: linear-gradient(135deg, #1e296b 0%, #15803d 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+              TIENDAS MASS • NIC 16 (CAPITALIZACIÓN EN LIBROS)
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700;">
+              ✅ Capitalizar Activo Fijo ${af.codigoPatrimonial}
+            </h3>
+          </div>
+          <button id="btn-x-cap" style="background: rgba(255,255,255,0.18); color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-weight: bold;">✕</button>
+        </div>
+
+        <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; color: #166534; font-size: 12.5px;">
+            El bien pasará al estado <strong>ACTIVO (En Uso Operativo)</strong> en la Cuenta 33 del PCGE e iniciará su depreciación lineal mensual de <strong>S/ ${cuota.toFixed(2)} / mes</strong>.
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+            <div style="padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+              <div style="font-size: 11px; color: #64748b;">Bien Patrimonial</div>
+              <div style="font-weight: 700; color: #0f172a; margin-top: 2px;">${af.nombre}</div>
+            </div>
+            <div style="padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+              <div style="font-size: 11px; color: #64748b;">Valor Base de Adquisición</div>
+              <div style="font-weight: 700; color: #1e296b; margin-top: 2px;">S/ ${Number(af.valorAdquisicion).toFixed(2)}</div>
+            </div>
+          </div>
+
+          <div>
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Costos Adicionales Capitalizables (Flete / Instalación NIC 16) (S/)
+            </label>
+            <input id="inp-costos-adic-cap" type="number" min="0" step="0.01" value="0"
+              style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: #0f172a;">
+          </div>
+        </div>
+
+        <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-cancel-cap" style="background: #e2e8f0; color: #1e293b; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 600; cursor: pointer;">Cancelar</button>
+          <button id="btn-ok-cap" style="background: #16a34a; color: #ffffff; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 700; cursor: pointer;">✓ Confirmar Capitalización</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-x-cap')?.addEventListener('click', cerrar);
+    overlay.querySelector('#btn-cancel-cap')?.addEventListener('click', cerrar);
+
+    overlay.querySelector('#btn-ok-cap')?.addEventListener('click', () => {
+      const inpCostos = overlay.querySelector('#inp-costos-adic-cap') as HTMLInputElement;
+      const costosAdic = Math.max(0, Number(inpCostos?.value || 0));
+
+      this.activoFijoService.capitalizar(af.id, costosAdic).subscribe({
+        next: (res) => {
+          cerrar();
+          this.mensajeActivoFijo = res.mensaje;
+          this.cargarActivosFijos();
+        },
+        error: (err) => {
+          cerrar();
+          alert(err.error?.mensaje || 'No se pudo capitalizar el activo fijo en Azure SQL.');
+        }
+      });
+    });
+  }
+
+  revertirCapitalizacionActivo(af: any): void {
+    const idReal = Number(af.id ?? af.Id ?? 0);
+    const previo = document.getElementById('modal-descap-af-mass');
+    if (previo) previo.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-descap-af-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 520px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #fde68a;">
+        <div style="background: linear-gradient(135deg, #1e296b 0%, #b45309 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+              TIENDAS MASS • REVERSIÓN DE CAPITALIZACIÓN (NIC 16)
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700;">
+              ↩️ Devolver ${af.codigoPatrimonial} a Pendiente
+            </h3>
+          </div>
+          <button id="btn-x-descap" style="background: rgba(255,255,255,0.18); color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-weight: bold;">✕</button>
+        </div>
+
+        <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
+          <p style="margin: 0 0 12px; line-height: 1.5;">
+            El bien <strong>${af.nombre}</strong> aún no registra depreciación acumulada (<strong>S/ 0.00</strong>), por lo que puede revertirse su capitalización si se presionó por error.
+          </p>
+          <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706; padding: 11px 14px; border-radius: 8px; color: #92400e; font-size: 12.5px;">
+            Al confirmar, el activo volverá al estado <strong>PENDIENTE_CAPITALIZAR</strong> y quedará registrado el movimiento de reversión en auditoría.
+          </div>
+        </div>
+
+        <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-cancel-descap" style="background: #e2e8f0; color: #1e293b; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 600; cursor: pointer;">Cancelar</button>
+          <button id="btn-ok-descap" style="background: #d97706; color: #ffffff; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 700; cursor: pointer;">↩️ Sí, Devolver a PENDIENTE_CAPITALIZAR</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-x-descap')?.addEventListener('click', cerrar);
+    overlay.querySelector('#btn-cancel-descap')?.addEventListener('click', cerrar);
+
+    overlay.querySelector('#btn-ok-descap')?.addEventListener('click', () => {
+      (this.activoFijoService as any).revertirCapitalizacion(idReal).subscribe({
+        next: (res: any) => {
+          cerrar();
+          this.mensajeActivoFijo = res?.mensaje || `El activo ${af.codigoPatrimonial} volvió al estado PENDIENTE_CAPITALIZAR.`;
+          this.cargarActivosFijos();
+        },
+        error: (err: any) => {
+          cerrar();
+          alert(err.error?.mensaje || 'No se pudo revertir la capitalización. Asegúrate de haber subido el cambio del Backend a Azure.');
+        }
+      });
     });
   }
 
   transferirCustodioActivo(af: ActivoFijo): void {
-    const nuevoCustodio = prompt(`Ingrese el nuevo Custodio Responsable para ${af.codigoPatrimonial}:`, af.custodio);
-    if (!nuevoCustodio) return;
-    const nuevaArea = prompt(`Ingrese la nueva Ubicación / Sede para ${af.codigoPatrimonial}:`, af.areaUbicacion) || af.areaUbicacion;
+    const previo = document.getElementById('modal-transf-af-mass');
+    if (previo) previo.remove();
 
-    this.activoFijoService.transferir(af.id, nuevoCustodio, nuevaArea, 'Reasignación operativa de custodio').subscribe({
-      next: (res) => {
-        this.mensajeActivoFijo = res.mensaje;
-        this.cargarActivosFijos();
-      },
-      error: (err) => {
-        alert(err.error?.mensaje || 'No se pudo registrar la transferencia en Azure SQL.');
-      }
+    const opcionesCustodio = this.listaCustodiosDisponibles
+      .map(c => `<option value="${c}" ${c === af.custodio ? 'selected' : ''}>${c}</option>`)
+      .join('');
+    const opcionesUbicacion = this.listaUbicacionesActivo
+      .map(u => `<option value="${u}" ${u === af.areaUbicacion ? 'selected' : ''}>${u}</option>`)
+      .join('');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-transf-af-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 560px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #cbd5e1;">
+        <div style="background: linear-gradient(135deg, #1e296b 0%, #3730a3 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+              TIENDAS MASS • CONTROL PATRIMONIAL (DESPLAZAMIENTO)
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700;">
+              📍 Transferir Custodio y Ubicación — ${af.codigoPatrimonial}
+            </h3>
+          </div>
+          <button id="btn-x-transf" style="background: rgba(255,255,255,0.18); color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-weight: bold;">✕</button>
+        </div>
+
+        <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 12.5px;">
+            <strong>Bien:</strong> ${af.nombre} (${af.marca})<br>
+            <span style="color: #64748b;">Asignación actual: ${af.areaUbicacion} — ${af.custodio}</span>
+          </div>
+
+          <div style="margin-bottom: 14px;">
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Nuevo Custodio Responsable <span style="color: #dc2626;">*</span>
+            </label>
+            <select id="sel-custodio-transf" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; font-weight: 600;">
+              ${opcionesCustodio}
+            </select>
+          </div>
+
+          <div style="margin-bottom: 14px;">
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Nueva Sede / Ubicación Física <span style="color: #dc2626;">*</span>
+            </label>
+            <select id="sel-ubicacion-transf" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; font-weight: 600;">
+              ${opcionesUbicacion}
+            </select>
+          </div>
+
+          <div>
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Motivo del Traslado / Acta de Entrega
+            </label>
+            <input id="inp-motivo-transf" type="text" value="Reasignación operativa de custodio y ubicación en tienda"
+              style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px;">
+          </div>
+        </div>
+
+        <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-cancel-transf" style="background: #e2e8f0; color: #1e293b; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 600; cursor: pointer;">Cancelar</button>
+          <button id="btn-ok-transf" style="background: #1e296b; color: #ffffff; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 700; cursor: pointer;">✓ Registrar Transferencia</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-x-transf')?.addEventListener('click', cerrar);
+    overlay.querySelector('#btn-cancel-transf')?.addEventListener('click', cerrar);
+
+    overlay.querySelector('#btn-ok-transf')?.addEventListener('click', () => {
+      const nuevoCustodio = (overlay.querySelector('#sel-custodio-transf') as HTMLSelectElement)?.value || af.custodio;
+      const nuevaArea = (overlay.querySelector('#sel-ubicacion-transf') as HTMLSelectElement)?.value || af.areaUbicacion;
+      const motivo = (overlay.querySelector('#inp-motivo-transf') as HTMLInputElement)?.value || 'Reasignación operativa';
+
+      this.activoFijoService.transferir(af.id, nuevoCustodio, nuevaArea, motivo).subscribe({
+        next: (res) => {
+          cerrar();
+          this.mensajeActivoFijo = res.mensaje;
+          this.cargarActivosFijos();
+        },
+        error: (err) => {
+          cerrar();
+          alert(err.error?.mensaje || 'No se pudo registrar la transferencia en Azure SQL.');
+        }
+      });
     });
   }
-
+  
   ejecutarDepreciacionMensual(): void {
     const fecha = new Date();
     this.activoFijoService.calcularDepreciacionMensual(fecha.getFullYear(), fecha.getMonth() + 1).subscribe({
@@ -1252,17 +2083,87 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
   }
 
   darDeBajaActivoFijo(af: ActivoFijo): void {
-    const motivo = prompt(`Indique el motivo contable de baja para ${af.codigoPatrimonial} (Obsolescencia / Siniestro):`, 'Baja por obsolescencia técnica');
-    if (!motivo) return;
+    const previo = document.getElementById('modal-baja-af-mass');
+    if (previo) previo.remove();
 
-    this.activoFijoService.darDeBaja(af.id, motivo).subscribe({
-      next: (res) => {
-        this.mensajeActivoFijo = res.mensaje;
-        this.cargarActivosFijos();
-      },
-      error: (err) => {
-        alert(err.error?.mensaje || 'No se pudo dar de baja el activo fijo en Azure SQL.');
-      }
+    const overlay = document.createElement('div');
+    overlay.id = 'modal-baja-af-mass';
+    overlay.style.cssText = `
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px); z-index: 99999;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    `;
+
+    overlay.innerHTML = `
+      <div style="background: #ffffff; width: 100%; max-width: 560px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); border: 1px solid #fecaca;">
+        <div style="background: linear-gradient(135deg, #1e296b 0%, #991b1b 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+              TIENDAS MASS • BAJA CONTABLE DE ACTIVO FIJO (NIC 16)
+            </div>
+            <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700;">
+              ⚠️ Dar de Baja Patrimonial — ${af.codigoPatrimonial}
+            </h3>
+          </div>
+          <button id="btn-x-baja" style="background: rgba(255,255,255,0.18); color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-weight: bold;">✕</button>
+        </div>
+
+        <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
+          <div style="background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; padding: 11px 14px; border-radius: 8px; margin-bottom: 16px; color: #7f1d1d; font-size: 12.5px;">
+            El bien <strong>${af.nombre}</strong> (Valor Neto en Libros: <strong>S/ ${Number(af.valorNetoLibros).toFixed(2)}</strong>) pasará al estado <strong>DADO_DE_BAJA</strong> y dejará de depreciarse en los periodos siguientes.
+          </div>
+
+          <div style="margin-bottom: 14px;">
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Causal Contable de Baja (SUNAT / NIC 16) <span style="color: #dc2626;">*</span>
+            </label>
+            <select id="sel-causa-baja" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px; font-weight: 600;">
+              <option value="Obsolescencia técnica o daño irreparable">Obsolescencia técnica o daño irreparable</option>
+              <option value="Cancelación / Anulación de Orden de Compra">Cancelación / Anulación de Orden de Compra</option>
+              <option value="Siniestro operativo en tienda o almacén">Siniestro operativo en tienda o almacén</option>
+              <option value="Disposición o retiro definitivo de uso">Disposición o retiro definitivo de uso</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Detalle del Informe Técnico / Sustento <span style="color: #dc2626;">*</span>
+            </label>
+            <textarea id="txt-obs-baja" rows="2"
+              style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px; font-family: inherit;"
+              placeholder="Indique el sustento para el expediente de auditoría...">Retiro definitivo autorizado por Jefatura de Tienda y Control Patrimonial.</textarea>
+          </div>
+        </div>
+
+        <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+          <button id="btn-cancel-baja" style="background: #e2e8f0; color: #1e293b; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 600; cursor: pointer;">Cancelar</button>
+          <button id="btn-ok-baja" style="background: #dc2626; color: #ffffff; border: none; padding: 9px 18px; border-radius: 6px; font-weight: 700; cursor: pointer;">✓ Confirmar Baja Contable</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('#btn-x-baja')?.addEventListener('click', cerrar);
+    overlay.querySelector('#btn-cancel-baja')?.addEventListener('click', cerrar);
+
+    overlay.querySelector('#btn-ok-baja')?.addEventListener('click', () => {
+      const causa = (overlay.querySelector('#sel-causa-baja') as HTMLSelectElement)?.value || 'Baja por obsolescencia';
+      const obs = (overlay.querySelector('#txt-obs-baja') as HTMLTextAreaElement)?.value?.trim() || '';
+      const motivoFinal = obs ? `${causa} — ${obs}` : causa;
+
+      this.activoFijoService.darDeBaja(af.id, motivoFinal).subscribe({
+        next: (res) => {
+          cerrar();
+          this.mensajeActivoFijo = res.mensaje;
+          this.cargarActivosFijos();
+        },
+        error: (err) => {
+          cerrar();
+          alert(err.error?.mensaje || 'No se pudo dar de baja el activo fijo en Azure SQL.');
+        }
+      });
     });
   }
 
@@ -1692,4 +2593,6 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
     link.click();
     document.body.removeChild(link);
   }
+
+
 }

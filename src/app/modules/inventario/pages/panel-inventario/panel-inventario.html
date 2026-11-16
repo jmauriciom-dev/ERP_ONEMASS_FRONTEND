@@ -61,11 +61,17 @@
 
                 <!-- TRAZABILIDAD AUTOMÁTICA SIN REDIGITAR -->
                 <div class="caja-trazabilidad-mass">
-                    <label>🔗 Jalar Documento Previo Aprobado (Orden de Compra de Dylan / Recepción Conforme de Jhonatan)</label>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <label style="margin: 0;">🔗 Jalar Documento Previo Aprobado (Orden de Compra de Dylan / Recepción Conforme de Jhonatan)</label>
+                        <span *ngIf="ordenesCompraDisponibles.length > 0"
+                                style="background: #DBEAFE; color: #1E40AF; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;">
+                            {{ ordenesCompraDisponibles.length }} ítem(s) pendientes de ubicar
+                        </span>
+                    </div>
                     <select class="input-mass" (change)="seleccionarOrdenCompraPrevia($event)" style="font-weight: 600;">
                         <option value="">-- Seleccione una OC / Recepción pendiente para autocompletar sin redigitar --</option>
                         <option *ngFor="let oc of ordenesCompraDisponibles; let idx = index" [value]="idx">
-                            {{ oc.ordenCompra }} | Guía: {{ oc.guia }} | SKU: {{ oc.sku }} - {{ oc.producto }} ({{ oc.cantidad }} und. a S/ {{ oc.costoUnitario | number:'1.2-2' }})
+                            {{ oc.ordenCompra }} {{ oc.etiquetaItem }}| Guía: {{ oc.guia }} | SKU: {{ oc.sku }} - {{ oc.producto }} ({{ oc.cantidad }} und. a S/ {{ oc.costoUnitario | number:'1.2-2' }})
                         </option>
                     </select>
                 </div>
@@ -177,7 +183,7 @@
         <div class="card-body-mass">
             <!-- Barra de filtro y actualización idéntica a Recepción de Mercadería -->
             <div class="barra-busqueda-mass">
-                <select class="input-busqueda-mass" [(ngModel)]="filtroSkuKardex">
+                <select class="input-busqueda-mass" [(ngModel)]="filtroSkuKardex" (ngModelChange)="paginaActualKardex = 1">
                     <option value="">🔍 Filtrar por Producto / SKU (Mostrar todos los movimientos del almacén)...</option>
                     <option *ngFor="let prod of listaProductosSelect" [value]="prod.sku">
                         {{ prod.sku }} - {{ prod.nombre }}
@@ -207,7 +213,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr *ngFor="let item of kardexFiltrado">
+                        <tr *ngFor="let item of kardexPaginado">
                             <td>{{ item.fecha | date:'dd/MM/yyyy' }}</td>
                             <td>
                                 <strong>{{ item.docRef }}</strong><br>
@@ -274,9 +280,45 @@
                 </table>
             </div>
 
-            <div class="pie-grilla-mass">
+            <div class="pie-grilla-mass" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 14px;">
                 <span><strong>Regla SUNAT (NIC 2):</strong> El Saldo Final pasa automáticamente como Saldo Inicial del siguiente movimiento.</span>
-                <span>Mostrando {{ kardexFiltrado.length }} movimientos valorizados</span>
+
+                <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                    <span style="color: #475569; font-weight: 500;">
+                        Mostrando {{ rangoInicioKardex }}–{{ rangoFinKardex }} de {{ kardexFiltrado.length }} movimientos valorizados
+                    </span>
+
+                    <!-- Controles de Paginación -->
+                    <div *ngIf="totalPaginasKardex > 1" style="display: inline-flex; align-items: center; gap: 4px;">
+                        <button type="button"
+                                (click)="cambiarPaginaKardex(paginaActualKardex - 1)"
+                                [disabled]="paginaActualKardex === 1"
+                                [style.opacity]="paginaActualKardex === 1 ? '0.45' : '1'"
+                                [style.cursor]="paginaActualKardex === 1 ? 'not-allowed' : 'pointer'"
+                                style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                            « Anterior
+                        </button>
+
+                        <button *ngFor="let p of paginasKardexArray"
+                                type="button"
+                                (click)="cambiarPaginaKardex(p)"
+                                [style.background]="p === paginaActualKardex ? '#1e296b' : '#ffffff'"
+                                [style.color]="p === paginaActualKardex ? '#ffffff' : '#1e293b'"
+                                [style.borderColor]="p === paginaActualKardex ? '#1e296b' : '#cbd5e1'"
+                                style="border: 1px solid #cbd5e1; min-width: 32px; height: 28px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                            {{ p }}
+                        </button>
+
+                        <button type="button"
+                                (click)="cambiarPaginaKardex(paginaActualKardex + 1)"
+                                [disabled]="paginaActualKardex === totalPaginasKardex"
+                                [style.opacity]="paginaActualKardex === totalPaginasKardex ? '0.45' : '1'"
+                                [style.cursor]="paginaActualKardex === totalPaginasKardex ? 'not-allowed' : 'pointer'"
+                                style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                            Siguiente »
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -318,22 +360,28 @@
                 </ul>
             </div>
 
-            <!-- KPIs de Auditoría -->
+            <!-- KPIs de Auditoría (Soporta tanto Faltantes/Mermas como Sobrantes) -->
             <div class="kpis-franja-mass">
                 <div class="kpi-item-mass">
                     <span>TOTAL LOTES EN UBICACIÓN</span>
                     <strong>{{ auditoriaItems.length }} Lotes Auditados</strong>
                 </div>
                 <div class="kpi-item-mass">
-                    <span>LOTES CON FALTANTE / RETIRO</span>
-                    <strong [style.color]="skusConDiferencia > 0 ? '#DC2626' : '#16A34A'">
-                        {{ skusConDiferencia }} Detectados
+                    <span>LOTES CON DESCUADRE (BAJA / SOBRANTE)</span>
+                    <strong [style.color]="skusConDiferencia > 0 ? '#DC2626' : (skusConSobrante > 0 ? '#2563EB' : '#16A34A')">
+                        {{ skusConDiferencia }} Baja(s) · {{ skusConSobrante }} Sobrante(s)
                     </strong>
                 </div>
                 <div class="kpi-item-mass">
-                    <span>PÉRDIDA VALORIZADA (COSTO PROMEDIO)</span>
-                    <strong [style.color]="impactoFinancieroTotal < 0 ? '#DC2626' : '#16A34A'">
-                        S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}
+                    <span>IMPACTO VALORIZADO (COSTO PROMEDIO)</span>
+                    <strong *ngIf="impactoFinancieroTotal < 0" style="color: #DC2626;">
+                        - S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }} (Merma)
+                    </strong>
+                    <strong *ngIf="impactoFinancieroTotal === 0 && valorSobranteTotal > 0" style="color: #2563EB;">
+                        + S/ {{ valorSobranteTotal | number:'1.2-2' }} (Sobrante)
+                    </strong>
+                    <strong *ngIf="impactoFinancieroTotal === 0 && valorSobranteTotal === 0" style="color: #16A34A;">
+                        S/ 0.00
                     </strong>
                 </div>
             </div>
@@ -353,7 +401,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr *ngFor="let item of auditoriaItems; let i = index"
+                        <tr *ngFor="let item of mermasPaginadas; let i = index"
                             [style.background]="item.estadoAlertaFEFO === 'VENCIDO' ? '#FFF5F5' : (item.estadoAlertaFEFO === 'POR_VENCER' ? '#FFFBEB' : '')">
                             <td>
                                 <strong>{{ item.sku }}</strong><br>
@@ -379,11 +427,18 @@
                             <td class="num">S/ {{ item.precio | number:'1.2-2' }}</td>
                             <td class="num"><strong>{{ item.stockKardex }}</strong></td>
                             <td>
-                                <input type="number" class="input-mass" style="padding: 6px 10px;" [(ngModel)]="item.conteoFisico" (input)="calcularDiferencia(i)" min="0" placeholder="Cant. física" (keypress)="prevenirNegativos($event)">
+                                <input type="number"
+                                       class="input-mass"
+                                       style="padding: 6px 10px;"
+                                       [(ngModel)]="item.conteoFisico"
+                                       (input)="calcularDiferencia((paginaActualMermas - 1) * itemsPorPaginaMermas + i)"
+                                       min="0"
+                                       placeholder="Cant. física"
+                                       (keypress)="prevenirNegativos($event)">
                                 <button *ngIf="item.estadoAlertaFEFO === 'VENCIDO' || item.estadoAlertaFEFO === 'POR_VENCER'"
                                         type="button"
                                         class="btn-retirar-estante"
-                                        (click)="retirarLoteDeEstante(i)">
+                                        (click)="retirarLoteDeEstante((paginaActualMermas - 1) * itemsPorPaginaMermas + i)">
                                     🗑️ Retirar de Estante
                                 </button>
                             </td>
@@ -407,6 +462,47 @@
                 </table>
             </div>
 
+            <!-- Barra de Paginación de Auditoría y Mermas (10 por página) -->
+            <div class="pie-grilla-mass" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 0;">
+                <span><strong>Control FEFO / NIC 2:</strong> Verificación de lotes físicos en estante y vencimientos.</span>
+
+                <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                    <span style="color: #475569; font-weight: 500;">
+                        Mostrando {{ rangoInicioMermas }}–{{ rangoFinMermas }} de {{ auditoriaItems.length }} lotes auditados
+                    </span>
+
+                    <div *ngIf="totalPaginasMermas > 1" style="display: inline-flex; align-items: center; gap: 4px;">
+                        <button type="button"
+                                (click)="cambiarPaginaMermas(paginaActualMermas - 1)"
+                                [disabled]="paginaActualMermas === 1"
+                                [style.opacity]="paginaActualMermas === 1 ? '0.45' : '1'"
+                                [style.cursor]="paginaActualMermas === 1 ? 'not-allowed' : 'pointer'"
+                                style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                            « Anterior
+                        </button>
+
+                        <button *ngFor="let p of paginasMermasArray"
+                                type="button"
+                                (click)="cambiarPaginaMermas(p)"
+                                [style.background]="p === paginaActualMermas ? '#1e296b' : '#ffffff'"
+                                [style.color]="p === paginaActualMermas ? '#ffffff' : '#1e293b'"
+                                [style.borderColor]="p === paginaActualMermas ? '#1e296b' : '#cbd5e1'"
+                                style="border: 1px solid #cbd5e1; min-width: 32px; height: 28px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                            {{ p }}
+                        </button>
+
+                        <button type="button"
+                                (click)="cambiarPaginaMermas(paginaActualMermas + 1)"
+                                [disabled]="paginaActualMermas === totalPaginasMermas"
+                                [style.opacity]="paginaActualMermas === totalPaginasMermas ? '0.45' : '1'"
+                                [style.cursor]="paginaActualMermas === totalPaginasMermas ? 'not-allowed' : 'pointer'"
+                                style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                            Siguiente »
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div class="pie-formulario-mass" style="justify-content: flex-end; gap: 10px;">
                 <button class="btn-actualizar-grilla" (click)="imprimirParteSalidaPDF()">
                     🖨️ Imprimir Último Vale de Salida (PDF)
@@ -416,47 +512,94 @@
                 </button>
             </div>
 
-            <!-- Modal / Sección de Regularización Contable -->
-            <div *ngIf="mostrarModuloMermas" style="margin-top: 24px; border-top: 4px solid #DC2626; background: #FEF2F2; padding: 18px; border-radius: 8px;">
-                <h3 style="color: #991B1B; margin-top: 0; margin-bottom: 8px; font-size: 16px;">⚠️ Justificación Tributaria de Mermas / Retiro de Estante y Emisión de Vale de Salida</h3>
-                <p style="margin-top: 0; margin-bottom: 14px; font-size: 13px; color: #7F1D1D;">
-                    Se ha detectado una baja o retiro total valorizado en <strong>S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}</strong> en <strong>{{ skusConDiferencia }} lote(s)</strong>. Al autorizar, se descontará del stock en la BD de Azure SQL al Costo Promedio Ponderado vigente y se emitirá el <strong>Vale de Salida Oficial en PDF</strong>.
-                </p>
+            <!-- Ventana Modal Corporativa Flotante de Regularización Contable de Mermas -->
+            <div *ngIf="mostrarModuloMermas"
+                 (click)="mostrarModuloMermas = false"
+                 style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(3px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 16px;">
 
-                <div style="background: #ffffff; border: 1px solid #FCA5A5; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; font-size: 12.5px;">
-                    <strong style="color: #991B1B;">📊 Previsualización de Impacto Contable (PCGE - Integración Finanzas):</strong>
-                    <div style="display: flex; justify-content: space-between; margin-top: 6px;">
-                        <span><strong>DEBE (Gasto):</strong> Cta. 6952 / 6592 - Desvalorización y Mermas de Mercaderías</span>
-                        <strong>S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}</strong>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; color: #475569;">
-                        <span><strong>HABER (Activo):</strong> Cta. 20111 - Mercaderías Manufacturadas (Costo Promedio)</span>
-                        <strong>S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}</strong>
-                    </div>
-                </div>
+                <div (click)="$event.stopPropagation()"
+                     style="background: #ffffff; width: 100%; max-width: 660px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); border: 1px solid #fecaca; font-family: 'Segoe UI', system-ui, sans-serif;">
 
-                <div class="fila-campos">
-                    <div class="campo">
-                        <label>Causa Contable / Tipo de Merma (SUNAT) <span class="requerido">*</span></label>
-                        <select class="input-mass" [(ngModel)]="mermaSeleccionada">
-                            <option value="" disabled selected>Seleccione la causa contable...</option>
-                            <option value="VENCIMIENTO_FEFO">Desmedro Conocido: Retiro de Estante por Vencimiento FEFO</option>
-                            <option value="ROTULADO_DANIO">Desmedro Conocido: Rotura / Daño en Manipulación o Rack</option>
-                            <option value="HURTO_DESCONOCIDO">Merma Desconocida: Diferencia de Inventario / Posible Hurto</option>
-                            <option value="FALLA_CADENA_FRIO">Siniestro Operativo: Falla en Cámara de Frío</option>
-                        </select>
+                    <!-- Cabecera Corporativa Roja / Azul Tiendas Mass -->
+                    <div style="background: linear-gradient(135deg, #1e296b 0%, #991b1b 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+                                TIENDAS MASS • AUDITORÍA TRIBUTARIA SUNAT (NIC 2)
+                            </div>
+                            <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700; color: #ffffff;">
+                                ⚠️ Justificación de Mermas / Retiro de Estante y Vale de Salida
+                            </h3>
+                        </div>
+                        <button type="button"
+                                (click)="mostrarModuloMermas = false"
+                                style="background: rgba(255,255,255,0.18); color: #ffffff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
+                            ✕
+                        </button>
                     </div>
-                </div>
-                <div class="campo" style="margin-top: 10px;">
-                    <label>Sustento Técnico / Acta del Jefe de Tienda <span class="requerido">*</span></label>
-                    <textarea rows="3" class="input-mass" [(ngModel)]="observacionesMerma" placeholder="Ej. Se retiró del estante por fecha de vencimiento cumplida según control FEFO..."></textarea>
-                </div>
 
-                <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #FCA5A5; padding-top: 16px; margin-top: 16px;">
-                    <button class="btn-actualizar-grilla" (click)="mostrarModuloMermas = false">Cancelar</button>
-                    <button class="btn-primario-mass" style="background: #DC2626;" [disabled]="!mermaSeleccionada || !observacionesMerma" (click)="aprobarRegularizacion()">
-                        Autorizar Salida en BD e Imprimir Vale PDF
-                    </button>
+                    <!-- Cuerpo de la Ventana Modal -->
+                    <div style="padding: 22px; color: #1e293b;">
+                        <div style="background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; color: #7f1d1d; line-height: 1.45;">
+                            Se ha detectado una baja o retiro total valorizado en <strong>S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}</strong> en <strong>{{ skusConDiferencia }} lote(s)</strong>. Al autorizar, se descontará del stock en la BD de Azure SQL al Costo Promedio Ponderado vigente y se emitirá el <strong>Vale de Salida Oficial en PDF</strong>.
+                        </div>
+
+                        <!-- Previsualización de Asiento Contable PCGE -->
+                        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; font-size: 12.5px;">
+                            <div style="font-weight: 700; color: #1e296b; margin-bottom: 8px; text-transform: uppercase; font-size: 11.5px; letter-spacing: 0.4px;">
+                                📊 Previsualización de Impacto Contable (PCGE - Integración Finanzas)
+                            </div>
+                            <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #cbd5e1; color: #991b1b;">
+                                <span><strong>DEBE (Gasto):</strong> Cta. 6952 / 6592 - Desvalorización y Mermas de Mercaderías</span>
+                                <strong>S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; padding-top: 6px; color: #334155;">
+                                <span><strong>HABER (Activo):</strong> Cta. 20111 - Mercaderías Manufacturadas (Costo Promedio)</span>
+                                <strong>S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }}</strong>
+                            </div>
+                        </div>
+
+                        <!-- Selector de Causa Contable -->
+                        <div class="campo" style="margin-bottom: 14px;">
+                            <label style="font-weight: 700; font-size: 12.5px; color: #334155; display: block; margin-bottom: 6px;">
+                                Causa Contable / Tipo de Merma (SUNAT) <span class="requerido">*</span>
+                            </label>
+                            <select class="input-mass" [(ngModel)]="mermaSeleccionada" style="width: 100%;">
+                                <option value="" disabled selected>Seleccione la causa contable...</option>
+                                <option value="VENCIMIENTO_FEFO">Desmedro Conocido: Retiro de Estante por Vencimiento FEFO</option>
+                                <option value="ROTULADO_DANIO">Desmedro Conocido: Rotura / Daño en Manipulación o Rack</option>
+                                <option value="HURTO_DESCONOCIDO">Merma Desconocida: Diferencia de Inventario / Posible Hurto</option>
+                                <option value="FALLA_CADENA_FRIO">Siniestro Operativo: Falla en Cámara de Frío</option>
+                            </select>
+                        </div>
+
+                        <!-- Textarea de Sustento Técnico -->
+                        <div class="campo">
+                            <label style="font-weight: 700; font-size: 12.5px; color: #334155; display: block; margin-bottom: 6px;">
+                                Sustento Técnico / Acta del Jefe de Tienda <span class="requerido">*</span>
+                            </label>
+                            <textarea rows="3"
+                                        class="input-mass"
+                                        style="width: 100%; box-sizing: border-box; resize: vertical;"
+                                        [(ngModel)]="observacionesMerma"
+                                        placeholder="Ej. Se retiró del estante por fecha de vencimiento cumplida según control FEFO..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Pie de Acciones del Modal -->
+                    <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+                        <button type="button"
+                                class="btn-actualizar-grilla"
+                                (click)="mostrarModuloMermas = false">
+                            Cancelar
+                        </button>
+                        <button type="button"
+                                class="btn-primario-mass"
+                                style="background: #dc2626;"
+                                [disabled]="!mermaSeleccionada || !observacionesMerma"
+                                (click)="aprobarRegularizacion()">
+                            ✓ Autorizar Salida en BD e Imprimir Vale PDF
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -583,24 +726,24 @@
                         + Registrar Ficha de Activo Fijo
                     </button>
                     <div style="display: flex; gap: 8px; align-items: center;">
-                    <button
-                        *ngIf="ultimoActivoEliminado"
-                        type="button"
-                        class="btn-actualizar-grilla"
-                        style="background-color: #fffbeb; color: #b45309; border: 1px solid #f59e0b; font-weight: 600;"
-                        (click)="restablecerUltimoActivoEliminado()"
-                        title="Restaurar en la BD el último activo fijo eliminado en esta sesión">
-                        ↩️ Restablecer ({{ ultimoActivoEliminado.nombre }})
-                    </button>
+                        <button
+                            *ngIf="ultimoActivoEliminado"
+                            type="button"
+                            class="btn-actualizar-grilla"
+                            style="background-color: #fffbeb; color: #b45309; border: 1px solid #f59e0b; font-weight: 600;"
+                            (click)="restablecerUltimoActivoEliminado()"
+                            title="Restaurar en la BD el último activo fijo eliminado en esta sesión">
+                            ↩️ Restablecer ({{ ultimoActivoEliminado.nombre }})
+                        </button>
 
-                    <button type="button" class="btn-actualizar-grilla" (click)="cargarActivosFijos()">
-                        🔄 Actualizar Grilla
-                    </button>
-                </div>
+                        <button type="button" class="btn-actualizar-grilla" (click)="cargarActivosFijos()">
+                            🔄 Actualizar Grilla
+                        </button>
+                    </div>
                 </div>
             </form>
 
-            <!-- Grilla de Activos Fijos -->
+            <!-- Grilla de Activos Fijos (Paginada de 5 en 5) -->
             <div class="tabla-con-scroll">
                 <table class="tabla-grilla-mass">
                     <thead>
@@ -618,7 +761,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr *ngFor="let af of listaActivosFijos">
+                        <tr *ngFor="let af of activosFijosPaginados">
                             <td>
                                 <strong>{{ af.codigoPatrimonial }}</strong><br>
                                 <small style="color: #64748B;">Alta: {{ af.fechaAdquisicion | date:'dd/MM/yyyy' }}</small>
@@ -661,6 +804,13 @@
                                             (click)="capitalizarActivoFijo(af)">
                                         Capitalizar
                                     </button>
+                                    <button *ngIf="af.estado === 'ACTIVO' && (!af.depreciacionAcumulada || af.depreciacionAcumulada === 0)"
+                                            class="btn-accion-indigo"
+                                            style="background: #D97706;"
+                                            (click)="revertirCapitalizacionActivo(af)"
+                                            title="Devolver a PENDIENTE_CAPITALIZAR si se capitalizó por error">
+                                        ↩️ Descapitalizar
+                                    </button>
                                     <button *ngIf="af.estado !== 'DADO_DE_BAJA'"
                                             class="btn-accion-indigo"
                                             (click)="transferirCustodioActivo(af)">
@@ -677,9 +827,8 @@
                                             (click)="imprimirFichaIndividualActivoPDF(af)">
                                         PDF
                                     </button>
-                                    
-                                    <!-- AQUÍ SÍ VA EL BOTÓN DE BORRAR (Porque aquí sí existe la variable "af") -->
-                                    <button class="btn-accion-indigo"
+                                    <button *ngIf="af.estado === 'PENDIENTE_CAPITALIZAR'"
+                                            class="btn-accion-indigo"
                                             style="background: #991B1B;"
                                             (click)="eliminarActivoFijoErroneo(af)"
                                             title="Eliminar registro creado por error en la BD">
@@ -691,7 +840,47 @@
                     </tbody>
                 </table>
             </div>
+
+            <!-- Barra de Paginación de Activos Fijos (Máximo 5 por página) -->
+            <div class="pie-grilla-mass" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 14px;">
+                <span><strong>Normativa SUNAT (NIC 16 - Formato 7.1):</strong> Depreciación lineal mensual sobre activos capitalizados.</span>
+
+                <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                    <span style="color: #475569; font-weight: 500;">
+                        Mostrando {{ rangoInicioActivos }}–{{ rangoFinActivos }} de {{ listaActivosFijos.length }} bienes patrimoniales
+                    </span>
+
+                    <div *ngIf="totalPaginasActivos > 1" style="display: inline-flex; align-items: center; gap: 4px;">
+                        <button type="button"
+                                (click)="cambiarPaginaActivos(paginaActualActivos - 1)"
+                                [disabled]="paginaActualActivos === 1"
+                                [style.opacity]="paginaActualActivos === 1 ? '0.45' : '1'"
+                                [style.cursor]="paginaActualActivos === 1 ? 'not-allowed' : 'pointer'"
+                                style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                            « Anterior
+                        </button>
+
+                        <button *ngFor="let p of paginasActivosArray"
+                                type="button"
+                                (click)="cambiarPaginaActivos(p)"
+                                [style.background]="p === paginaActualActivos ? '#1e296b' : '#ffffff'"
+                                [style.color]="p === paginaActualActivos ? '#ffffff' : '#1e293b'"
+                                [style.borderColor]="p === paginaActualActivos ? '#1e296b' : '#cbd5e1'"
+                                style="border: 1px solid #cbd5e1; min-width: 32px; height: 28px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                            {{ p }}
+                        </button>
+
+                        <button type="button"
+                                (click)="cambiarPaginaActivos(paginaActualActivos + 1)"
+                                [disabled]="paginaActualActivos === totalPaginasActivos"
+                                [style.opacity]="paginaActualActivos === totalPaginasActivos ? '0.45' : '1'"
+                                [style.cursor]="paginaActualActivos === totalPaginasActivos ? 'not-allowed' : 'pointer'"
+                                style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                            Siguiente »
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-
 </div>

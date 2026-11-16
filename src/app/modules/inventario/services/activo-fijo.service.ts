@@ -53,4 +53,8 @@
         return this.http.post<any>(`${this.apiUrl}/${id}/baja`, { motivoBaja });
     }
     
+    // Revierte un activo capitalizado de vuelta a estado PENDIENTE_CAPITALIZAR (siempre que no tenga depreciación acumulada)
+    revertirCapitalizacion(id: number): Observable<any> {
+        return this.http.post<any>(`${this.apiUrl}/${id}/descapitalizar`, {});
+    }
     }
