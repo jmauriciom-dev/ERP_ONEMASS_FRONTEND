@@ -37,4 +37,27 @@ describe('Administración de usuarios del ERP', () => {
     expect(crearUsuario).toHaveBeenCalledWith(expect.objectContaining({ roles: ['AUDITOR'] }));
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('auditor@mass.pe');
   });
+
+  it('permite asignar el acceso general a una única cuenta de simulación', async () => {
+    const simulacion = { usuarioId: 3, correo: 'simulacion@mass.pe', nombre: 'Usuario', apellidos: 'Simulación', estado: 'ACTIVO', roles: [] as string[] };
+    const asignarRoles = vi.fn((_id: number, roles: string[]) => of({ ...simulacion, roles }));
+    await TestBed.configureTestingModule({
+      imports: [UsuariosSeguridad],
+      providers: [{ provide: AuthService, useValue: {
+        usuarios: () => of([simulacion]),
+        roles: () => of([{ codigo: 'ACCESO_GENERAL_PRUEBAS', nombre: 'Acceso general de pruebas' }]),
+        asignarRoles,
+      } }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(UsuariosSeguridad);
+    fixture.detectChanges();
+    const pagina = fixture.componentInstance;
+    pagina.editar(simulacion);
+    expect(pagina.accesoGeneralDisponible(true)).toBe(true);
+    pagina.seleccionarAccesoGeneral(true);
+    expect(pagina.rolesEdicion()).toEqual(['ACCESO_GENERAL_PRUEBAS']);
+    pagina.guardarRoles();
+    expect(asignarRoles).toHaveBeenCalledWith(3, ['ACCESO_GENERAL_PRUEBAS']);
+    expect(pagina.accesoGeneralDisponible()).toBe(false);
+  });
 });

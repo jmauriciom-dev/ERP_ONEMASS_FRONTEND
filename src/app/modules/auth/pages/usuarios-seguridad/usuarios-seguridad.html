@@ -1,62 +1,111 @@
 <div class="titulo">
   <p>Seguridad › Usuarios y roles</p>
   <h2>Administración de accesos</h2>
-  <p>Asigna funciones a cuentas personales. Cada usuario verá solo las aplicaciones habilitadas para sus roles.</p>
+  <p>Crea cuentas y define qué procesos del ERP puede utilizar cada persona.</p>
 </div>
 
-@if (error()) { <div class="mensaje error">{{ error() }}</div> }
-@if (mensaje()) { <div class="mensaje exito">{{ mensaje() }}</div> }
+@if (error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
+@if (mensaje()) { <div class="mensaje exito" role="status">{{ mensaje() }}</div> }
 
 <div class="columnas">
-  <section class="panel">
-    <h3>Usuarios</h3>
-    <button type="button" class="secundario" (click)="cargar()">Actualizar lista</button>
-    <table>
-      <thead><tr><th>Usuario</th><th>Roles</th><th></th></tr></thead>
-      <tbody>
-        @for (usuario of usuarios(); track usuario.usuarioId) {
-          <tr>
-            <td><strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong><small>{{ usuario.correo }}</small></td>
-            <td>{{ usuario.roles.join(', ') || 'Sin rol' }}</td>
-            <td><button type="button" class="secundario" (click)="editar(usuario)">Editar roles</button></td>
-          </tr>
-        } @empty { <tr><td colspan="3">No hay usuarios registrados.</td></tr> }
-      </tbody>
-    </table>
+  <section class="panel usuarios-panel">
+    <div class="panel-cabecera">
+      <div><h3>Usuarios</h3><p>{{ usuarios().length }} cuentas registradas</p></div>
+      <button type="button" class="secundario" (click)="cargar()">Actualizar lista</button>
+    </div>
+    <div class="tabla-contenedor">
+      <table>
+        <thead><tr><th>Usuario</th><th>Acceso</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <tbody>
+          @for (usuario of usuarios(); track usuario.usuarioId) {
+            <tr>
+              <td><strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong><small>{{ usuario.correo }}</small></td>
+              <td>
+                @if (usuario.roles.includes(rolGeneral)) {
+                  <span class="etiqueta general">General de pruebas</span>
+                } @else if (usuario.roles.length) {
+                  <span class="etiqueta">{{ usuario.roles.length }} {{ usuario.roles.length === 1 ? 'rol' : 'roles' }}</span>
+                } @else {
+                  <span class="etiqueta sin-rol">Sin rol</span>
+                }
+              </td>
+              <td><button type="button" class="secundario" (click)="editar(usuario)">Editar roles</button></td>
+            </tr>
+          } @empty { <tr><td colspan="3">No hay usuarios registrados.</td></tr> }
+        </tbody>
+      </table>
+    </div>
   </section>
 
-  <section class="panel">
+  <section class="panel editor-panel">
     @if (editando(); as usuario) {
-      <h3>Roles de {{ usuario.nombre }} {{ usuario.apellidos }}</h3>
-      <p>{{ usuario.correo }}</p>
-      <p>Administrador ERP, Auditor y Gerencia requieren una cuenta exclusiva cada uno.</p>
-      @for (grupo of grupos; track grupo.nombre) {
-        <fieldset><legend>{{ grupo.nombre }}</legend>
-          @for (rol of rolesDelGrupo(grupo.codigos); track rol.codigo) {
-            <label class="rol"><input type="checkbox" [checked]="rolesEdicion().includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo, true)" (change)="cambiarRol(rol.codigo, $any($event.target).checked, true)" />{{ rol.nombre }}</label>
-          }
-        </fieldset>
+      <div class="editor-cabecera">
+        <div class="avatar" aria-hidden="true">{{ usuario.nombre.charAt(0) }}{{ usuario.apellidos.charAt(0) }}</div>
+        <div><p class="sobretitulo">Editar permisos</p><h3>{{ usuario.nombre }} {{ usuario.apellidos }}</h3><p class="correo">{{ usuario.correo }}</p></div>
+      </div>
+      <div class="resumen-roles">
+        <span>{{ rolesEdicion().length }} {{ rolesEdicion().length === 1 ? 'rol seleccionado' : 'roles seleccionados' }}</span>
+        <span>Los cambios se aplican en la siguiente solicitud.</span>
+      </div>
+      @if (accesoGeneralDisponible(true) && !rolesEdicion().includes(rolGeneral)) {
+        <div class="acceso-rapido">
+          <div><strong>Cuenta compartida de pruebas</strong><p>Habilita todos los módulos para las pruebas del equipo.</p></div>
+          <button type="button" class="secundario" (click)="seleccionarAccesoGeneral(true)">Dar acceso general</button>
+        </div>
       }
-      <div class="acciones"><button type="button" class="primario" [disabled]="procesando() || !rolesEdicion().length" (click)="guardarRoles()">Guardar roles</button><button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button></div>
-    } @else {
-      <h3>Crear usuario</h3>
-      <form (ngSubmit)="crear()">
-        <label>Nombre<input name="nombre" [(ngModel)]="nuevo.nombre" required /></label>
-        <label>Apellidos<input name="apellidos" [(ngModel)]="nuevo.apellidos" required /></label>
-        <label>Correo<input name="correo" [(ngModel)]="nuevo.correo" type="email" required /></label>
-        <label>Contraseña inicial<input name="contrasena" [(ngModel)]="nuevo.contrasena" type="password" minlength="10" required /></label>
-        <label>Tipo de documento<input name="tipoDocumento" [(ngModel)]="nuevo.tipoDocumento" required /></label>
-        <label>Número de documento<input name="numeroDocumento" [(ngModel)]="nuevo.numeroDocumento" required /></label>
-        <p>Roles del nuevo usuario</p>
-        <p>Administrador ERP, Auditor y Gerencia requieren una cuenta exclusiva cada uno.</p>
+      <div class="grupos-roles">
         @for (grupo of grupos; track grupo.nombre) {
-          <fieldset><legend>{{ grupo.nombre }}</legend>
-            @for (rol of rolesDelGrupo(grupo.codigos); track rol.codigo) {
-              <label class="rol"><input type="checkbox" [checked]="nuevo.roles.includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo)" (change)="cambiarRol(rol.codigo, $any($event.target).checked)" />{{ rol.nombre }}</label>
-            }
-          </fieldset>
+          @if (rolesDelGrupo(grupo.codigos).length) {
+            <fieldset class="grupo-roles"><legend>{{ grupo.nombre }}</legend>
+              @for (rol of rolesDelGrupo(grupo.codigos); track rol.codigo) {
+                <label class="rol" [class.seleccionado]="rolesEdicion().includes(rol.codigo)" [class.bloqueado]="rolIncompatible(rol.codigo, true)">
+                  <input type="checkbox" [checked]="rolesEdicion().includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo, true) || procesando()" (change)="cambiarRol(rol.codigo, $any($event.target).checked, true)" />
+                  <span>{{ rol.nombre }}</span>
+                </label>
+              }
+            </fieldset>
+          }
         }
-        <button type="submit" class="primario" [disabled]="procesando() || !nuevo.roles.length">Crear usuario</button>
+      </div>
+      <p class="nota">Administrador, Auditor, Gerencia y Acceso general requieren cuentas exclusivas. El acceso general solo puede asignarse a una cuenta.</p>
+      <div class="acciones"><button type="button" class="primario" [disabled]="procesando() || !rolesEdicion().length" (click)="guardarRoles()">Guardar cambios</button><button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button></div>
+    } @else {
+      <div class="editor-cabecera">
+        <div class="avatar nuevo-avatar" aria-hidden="true">+</div>
+        <div><p class="sobretitulo">Nueva cuenta</p><h3>Crear usuario</h3><p class="correo">Cada cuenta accede con su correo y contraseña.</p></div>
+      </div>
+      <form (ngSubmit)="crear()">
+        <div class="form-grid">
+          <label>Nombre<input name="nombre" [(ngModel)]="nuevo.nombre" required /></label>
+          <label>Apellidos<input name="apellidos" [(ngModel)]="nuevo.apellidos" required /></label>
+          <label class="campo-ancho">Correo<input name="correo" [(ngModel)]="nuevo.correo" type="email" required /></label>
+          <label class="campo-ancho">Contraseña inicial<input name="contrasena" [(ngModel)]="nuevo.contrasena" type="password" minlength="10" required /></label>
+          <label>Tipo de documento<input name="tipoDocumento" [(ngModel)]="nuevo.tipoDocumento" required /></label>
+          <label>Número de documento<input name="numeroDocumento" [(ngModel)]="nuevo.numeroDocumento" required /></label>
+        </div>
+        <div class="seccion-roles"><h4>Roles del nuevo usuario</h4><span>{{ nuevo.roles.length }} seleccionados</span></div>
+        @if (accesoGeneralDisponible() && !nuevo.roles.includes(rolGeneral)) {
+          <div class="acceso-rapido">
+            <div><strong>Cuenta compartida de pruebas</strong><p>Habilita todos los módulos para las pruebas del equipo.</p></div>
+            <button type="button" class="secundario" (click)="seleccionarAccesoGeneral()">Dar acceso general</button>
+          </div>
+        }
+        <div class="grupos-roles">
+          @for (grupo of grupos; track grupo.nombre) {
+            @if (rolesDelGrupo(grupo.codigos).length) {
+              <fieldset class="grupo-roles"><legend>{{ grupo.nombre }}</legend>
+                @for (rol of rolesDelGrupo(grupo.codigos); track rol.codigo) {
+                  <label class="rol" [class.seleccionado]="nuevo.roles.includes(rol.codigo)" [class.bloqueado]="rolIncompatible(rol.codigo)">
+                    <input type="checkbox" [checked]="nuevo.roles.includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo) || procesando()" (change)="cambiarRol(rol.codigo, $any($event.target).checked)" />
+                    <span>{{ rol.nombre }}</span>
+                  </label>
+                }
+              </fieldset>
+            }
+          }
+        </div>
+        <p class="nota">Administrador, Auditor, Gerencia y Acceso general requieren cuentas exclusivas. El acceso general solo puede asignarse a una cuenta.</p>
+        <div class="acciones"><button type="submit" class="primario" [disabled]="procesando() || !nuevo.roles.length">Crear usuario</button></div>
       </form>
     }
   </section>
