@@ -21,4 +21,20 @@ describe('Aplicaciones por rol', () => {
     expect(texto).toContain('Seguridad y usuarios');
     expect(texto).not.toContain('Compras y Abastecimiento');
   });
+
+  it('muestra todos los módulos a la cuenta general de pruebas', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Dashboard],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: {
+          usuario: () => ({ nombre: 'Equipo', apellidos: 'Pruebas', correo: 'equipo@mass.pe', roles: ['ACCESO_GENERAL_PRUEBAS'] }),
+          tieneRol: (rol: string) => rol === 'ACCESO_GENERAL_PRUEBAS',
+        } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.modulosFiltrados.length).toBe(fixture.componentInstance.modulos.length);
+  });
 });

@@ -259,7 +259,7 @@ export const routes: Routes = [
   {
     path: 'rrhh',
     canActivate: [authGuard],
-    data: { roles: [] },
+    data: { roles: ROLES_MODULO['rrhh'] },
     loadComponent: () =>
       import('./modules/rrhh/pages/panel-rrhh/panel-rrhh').then((m) => m.PanelRrhh),
   },

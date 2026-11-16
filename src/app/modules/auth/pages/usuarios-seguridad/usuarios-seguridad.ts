@@ -2,9 +2,11 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { AuthService, CrearUsuarioErp, RolErp, UsuarioErp } from '../../../../core/services/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 
 const GRUPOS = [
+  { nombre: 'Acceso de pruebas', codigos: [ROL_GENERAL_PRUEBAS] },
   { nombre: 'Seguridad', codigos: ['ADMIN_ERP', 'AUDITOR', 'GERENCIA'] },
   { nombre: 'Datos maestros', codigos: ['GESTOR_MAESTROS'] },
   { nombre: 'Compras', codigos: ['SOLICITANTE_AREA', 'JEFATURA_AREA', 'ANALISTA_COMPRAS', 'COMITE_COMPRAS'] },
@@ -14,7 +16,7 @@ const GRUPOS = [
   { nombre: 'Finanzas', codigos: ['ANALISTA_CXP', 'PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'EJECUTOR_TESORERIA', 'CONTADOR'] },
   { nombre: 'Ventas y CRM', codigos: ['VENDEDOR_CAJERO', 'ATENCION_CLIENTE'] },
 ];
-const ROLES_EXCLUSIVOS = ['ADMIN_ERP', 'AUDITOR', 'GERENCIA'];
+const ROLES_EXCLUSIVOS = ['ADMIN_ERP', 'AUDITOR', 'GERENCIA', ROL_GENERAL_PRUEBAS];
 
 @Component({
   selector: 'app-usuarios-seguridad',
@@ -25,6 +27,7 @@ const ROLES_EXCLUSIVOS = ['ADMIN_ERP', 'AUDITOR', 'GERENCIA'];
 export class UsuariosSeguridad implements OnInit {
   private readonly auth = inject(AuthService);
   readonly grupos = GRUPOS;
+  readonly rolGeneral = ROL_GENERAL_PRUEBAS;
   readonly usuarios = signal<UsuarioErp[]>([]);
   readonly roles = signal<RolErp[]>([]);
   readonly editando = signal<UsuarioErp | null>(null);
@@ -45,8 +48,22 @@ export class UsuariosSeguridad implements OnInit {
 
   rolesDelGrupo(codigos: string[]): RolErp[] { return this.roles().filter(rol => codigos.includes(rol.codigo)); }
 
+  accesoGeneralDisponible(edicion = false): boolean {
+    if (!this.roles().some(rol => rol.codigo === ROL_GENERAL_PRUEBAS)) return false;
+    const usuarioActual = edicion ? this.editando()?.usuarioId : null;
+    return !this.usuarios().some(usuario =>
+      usuario.usuarioId !== usuarioActual && usuario.roles.includes(ROL_GENERAL_PRUEBAS));
+  }
+
+  seleccionarAccesoGeneral(edicion = false): void {
+    if (!this.accesoGeneralDisponible(edicion)) return;
+    if (edicion) this.rolesEdicion.set([ROL_GENERAL_PRUEBAS]);
+    else this.nuevo.roles = [ROL_GENERAL_PRUEBAS];
+  }
+
   rolIncompatible(codigo: string, edicion = false): boolean {
     const seleccionados = edicion ? this.rolesEdicion() : this.nuevo.roles;
+    if (codigo === ROL_GENERAL_PRUEBAS && !this.accesoGeneralDisponible(edicion)) return true;
     if (seleccionados.includes(codigo) || seleccionados.length === 0) return false;
     return ROLES_EXCLUSIVOS.includes(codigo) || seleccionados.some(rol => ROLES_EXCLUSIVOS.includes(rol));
   }

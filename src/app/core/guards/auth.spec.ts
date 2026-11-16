@@ -3,9 +3,10 @@ import { provideRouter, UrlTree } from '@angular/router';
 import { firstValueFrom, Observable, of } from 'rxjs';
 import { AuthService } from '../services/auth';
 import { authGuard } from './auth';
+import { ROLES_MODULO } from '../config/acceso.config';
 
 describe('Control de rutas del ERP', () => {
-  const ruta = { data: { roles: ['ADMIN_ERP'] } };
+  const ruta = { data: { roles: ROLES_MODULO['seguridad'] } };
 
   async function evaluar(roles: string[] | null): Promise<boolean | UrlTree> {
     TestBed.configureTestingModule({
@@ -27,5 +28,9 @@ describe('Control de rutas del ERP', () => {
     expect((await evaluar(['AUDITOR']) as UrlTree).toString()).toBe('/acceso-denegado');
     TestBed.resetTestingModule();
     expect(await evaluar(['ADMIN_ERP'])).toBe(true);
+  });
+
+  it('permite Seguridad a la cuenta general de pruebas', async () => {
+    expect(await evaluar(['ACCESO_GENERAL_PRUEBAS'])).toBe(true);
   });
 });
