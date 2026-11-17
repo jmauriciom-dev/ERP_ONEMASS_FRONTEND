@@ -2,6 +2,9 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth';
 import { ROLES_MODULO } from './core/config/acceso.config';
 
+const cargarOperacionLogistica = () =>
+  import('./modules/logistica/operacion/operacion-logistica').then((m) => m.OperacionLogistica);
+
 export const routes: Routes = [
   {
     path: '',
@@ -64,14 +67,18 @@ export const routes: Routes = [
       },
       {
         path: 'transporte',
-        loadComponent: () =>
-          import('./modules/logistica/operacion/operacion-logistica').then((m) => m.OperacionLogistica),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'viajes' },
+          { path: 'viajes', data: { seccion: 'viajes' }, loadComponent: cargarOperacionLogistica },
+          { path: 'vehiculos', data: { seccion: 'vehiculos' }, loadComponent: cargarOperacionLogistica },
+          { path: 'conductores', data: { seccion: 'conductores' }, loadComponent: cargarOperacionLogistica },
+          { path: 'rutas', data: { seccion: 'rutas' }, loadComponent: cargarOperacionLogistica },
+        ],
       },
       {
         path: 'cadena-frio',
-        data: { cadenaFrio: true },
-        loadComponent: () =>
-          import('./modules/logistica/operacion/operacion-logistica').then((m) => m.OperacionLogistica),
+        data: { seccion: 'camaras' },
+        loadComponent: cargarOperacionLogistica,
       },
       {
         path: 'distribucion',
