@@ -117,7 +117,12 @@ export const MENU: AppMenu[] = [
         },
       {
         nombre: 'Transporte',
-        opciones: [{ nombre: 'Gestión de transporte', ruta: '/inventarios/transporte' }],
+        opciones: [
+          { nombre: 'Gestión de viajes', ruta: '/inventarios/transporte/viajes' },
+          { nombre: 'Registro de vehículos', ruta: '/inventarios/transporte/vehiculos' },
+          { nombre: 'Registro de conductores', ruta: '/inventarios/transporte/conductores' },
+          { nombre: 'Registro de rutas', ruta: '/inventarios/transporte/rutas' },
+        ],
       },
       {
         nombre: 'Cadena de frío',

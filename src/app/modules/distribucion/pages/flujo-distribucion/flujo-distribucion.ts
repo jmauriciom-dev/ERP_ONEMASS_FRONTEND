@@ -8,6 +8,7 @@ import { EmpaquePedido, GuiaRemision, HojaPicking, PedidoReposicion, PedidoRepos
 import { CatalogosService } from '../../../../core/services/compras/catalogos.service';
 import { DistribucionService } from '../../../../core/services/distribucion/distribucion.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
+import { descargarGuiaPdf } from '../../../../core/utils/guia-pdf';
 
 @Component({
   selector: 'app-flujo-distribucion',
@@ -268,6 +269,15 @@ export class FlujoDistribucion implements OnInit {
   confirmarRecoleccion(): void { const p = this.pedido; if (p) this.ejecutar(this.api.confirmarRecoleccion(p.id), 'Recolección confirmada.', p.id, 'picking/packing'); }
   registrarEmpaque(): void { const p = this.pedido; if (p && this.tipoEmbalaje.trim() && this.cantidadBultos && this.cantidadBultos > 0) this.ejecutar(this.api.registrarEmpaque(p.id, this.tipoEmbalaje.trim(), this.cantidadBultos), 'Empaque registrado.', p.id); }
   verificarEmpaque(): void { const p = this.pedido; if (p) this.ejecutar(this.api.verificarEmpaque(p.id), 'Pedido verificado.', p.id, 'despacho/guia'); }
+  async descargarGuia(guia: GuiaRemision, pedido: string): Promise<void> {
+    try {
+      await descargarGuiaPdf(guia, pedido);
+    } catch {
+      this.error = 'No se pudo generar el PDF de la guía.';
+      this.cd.markForCheck();
+    }
+  }
+
   emitirGuia(): void { const p = this.pedido; if (p) this.ejecutar(this.api.emitirGuia(p.id, this.motivoTraslado.trim()), 'Guía emitida.', p.id, 'despacho/transporte'); }
   asignar(): void { const p = this.pedido; if (p && this.vehiculoId && this.conductorId && this.rutaId) this.ejecutar(this.api.asignarTransporte(p.id, this.vehiculoId, this.conductorId, this.rutaId), 'Transporte asignado.', p.id); }
   despachar(): void { const p = this.pedido; if (p) this.ejecutar(this.api.despachar(p.id), 'Pedido despachado.', p.id); }

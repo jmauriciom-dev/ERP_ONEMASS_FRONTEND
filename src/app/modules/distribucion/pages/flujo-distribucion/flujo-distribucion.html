@@ -171,12 +171,19 @@
       <h3>4. Guía de remisión</h3>
       @if (guia; as g) {
         <p><strong>{{ g.numeroCompleto }}</strong> · {{ g.puntoPartida }} → {{ g.puntoLlegada }} · {{ g.cantidadBultos }} bultos · Estado SUNAT: {{ g.estadoSunat }}</p>
+        <button type="button" class="btn-secundario" (click)="descargarGuia(g, p.numero)">Descargar PDF</button>
         <a [routerLink]="['/inventarios/distribucion/despacho/transporte']" [queryParams]="{ id: p.id }">Continuar a transporte</a>
       } @else {
         <label class="campo">Motivo de traslado <input [(ngModel)]="motivoTraslado" maxlength="100"></label>
         <button type="button" class="btn-primario" [disabled]="ocupado || !motivoTraslado.trim()" (click)="emitirGuia()">Emitir guía</button>
       }
     </section>
+  }
+
+  @if (guia; as g) {
+    @if (etapa === 'despacho/transporte' || etapa === 'recepcion/tienda') {
+      <button type="button" class="btn-secundario" (click)="descargarGuia(g, p.numero)">Descargar PDF</button>
+    }
   }
 
   @if (etapa === 'despacho/transporte' && p.estado === 'POR_DESPACHAR' && guia) {
