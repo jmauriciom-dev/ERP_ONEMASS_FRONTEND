@@ -152,7 +152,7 @@ export class FlujoDistribucion implements OnInit {
   ngOnInit(): void {
     this.nuevoAbierto = this.etapa === 'pedidos/nuevo';
     this.catalogos.almacenes().subscribe({ next: v => { this.almacenes = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los almacenes.') });
-    this.catalogos.productos().subscribe({ next: v => { this.productos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los productos.') });
+    this.catalogos.productos('MATERIAL').subscribe({ next: v => { this.productos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los productos.') });
     this.catalogos.vehiculos().subscribe({ next: v => { this.vehiculos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargó la flota.') });
     this.catalogos.conductores().subscribe({ next: v => { this.conductores = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los conductores.') });
     this.catalogos.rutas().subscribe({ next: v => { this.rutas = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron las rutas.') });
