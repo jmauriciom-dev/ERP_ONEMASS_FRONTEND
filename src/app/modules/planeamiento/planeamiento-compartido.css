@@ -942,3 +942,94 @@
   font-size: 0.8rem;
   color: var(--pl-texto-suave);
 }
+
+/* ================= Modelos de demanda (PE.01.02.01) ================= */
+
+.chip-optimo {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #8a6d00;
+  background: #fff1b8;
+  border-radius: 999px;
+}
+
+.periodos-modelo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--pl-texto-suave);
+  white-space: nowrap;
+}
+
+.nota-formulario {
+  margin: -4px 0 16px;
+  font-size: 0.8rem;
+  color: var(--pl-texto-suave);
+}
+
+.form-group textarea {
+  padding: 11px 13px;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.85rem;
+  color: var(--pl-texto);
+  background: #f7f8fc;
+  border: 1px solid var(--pl-borde);
+  border-radius: 10px;
+  outline: none;
+  resize: vertical;
+}
+
+.form-group textarea:focus {
+  background: var(--pl-fondo);
+  border-color: var(--pl-primario);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pl-primario) 15%, transparent);
+}
+
+.datos-modelo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.bloque-dato {
+  padding: 16px 20px;
+  background: var(--pl-fondo);
+  border: 1px solid var(--pl-borde);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(31, 36, 48, 0.04);
+}
+
+.bloque-dato h4 {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pl-texto-suave);
+}
+
+.bloque-dato p {
+  margin: 0 0 6px;
+  font-size: 0.88rem;
+}
+
+.bloque-json {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.82rem;
+  color: #2f3b4c;
+  background: #f4f5fa;
+  border-radius: 10px;
+}
+
+.titulo-seccion {
+  margin: 8px 0 12px;
+  font-size: 1.1rem;
+  color: var(--pl-texto);
+}
