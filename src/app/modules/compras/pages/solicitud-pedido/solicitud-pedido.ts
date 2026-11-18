@@ -11,7 +11,7 @@ import { CatalogosService } from '../../../../core/services/compras/catalogos.se
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
 import { CatalogoServicioService, ServicioCatalogo } from '../../../../core/services/compras/catalogo-servicio.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
-import { abrirDocumentoCompras, imprimirSolicitudPedido } from '../../../../core/utils/imprimir-compras';
+import { descargarSolicitudPedidoPdf, verSolicitudPedidoPdf } from '../../../../core/utils/solicitud-pedido-pdf';
 
 type TipoSolicitud = 'MATERIAL' | 'ACTIVO' | 'SERVICIO';
 
@@ -253,12 +253,11 @@ export class SolicitudPedido implements OnInit {
     this.lineas.set([]);
   }
 
-  imprimir(solicitud: SolicitudPedidoModelo): void {
-    const ventana = abrirDocumentoCompras();
-    if (!ventana) {
-      this.error.set('Permite las ventanas emergentes para imprimir la solicitud.');
-      return;
-    }
-    imprimirSolicitudPedido(solicitud, ventana);
+  verPdf(solicitud: SolicitudPedidoModelo): void {
+    void verSolicitudPedidoPdf(solicitud).catch(e => this.error.set(mensajeDeError(e, 'No se pudo abrir el PDF.')));
+  }
+
+  descargarPdf(solicitud: SolicitudPedidoModelo): void {
+    void descargarSolicitudPedidoPdf(solicitud).catch(e => this.error.set(mensajeDeError(e, 'No se pudo descargar el PDF.')));
   }
 }

@@ -10,7 +10,7 @@ import {
 import { SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
-import { abrirDocumentoCompras, imprimirSolicitudPedido } from '../../../../core/utils/imprimir-compras';
+import { descargarSolicitudPedidoPdf, verSolicitudPedidoPdf } from '../../../../core/utils/solicitud-pedido-pdf';
 
 @Component({
   selector: 'app-bandeja-solicitudes',
@@ -69,19 +69,14 @@ export class BandejaSolicitudes implements OnInit {
     return claseEstado(this.estados, estado);
   }
 
-  imprimir(id: number): void {
-    const ventana = abrirDocumentoCompras();
-    if (!ventana) {
-      this.error.set('Permite las ventanas emergentes para imprimir la solicitud.');
-      return;
-    }
-    ventana.document.write('<p>Cargando solicitud...</p>');
+  pdf(id: number, descargar = false): void {
+    const ventana = descargar ? null : window.open('', '_blank');
+    if (!descargar && !ventana) { this.error.set('Permite las ventanas emergentes para ver el PDF.'); return; }
+    if (ventana) ventana.document.body.textContent = 'Cargando solicitud...';
     this.servicio.obtener(id).subscribe({
-      next: solicitud => imprimirSolicitudPedido(solicitud, ventana),
-      error: err => {
-        ventana.close();
-        this.error.set(mensajeDeError(err, 'No se pudo cargar la solicitud para imprimir.'));
-      },
+      next: solicitud => void (descargar ? descargarSolicitudPedidoPdf(solicitud) : verSolicitudPedidoPdf(solicitud, ventana))
+        .catch(e => this.error.set(mensajeDeError(e, 'No se pudo generar el PDF.'))),
+      error: err => { ventana?.close(); this.error.set(mensajeDeError(err, 'No se pudo cargar la solicitud para el PDF.')); },
     });
   }
 }

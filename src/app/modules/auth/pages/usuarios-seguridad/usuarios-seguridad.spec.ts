@@ -31,11 +31,16 @@ describe('Administración de usuarios del ERP', () => {
     pagina.nuevo = { correo: 'auditor@mass.pe', contrasena: 'contraseña-segura', nombre: 'Ana', apellidos: 'Prueba', tipoDocumento: 'DNI', numeroDocumento: '90000003', roles: [] };
     pagina.crear();
     expect(crearUsuario).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.roles-modal')).toBeNull();
+    pagina.abrirRolesNuevo();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Roles del nuevo usuario');
     pagina.cambiarRol('AUDITOR', true);
     pagina.crear();
     fixture.detectChanges();
     expect(crearUsuario).toHaveBeenCalledWith(expect.objectContaining({ roles: ['AUDITOR'] }));
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('auditor@mass.pe');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.roles-modal')).toBeNull();
   });
 
   it('permite asignar el acceso general a una única cuenta de simulación', async () => {
@@ -53,6 +58,9 @@ describe('Administración de usuarios del ERP', () => {
     fixture.detectChanges();
     const pagina = fixture.componentInstance;
     pagina.editar(simulacion);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Roles a seleccionar');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('simulacion@mass.pe');
     expect(pagina.accesoGeneralDisponible(true)).toBe(true);
     pagina.seleccionarAccesoGeneral(true);
     expect(pagina.rolesEdicion()).toEqual(['ACCESO_GENERAL_PRUEBAS']);
