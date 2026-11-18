@@ -51,7 +51,8 @@
             <td class="num">{{ f.cantidadItems }}</td>
             <td><span [class]="'badge ' + clase(f.estado)">{{ etiqueta(f.estado) }}</span></td>
             <td>
-              <button type="button" class="accion" (click)="imprimir(f.id)">Imprimir / PDF</button>
+              <button type="button" class="accion" (click)="pdf(f.id)">Ver PDF</button>
+              <button type="button" class="accion" (click)="pdf(f.id, true)">Descargar PDF</button>
               @switch (f.estado) {
                 @case ('PENDIENTE_AUTORIZACION') {
                   <a class="accion" routerLink="/compras/solicitudes/autorizacion" [queryParams]="{ id: f.id }">Autorizar</a>

@@ -128,7 +128,8 @@
         Solicitud {{ s.numero }} {{ corrigiendo() ? 'reenviada' : 'registrada' }}. Estado: Pendiente de autorización.
         <a routerLink="/compras/solicitudes/bandeja">Ver bandeja</a>
       </div>
-      <button type="button" class="btn-registrar" (click)="imprimir(s)">Imprimir / guardar PDF</button>
+      <button type="button" class="btn-registrar" (click)="verPdf(s)">Ver PDF</button>
+      <button type="button" class="btn-registrar" (click)="descargarPdf(s)">Descargar PDF</button>
       <button type="button" class="btn-registrar" (click)="nueva()">Nueva solicitud</button>
     } @else {
       <button type="button" class="btn-registrar" [disabled]="!puedeEnviar()" (click)="enviar()">
