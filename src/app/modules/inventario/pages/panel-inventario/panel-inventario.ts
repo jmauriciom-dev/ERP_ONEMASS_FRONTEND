@@ -300,7 +300,7 @@ export class PanelInventario implements OnInit {
             const nroGuia = o.numeroOrdenIngreso || o.guiaRemision || o.guia || 'S/G';
 
             detalles.forEach((det: any, idx: number) => {
-              const skuProd = det.productoSku || det.sku || 'MASS-001';
+              const skuProd = det.productoSku || det.sku || '';
               const detalleId = det.ordenIngresoDetalleId || det.id || (idx + 1);
               mapeadas.push({
                 uidLinea: `${nroOc}_${skuProd}_${detalleId}_${idx}`,
