@@ -1,4 +1,4 @@
-<div class="contenedor-erp-mass">
+<div class="contenedor-erp-mass" (click)="menuToolbarAbierto = null">
 
     <!-- ========================================================================= -->
     <!-- BANNER HERO CORPORATIVO (ESTILO RECEPCIÓN DE MERCADERÍA - CEDI HUACHO)     -->
@@ -61,16 +61,49 @@
 
                 <!-- TRAZABILIDAD AUTOMÁTICA SIN REDIGITAR -->
                 <div class="caja-trazabilidad-mass">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <label style="margin: 0;">🔗 Jalar Documento Previo Aprobado (Orden de Compra de Dylan / Recepción Conforme de Jhonatan)</label>
-                        <span *ngIf="ordenesCompraDisponibles.length > 0"
-                                style="background: #DBEAFE; color: #1E40AF; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;">
-                            {{ ordenesCompraDisponibles.length }} ítem(s) pendientes de ubicar
-                        </span>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <label style="margin: 0;">🔗 Jalar Documento Previo Aprobado (Orden de Compra de Dylan / Recepción Conforme de Jhonatan)</label>
+                            <span *ngIf="ordenesCompraFiltradas.length > 0"
+                                  style="background: #DBEAFE; color: #1E40AF; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;">
+                                {{ ordenesCompraFiltradas.length }} ítem(s) pendientes de ubicar
+                            </span>
+                        </div>
+
+                        <div class="toolbar-tabla-mass" style="margin-bottom: 0;">
+                            <div class="toolbar-buscador-box" *ngIf="mostrarBuscadorTab[1]" (click)="$event.stopPropagation()">
+                                <input type="text" [(ngModel)]="busquedaTab1" [ngModelOptions]="{standalone: true}" placeholder="Buscar OC, SKU o producto...">
+                            </div>
+                            <div class="toolbar-iconos-grupo" (click)="$event.stopPropagation()">
+                                <button type="button" class="btn-icono-toolbar" [class.activo]="mostrarBuscadorTab[1]" (click)="toggleBuscadorTab(1)" title="Buscar OC / Producto">
+                                    🔍
+                                </button>
+                                <button type="button" class="btn-icono-toolbar" [class.activo]="menuToolbarAbierto === 'filtros-1'" (click)="toggleMenuToolbar('filtros-1', $event)" title="Filtrar OC pendientes">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
+                                    <span class="badge-filtro-activo" *ngIf="filtroZonaTab1 || busquedaTab1"></span>
+                                </button>
+
+                                <div class="popover-tabla-mass" *ngIf="menuToolbarAbierto === 'filtros-1'">
+                                    <div class="popover-header-mass">
+                                        <span>Filtros</span>
+                                        <button type="button" class="btn-reset-filtro" (click)="resetearFiltrosTab1()">RESTABLECER</button>
+                                    </div>
+                                    <div class="grupo-filtro-popover">
+                                        <label>Condición de Almacenamiento</label>
+                                        <select [(ngModel)]="filtroZonaTab1" [ngModelOptions]="{standalone: true}">
+                                            <option value="">Todos</option>
+                                            <option value="frio">❄️ Cámara de Frío</option>
+                                            <option value="seco">📦 Rack Seco / Góndola</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
+
                     <select class="input-mass" (change)="seleccionarOrdenCompraPrevia($event)" style="font-weight: 600;">
-                        <option value="">-- Seleccione una OC / Recepción pendiente para autocompletar sin redigitar --</option>
-                        <option *ngFor="let oc of ordenesCompraDisponibles; let idx = index" [value]="idx">
+                        <option value="">-- Seleccione una OC / Recepción pendiente ({{ ordenesCompraFiltradas.length }} disponibles) --</option>
+                        <option *ngFor="let oc of ordenesCompraFiltradas; let idx = index" [value]="idx">
                             {{ oc.ordenCompra }} {{ oc.etiquetaItem }}| Guía: {{ oc.guia }} | SKU: {{ oc.sku }} - {{ oc.producto }} ({{ oc.cantidad }} und. a S/ {{ oc.costoUnitario | number:'1.2-2' }})
                         </option>
                     </select>
@@ -194,62 +227,119 @@
                 </button>
             </div>
 
+            <!-- Toolbar estilo DataTable: Buscar + Mostrar Columnas + Filtros -->
+            <div class="toolbar-tabla-mass">
+                <div class="toolbar-buscador-box" *ngIf="mostrarBuscadorTab[2]" (click)="$event.stopPropagation()">
+                    <input type="text" [(ngModel)]="busquedaKardex" (ngModelChange)="paginaActualKardex = 1" placeholder="Buscar por SKU, documento, lote o producto...">
+                </div>
+
+                <div class="toolbar-iconos-grupo" (click)="$event.stopPropagation()">
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="mostrarBuscadorTab[2]" (click)="toggleBuscadorTab(2)" title="Buscar en Kardex">
+                        🔍
+                    </button>
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="menuToolbarAbierto === 'cols-2'" (click)="toggleMenuToolbar('cols-2', $event)" title="Mostrar / Ocultar Columnas">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h5V5h-5v13zm-6 0h5V5H4v13zM16 5v13h5V5h-5z"/></svg>
+                    </button>
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="menuToolbarAbierto === 'filtros-2'" (click)="toggleMenuToolbar('filtros-2', $event)" title="Filtros avanzados">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
+                        <span class="badge-filtro-activo" *ngIf="filtroSkuKardex || filtroTipoKardex || busquedaKardex"></span>
+                    </button>
+
+                    <!-- Popover Mostrar Columnas -->
+                    <div class="popover-tabla-mass" *ngIf="menuToolbarAbierto === 'cols-2'">
+                        <div class="popover-header-mass">
+                            <span>Mostrar Columnas</span>
+                            <button type="button" class="btn-reset-filtro" (click)="resetearColumnas(colsKardex)">TODAS</button>
+                        </div>
+                        <div class="lista-columnas-mass">
+                            <label class="check-col-item" *ngFor="let col of definicionColsKardex">
+                                <input type="checkbox" [(ngModel)]="colsKardex[col.key]">
+                                <span>{{ col.label }}</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Popover Filtros -->
+                    <div class="popover-tabla-mass" *ngIf="menuToolbarAbierto === 'filtros-2'">
+                        <div class="popover-header-mass">
+                            <span>Filtros</span>
+                            <button type="button" class="btn-reset-filtro" (click)="resetearFiltrosKardex()">RESTABLECER</button>
+                        </div>
+                        <div class="grupo-filtro-popover">
+                            <label>Tipo de Movimiento</label>
+                            <select [(ngModel)]="filtroTipoKardex" (ngModelChange)="paginaActualKardex = 1">
+                                <option value="">Todos</option>
+                                <option value="INGRESO">Ingreso por compra</option>
+                                <option value="SALIDA">Salida / Merma</option>
+                            </select>
+                        </div>
+                        <div class="grupo-filtro-popover">
+                            <label>Producto / SKU</label>
+                            <select [(ngModel)]="filtroSkuKardex" (ngModelChange)="paginaActualKardex = 1">
+                                <option value="">Todos</option>
+                                <option *ngFor="let prod of listaProductosSelect" [value]="prod.sku">{{ prod.sku }} - {{ prod.nombre }}</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="tabla-con-scroll">
                 <table class="tabla-grilla-mass">
                     <thead>
                         <tr>
-                            <th>FECHA</th>
-                            <th>DOC. REF. / LOTE</th>
-                            <th>PRODUCTO (SKU)</th>
-                            <th>MOVIMIENTO</th>
-                            <th class="num">SALDO INI. (CANT.)</th>
-                            <th class="num">SALDO INI. (S/)</th>
-                            <th class="num">CANT. MOV.</th>
-                            <th class="num">COSTO UNIT. (S/)</th>
-                            <th class="num">COSTO TOTAL (S/)</th>
-                            <th class="num">SALDO FIN. (CANT.)</th>
-                            <th class="num">SALDO FIN. (S/)</th>
-                            <th style="text-align: center;">ACCIÓN</th>
+                            <th *ngIf="colsKardex['fecha']">FECHA</th>
+                            <th *ngIf="colsKardex['docRef']">DOC. REF. / LOTE</th>
+                            <th *ngIf="colsKardex['producto']">PRODUCTO (SKU)</th>
+                            <th *ngIf="colsKardex['movimiento']">MOVIMIENTO</th>
+                            <th *ngIf="colsKardex['saldoIniCant']" class="num">SALDO INI. (CANT.)</th>
+                            <th *ngIf="colsKardex['saldoIniSoles']" class="num">SALDO INI. (S/)</th>
+                            <th *ngIf="colsKardex['cantMov']" class="num">CANT. MOV.</th>
+                            <th *ngIf="colsKardex['costoUnit']" class="num">COSTO UNIT. (S/)</th>
+                            <th *ngIf="colsKardex['costoTotal']" class="num">COSTO TOTAL (S/)</th>
+                            <th *ngIf="colsKardex['saldoFinCant']" class="num">SALDO FIN. (CANT.)</th>
+                            <th *ngIf="colsKardex['saldoFinSoles']" class="num">SALDO FIN. (S/)</th>
+                            <th *ngIf="colsKardex['accion']" style="text-align: center;">ACCIÓN</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr *ngFor="let item of kardexPaginado">
-                            <td>{{ item.fecha | date:'dd/MM/yyyy' }}</td>
-                            <td>
+                            <td *ngIf="colsKardex['fecha']">{{ item.fecha | date:'dd/MM/yyyy' }}</td>
+                            <td *ngIf="colsKardex['docRef']">
                                 <strong>{{ item.docRef }}</strong><br>
                                 <small style="color: #64748B;">Lote: {{ item.lote || 'S/L' }}</small>
                             </td>
-                            <td>
+                            <td *ngIf="colsKardex['producto']">
                                 <strong>{{ item.sku }}</strong><br>
                                 <small style="color: #475569;">{{ item.descripcion }}</small>
                             </td>
-                            <td>
+                            <td *ngIf="colsKardex['movimiento']">
                                 <span class="pill-estado" [ngClass]="item.tipo === 'INGRESO' ? 'pill-conforme' : 'pill-proceso'">
                                     {{ item.tipo === 'INGRESO' ? 'Ingreso por compra' : 'Salida' }}
                                 </span>
                             </td>
-                            <td class="num">{{ item.saldoInicialCant | number:'1.0-2' }}</td>
-                            <td class="num">S/ {{ item.saldoInicialSoles | number:'1.2-2' }}</td>
-                            <td class="num">
+                            <td *ngIf="colsKardex['saldoIniCant']" class="num">{{ item.saldoInicialCant | number:'1.0-2' }}</td>
+                            <td *ngIf="colsKardex['saldoIniSoles']" class="num">S/ {{ item.saldoInicialSoles | number:'1.2-2' }}</td>
+                            <td *ngIf="colsKardex['cantMov']" class="num">
                                 <strong [style.color]="item.tipo === 'INGRESO' ? '#16A34A' : '#DC2626'">
                                     {{ item.tipo === 'INGRESO' ? '+' : '-' }}{{ item.cantidadMovimiento | number:'1.0-2' }}
                                 </strong>
                             </td>
-                            <td class="num">
+                            <td *ngIf="colsKardex['costoUnit']" class="num">
                                 <strong>S/ {{ item.costoUnitario | number:'1.2-2' }}</strong>
                                 <small *ngIf="item.tipo === 'SALIDA'" style="display:block; font-size:10px; color:#64748B;">
                                     ({{ item.saldoInicialSoles | number:'1.2-2' }} / {{ item.saldoInicialCant }})
                                 </small>
                             </td>
-                            <td class="num">S/ {{ item.costoTotalMovimiento | number:'1.2-2' }}</td>
-                            <td class="num"><strong>{{ item.saldoFinalCant | number:'1.0-2' }}</strong></td>
-                            <td class="num">
+                            <td *ngIf="colsKardex['costoTotal']" class="num">S/ {{ item.costoTotalMovimiento | number:'1.2-2' }}</td>
+                            <td *ngIf="colsKardex['saldoFinCant']" class="num"><strong>{{ item.saldoFinalCant | number:'1.0-2' }}</strong></td>
+                            <td *ngIf="colsKardex['saldoFinSoles']" class="num">
                                 <strong>S/ {{ item.saldoFinalSoles | number:'1.2-2' }}</strong>
                                 <small style="display:block; font-size:10px; color:#3730A3; font-weight:600;">
                                     Prom: S/ {{ calcularCostoPromedioFila(item) | number:'1.2-2' }}
                                 </small>
                             </td>
-                            <td style="text-align: center; white-space: nowrap;">
+                            <td *ngIf="colsKardex['accion']" style="text-align: center; white-space: nowrap;">
                                 <div style="display: inline-flex; align-items: center; gap: 6px;">
                                     <button type="button"
                                             class="btn-accion-indigo"
@@ -345,7 +435,7 @@
         <div class="card-body-mass">
             <!-- BANNER AUTOMÁTICO DE ALERTA SANITARIA FEFO -->
             <div *ngIf="lotesEnAlertaRetiro.length > 0"
-                 style="background: #FEF2F2; border: 1px solid #F87171; border-left: 5px solid #DC2626; border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
+                    style="background: #FEF2F2; border: 1px solid #F87171; border-left: 5px solid #DC2626; border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <strong style="color: #991B1B; font-size: 13.5px;">
                         🚨 ALERTA SANITARIA FEFO: Se detectaron {{ lotesEnAlertaRetiro.length }} lote(s) vencidos o próximos a vencer que requieren retiro de estante
@@ -386,69 +476,138 @@
                 </div>
             </div>
 
+            <!-- Toolbar estilo DataTable: Buscar + Mostrar Columnas + Filtros -->
+            <div class="toolbar-tabla-mass">
+                <div class="toolbar-buscador-box" *ngIf="mostrarBuscadorTab[3]" (click)="$event.stopPropagation()">
+                    <input type="text" [(ngModel)]="busquedaMermas" (ngModelChange)="paginaActualMermas = 1" placeholder="Buscar por SKU, producto o lote...">
+                </div>
+
+                <div class="toolbar-iconos-grupo" (click)="$event.stopPropagation()">
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="mostrarBuscadorTab[3]" (click)="toggleBuscadorTab(3)" title="Buscar lote">
+                        🔍
+                    </button>
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="menuToolbarAbierto === 'cols-3'" (click)="toggleMenuToolbar('cols-3', $event)" title="Mostrar / Ocultar Columnas">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h5V5h-5v13zm-6 0h5V5H4v13zM16 5v13h5V5h-5z"/></svg>
+                    </button>
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="menuToolbarAbierto === 'filtros-3'" (click)="toggleMenuToolbar('filtros-3', $event)" title="Filtros de auditoría">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
+                        <span class="badge-filtro-activo" *ngIf="filtroZonaMermas || filtroFefoMermas || filtroEstadoMermas || busquedaMermas"></span>
+                    </button>
+
+                    <!-- Popover Mostrar Columnas -->
+                    <div class="popover-tabla-mass" *ngIf="menuToolbarAbierto === 'cols-3'">
+                        <div class="popover-header-mass">
+                            <span>Mostrar Columnas</span>
+                            <button type="button" class="btn-reset-filtro" (click)="resetearColumnas(colsMermas)">TODAS</button>
+                        </div>
+                        <div class="lista-columnas-mass">
+                            <label class="check-col-item" *ngFor="let col of definicionColsMermas">
+                                <input type="checkbox" [(ngModel)]="colsMermas[col.key]">
+                                <span>{{ col.label }}</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Popover Filtros -->
+                    <div class="popover-tabla-mass" *ngIf="menuToolbarAbierto === 'filtros-3'">
+                        <div class="popover-header-mass">
+                            <span>Filtros</span>
+                            <button type="button" class="btn-reset-filtro" (click)="resetearFiltrosMermas()">RESTABLECER</button>
+                        </div>
+                        <div class="grupo-filtro-popover">
+                            <label>Alerta Sanitaria FEFO</label>
+                            <select [(ngModel)]="filtroFefoMermas" (ngModelChange)="paginaActualMermas = 1">
+                                <option value="">Todos</option>
+                                <option value="VENCIDO">Vencido (Retiro inmediato)</option>
+                                <option value="POR_VENCER">Por vencer (&lt;= 7 días)</option>
+                                <option value="VIGENTE">Lote vigente</option>
+                            </select>
+                        </div>
+                        <div class="grupo-filtro-popover">
+                            <label>Zona de Almacenamiento</label>
+                            <select [(ngModel)]="filtroZonaMermas" (ngModelChange)="paginaActualMermas = 1">
+                                <option value="">Todos</option>
+                                <option value="frio">❄️ Cámara Frío</option>
+                                <option value="seco">📦 Rack Seco</option>
+                            </select>
+                        </div>
+                        <div class="grupo-filtro-popover">
+                            <label>Estado de Conciliación</label>
+                            <select [(ngModel)]="filtroEstadoMermas" (ngModelChange)="paginaActualMermas = 1">
+                                <option value="">Todos</option>
+                                <option value="PENDIENTE">Pendiente</option>
+                                <option value="CONFORME">Conforme (0)</option>
+                                <option value="FALTANTE">Faltante / Retiro (-)</option>
+                                <option value="SOBRANTE">Sobrante (+)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="tabla-con-scroll">
                 <table class="tabla-grilla-mass">
                     <thead>
                         <tr>
-                            <th>SKU / LOTE</th>
-                            <th>PRODUCTO</th>
-                            <th>UBICACIÓN / ALERTA FEFO</th>
-                            <th class="num">COSTO PROM. (S/)</th>
-                            <th class="num">STOCK LOTE</th>
-                            <th style="width: 155px;">CONTEO FÍSICO / RETIRO</th>
-                            <th>ESTADO</th>
-                            <th class="num">IMPACTO (S/)</th>
+                            <th *ngIf="colsMermas['skuLote']">SKU / LOTE</th>
+                            <th *ngIf="colsMermas['producto']">PRODUCTO</th>
+                            <th *ngIf="colsMermas['ubicacionFefo']">UBICACIÓN / ALERTA FEFO</th>
+                            <th *ngIf="colsMermas['costoProm']" class="num">COSTO PROM. (S/)</th>
+                            <th *ngIf="colsMermas['stockLote']" class="num">STOCK LOTE</th>
+                            <th *ngIf="colsMermas['conteo']" style="width: 155px;">CONTEO FÍSICO / RETIRO</th>
+                            <th *ngIf="colsMermas['estado']">ESTADO</th>
+                            <th *ngIf="colsMermas['impacto']" class="num">IMPACTO (S/)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr *ngFor="let item of mermasPaginadas; let i = index"
+                        <tr *ngFor="let item of mermasPaginadas"
                             [style.background]="item.estadoAlertaFEFO === 'VENCIDO' ? '#FFF5F5' : (item.estadoAlertaFEFO === 'POR_VENCER' ? '#FFFBEB' : '')">
-                            <td>
+                            <td *ngIf="colsMermas['skuLote']">
                                 <strong>{{ item.sku }}</strong><br>
                                 <small style="color: #64748B;">Lote: {{ item.lote || 'S/L' }}</small>
                             </td>
-                            <td><strong>{{ item.descripcion }}</strong></td>
-                            <td>
+                            <td *ngIf="colsMermas['producto']"><strong>{{ item.descripcion }}</strong></td>
+                            <td *ngIf="colsMermas['ubicacionFefo']">
                                 <span>{{ item.zona === 'frio' ? '❄️ Cámara Frío' : '📦 Rack Seco' }}</span> |
                                 <small><strong>Vence: {{ item.vencimiento | date:'dd/MM/yyyy' }}</strong></small><br>
                                 <span *ngIf="item.estadoAlertaFEFO === 'VENCIDO'"
-                                      style="display: inline-block; margin-top: 4px; background: #FEE2E2; color: #991B1B; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;">
+                                        style="display: inline-block; margin-top: 4px; background: #FEE2E2; color: #991B1B; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;">
                                     {{ item.accionSanitaria }}
                                 </span>
                                 <span *ngIf="item.estadoAlertaFEFO === 'POR_VENCER'"
-                                      style="display: inline-block; margin-top: 4px; background: #FEF3C7; color: #92400E; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;">
+                                        style="display: inline-block; margin-top: 4px; background: #FEF3C7; color: #92400E; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;">
                                     {{ item.accionSanitaria }}
                                 </span>
                                 <span *ngIf="item.estadoAlertaFEFO === 'VIGENTE'"
-                                      style="display: inline-block; margin-top: 4px; color: #16A34A; font-size: 11px; font-weight: 600;">
+                                        style="display: inline-block; margin-top: 4px; color: #16A34A; font-size: 11px; font-weight: 600;">
                                     {{ item.accionSanitaria }}
                                 </span>
                             </td>
-                            <td class="num">S/ {{ item.precio | number:'1.2-2' }}</td>
-                            <td class="num"><strong>{{ item.stockKardex }}</strong></td>
-                            <td>
+                            <td *ngIf="colsMermas['costoProm']" class="num">S/ {{ item.precio | number:'1.2-2' }}</td>
+                            <td *ngIf="colsMermas['stockLote']" class="num"><strong>{{ item.stockKardex }}</strong></td>
+                            <td *ngIf="colsMermas['conteo']">
                                 <input type="number"
-                                       class="input-mass"
-                                       style="padding: 6px 10px;"
-                                       [(ngModel)]="item.conteoFisico"
-                                       (input)="calcularDiferencia((paginaActualMermas - 1) * itemsPorPaginaMermas + i)"
-                                       min="0"
-                                       placeholder="Cant. física"
-                                       (keypress)="prevenirNegativos($event)">
+                                        class="input-mass"
+                                        style="padding: 6px 10px;"
+                                        [(ngModel)]="item.conteoFisico"
+                                        (input)="calcularDiferencia(obtenerIndiceRealAuditoria(item))"
+                                        min="0"
+                                        placeholder="Cant. física"
+                                        (keypress)="prevenirNegativos($event)">
                                 <button *ngIf="item.estadoAlertaFEFO === 'VENCIDO' || item.estadoAlertaFEFO === 'POR_VENCER'"
                                         type="button"
                                         class="btn-retirar-estante"
-                                        (click)="retirarLoteDeEstante((paginaActualMermas - 1) * itemsPorPaginaMermas + i)">
+                                        (click)="retirarLoteDeEstante(obtenerIndiceRealAuditoria(item))">
                                     🗑️ Retirar de Estante
                                 </button>
                             </td>
-                            <td>
+                            <td *ngIf="colsMermas['estado']">
                                 <span class="pill-estado"
-                                      [ngClass]="item.conteoFisico === null || item.conteoFisico === '' ? 'pill-neutral' : (item.diferencia === 0 ? 'pill-conforme' : (item.diferencia < 0 ? 'pill-peligro' : 'pill-proceso'))">
+                                        [ngClass]="item.conteoFisico === null || item.conteoFisico === '' ? 'pill-neutral' : (item.diferencia === 0 ? 'pill-conforme' : (item.diferencia < 0 ? 'pill-peligro' : 'pill-proceso'))">
                                     {{ item.conteoFisico === null || item.conteoFisico === '' ? 'Pendiente' : (item.diferencia === 0 ? 'Conforme (0)' : (item.diferencia > 0 ? 'Sobrante +' + item.diferencia : 'Retiro / Baja ' + item.diferencia)) }}
                                 </span>
                             </td>
-                            <td class="num">
+                            <td *ngIf="colsMermas['impacto']" class="num">
                                 <strong *ngIf="item.impacto < 0" style="color: #DC2626;">
                                     - S/ {{ item.impacto * -1 | number:'1.2-2' }}
                                 </strong>
@@ -468,7 +627,7 @@
 
                 <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                     <span style="color: #475569; font-weight: 500;">
-                        Mostrando {{ rangoInicioMermas }}–{{ rangoFinMermas }} de {{ auditoriaItems.length }} lotes auditados
+                        Mostrando {{ rangoInicioMermas }}–{{ rangoFinMermas }} de {{ auditoriaFiltrada.length }} lotes auditados
                     </span>
 
                     <div *ngIf="totalPaginasMermas > 1" style="display: inline-flex; align-items: center; gap: 4px;">
@@ -514,11 +673,11 @@
 
             <!-- Ventana Modal Corporativa Flotante de Regularización Contable de Mermas -->
             <div *ngIf="mostrarModuloMermas"
-                 (click)="mostrarModuloMermas = false"
-                 style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(3px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 16px;">
+                    (click)="mostrarModuloMermas = false"
+                    style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(3px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 16px;">
 
                 <div (click)="$event.stopPropagation()"
-                     style="background: #ffffff; width: 100%; max-width: 660px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); border: 1px solid #fecaca; font-family: 'Segoe UI', system-ui, sans-serif;">
+                        style="background: #ffffff; width: 100%; max-width: 660px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); border: 1px solid #fecaca; font-family: 'Segoe UI', system-ui, sans-serif;">
 
                     <!-- Cabecera Corporativa Roja / Azul Tiendas Mass -->
                     <div style="background: linear-gradient(135deg, #1e296b 0%, #991b1b 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
@@ -711,7 +870,7 @@
                 </div>
 
                 <div *ngIf="activoFijoForm.get('valorAdquisicion')?.value > 0"
-                     style="background: #EEF2FF; border: 1px solid #C7D2FE; border-radius: 6px; padding: 10px 14px; margin-top: 8px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: #312E81;">
+                        style="background: #EEF2FF; border: 1px solid #C7D2FE; border-radius: 6px; padding: 10px 14px; margin-top: 8px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: #312E81;">
                     <span><strong>📐 Cálculo NIC 16 (Línea Recta):</strong> Base Depreciable = <strong>S/ {{ baseDepreciablePreview | number:'1.2-2' }}</strong></span>
                     <span>Vida Útil = <strong>{{ vidaUtilMesesPreview }} meses</strong> ({{ tasaAnualPreview }}% anual)</span>
                     <span>Cuota Mensual Estimada = <strong style="color: #DC2626;">S/ {{ cuotaMensualPreview | number:'1.2-2' }} / mes</strong></span>
@@ -743,60 +902,119 @@
                 </div>
             </form>
 
+            <!-- Toolbar estilo DataTable: Buscar + Mostrar Columnas + Filtros -->
+            <div class="toolbar-tabla-mass">
+                <div class="toolbar-buscador-box" *ngIf="mostrarBuscadorTab[4]" (click)="$event.stopPropagation()">
+                    <input type="text" [(ngModel)]="busquedaActivos" (ngModelChange)="paginaActualActivos = 1" placeholder="Buscar por código, bien, marca, OC o custodio...">
+                </div>
+
+                <div class="toolbar-iconos-grupo" (click)="$event.stopPropagation()">
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="mostrarBuscadorTab[4]" (click)="toggleBuscadorTab(4)" title="Buscar activo fijo">
+                        🔍
+                    </button>
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="menuToolbarAbierto === 'cols-4'" (click)="toggleMenuToolbar('cols-4', $event)" title="Mostrar / Ocultar Columnas">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h5V5h-5v13zm-6 0h5V5H4v13zM16 5v13h5V5h-5z"/></svg>
+                    </button>
+                    <button type="button" class="btn-icono-toolbar" [class.activo]="menuToolbarAbierto === 'filtros-4'" (click)="toggleMenuToolbar('filtros-4', $event)" title="Filtrar activos fijos">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
+                        <span class="badge-filtro-activo" *ngIf="filtroEstadoActivos || filtroUbicacionActivos || busquedaActivos"></span>
+                    </button>
+
+                    <!-- Popover Mostrar Columnas -->
+                    <div class="popover-tabla-mass" *ngIf="menuToolbarAbierto === 'cols-4'">
+                        <div class="popover-header-mass">
+                            <span>Mostrar Columnas</span>
+                            <button type="button" class="btn-reset-filtro" (click)="resetearColumnas(colsActivos)">TODAS</button>
+                        </div>
+                        <div class="lista-columnas-mass">
+                            <label class="check-col-item" *ngFor="let col of definicionColsActivos">
+                                <input type="checkbox" [(ngModel)]="colsActivos[col.key]">
+                                <span>{{ col.label }}</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Popover Filtros -->
+                    <div class="popover-tabla-mass" *ngIf="menuToolbarAbierto === 'filtros-4'">
+                        <div class="popover-header-mass">
+                            <span>Filtros</span>
+                            <button type="button" class="btn-reset-filtro" (click)="resetearFiltrosActivos()">RESTABLECER</button>
+                        </div>
+                        <div class="grupo-filtro-popover">
+                            <label>Estado</label>
+                            <select [(ngModel)]="filtroEstadoActivos" (ngModelChange)="paginaActualActivos = 1">
+                                <option value="">Todos</option>
+                                <option value="PENDIENTE_CAPITALIZAR">PENDIENTE_CAPITALIZAR</option>
+                                <option value="ACTIVO">ACTIVO</option>
+                                <option value="DEPRECIADO_TOTAL">DEPRECIADO_TOTAL</option>
+                                <option value="DADO_DE_BAJA">DADO_DE_BAJA</option>
+                            </select>
+                        </div>
+                        <div class="grupo-filtro-popover">
+                            <label>Sede / Ubicación</label>
+                            <select [(ngModel)]="filtroUbicacionActivos" (ngModelChange)="paginaActualActivos = 1">
+                                <option value="">Todas</option>
+                                <option *ngFor="let ubi of listaUbicacionesActivo" [value]="ubi">{{ ubi }}</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Grilla de Activos Fijos (Paginada de 5 en 5) -->
             <div class="tabla-con-scroll">
                 <table class="tabla-grilla-mass">
                     <thead>
                         <tr>
-                            <th>CÓD. PATRIMONIAL</th>
-                            <th>ACTIVO FIJO / CLASE (TASA)</th>
-                            <th>DOC. ORIGEN</th>
-                            <th>UBICACIÓN Y CUSTODIO</th>
-                            <th class="num">VALOR ADQ. (S/)</th>
-                            <th class="num">CUOTA MENSUAL</th>
-                            <th class="num">DEPREC. ACUM. (S/)</th>
-                            <th class="num">VALOR NETO LIBROS</th>
-                            <th>ESTADO</th>
-                            <th style="text-align: center;">ACCIÓN</th>
+                            <th *ngIf="colsActivos['codigo']">CÓD. PATRIMONIAL</th>
+                            <th *ngIf="colsActivos['activo']">ACTIVO FIJO / CLASE (TASA)</th>
+                            <th *ngIf="colsActivos['docOrigen']">DOC. ORIGEN</th>
+                            <th *ngIf="colsActivos['ubicacion']">UBICACIÓN Y CUSTODIO</th>
+                            <th *ngIf="colsActivos['valorAdq']" class="num">VALOR ADQ. (S/)</th>
+                            <th *ngIf="colsActivos['cuota']" class="num">CUOTA MENSUAL</th>
+                            <th *ngIf="colsActivos['deprecAcum']" class="num">DEPREC. ACUM. (S/)</th>
+                            <th *ngIf="colsActivos['valorNeto']" class="num">VALOR NETO LIBROS</th>
+                            <th *ngIf="colsActivos['estado']">ESTADO</th>
+                            <th *ngIf="colsActivos['accion']" style="text-align: center;">ACCIÓN</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr *ngFor="let af of activosFijosPaginados">
-                            <td>
+                            <td *ngIf="colsActivos['codigo']">
                                 <strong>{{ af.codigoPatrimonial }}</strong><br>
                                 <small style="color: #64748B;">Alta: {{ af.fechaAdquisicion | date:'dd/MM/yyyy' }}</small>
                             </td>
-                            <td>
+                            <td *ngIf="colsActivos['activo']">
                                 <strong>{{ af.nombre }}</strong> ({{ af.marca }})<br>
                                 <small style="color: #64748B;">{{ af.claseActivo }} ({{ af.tasaAnual }}% anual)</small>
                             </td>
-                            <td><strong>{{ af.documentoOrigen }}</strong></td>
-                            <td>
+                            <td *ngIf="colsActivos['docOrigen']"><strong>{{ af.documentoOrigen }}</strong></td>
+                            <td *ngIf="colsActivos['ubicacion']">
                                 <strong>📍 {{ af.areaUbicacion }}</strong><br>
                                 <small>👤 {{ af.custodio }}</small>
                             </td>
-                            <td class="num">S/ {{ af.valorAdquisicion | number:'1.2-2' }}</td>
-                            <td class="num">
+                            <td *ngIf="colsActivos['valorAdq']" class="num">S/ {{ af.valorAdquisicion | number:'1.2-2' }}</td>
+                            <td *ngIf="colsActivos['cuota']" class="num">
                                 <strong style="color: #0F766E;">S/ {{ calcularCuotaMensualActivo(af) | number:'1.2-2' }}</strong>
                             </td>
-                            <td class="num" style="color: #DC2626;">
+                            <td *ngIf="colsActivos['deprecAcum']" class="num" style="color: #DC2626;">
                                 <strong>S/ {{ af.depreciacionAcumulada | number:'1.2-2' }}</strong>
                             </td>
-                            <td class="num">
+                            <td *ngIf="colsActivos['valorNeto']" class="num">
                                 <strong style="color: #3730A3;">S/ {{ af.valorNetoLibros | number:'1.2-2' }}</strong>
                             </td>
-                            <td>
+                            <td *ngIf="colsActivos['estado']">
                                 <span class="pill-estado"
-                                      [ngClass]="{
+                                        [ngClass]="{
                                         'pill-proceso': af.estado === 'PENDIENTE_CAPITALIZAR',
                                         'pill-conforme': af.estado === 'ACTIVO',
                                         'pill-neutral': af.estado === 'DEPRECIADO_TOTAL',
                                         'pill-peligro': af.estado === 'DADO_DE_BAJA'
-                                      }">
+                                        }">
                                     {{ af.estado }}
                                 </span>
                             </td>
-                            <td style="text-align: center;">
+                            <td *ngIf="colsActivos['accion']" style="text-align: center;">
                                 <div style="display: flex; gap: 4px; justify-content: center; flex-wrap: wrap;">
                                     <button *ngIf="af.estado === 'PENDIENTE_CAPITALIZAR'"
                                             class="btn-accion-indigo"
@@ -847,7 +1065,7 @@
 
                 <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                     <span style="color: #475569; font-weight: 500;">
-                        Mostrando {{ rangoInicioActivos }}–{{ rangoFinActivos }} de {{ listaActivosFijos.length }} bienes patrimoniales
+                        Mostrando {{ rangoInicioActivos }}–{{ rangoFinActivos }} de {{ activosFijosFiltrados.length }} bienes patrimoniales
                     </span>
 
                     <div *ngIf="totalPaginasActivos > 1" style="display: inline-flex; align-items: center; gap: 4px;">

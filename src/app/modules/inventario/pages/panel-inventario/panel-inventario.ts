@@ -43,6 +43,132 @@ export class PanelInventario implements OnInit {
   listaLotesSelect: { lote: string; sku: string; vencimiento: string }[] = [];
   filtroSkuKardex: string = '';
 
+  // =========================================================================
+  // TOOLBAR DE TABLAS: BUSCADOR, MOSTRAR COLUMNAS Y FILTROS (4 PESTAÑAS)
+  // =========================================================================
+  menuToolbarAbierto: string | null = null;
+  mostrarBuscadorTab: Record<number, boolean> = { 1: false, 2: false, 3: false, 4: false };
+
+  // Filtros Pestaña 1 (Órdenes de Compra pendientes)
+  busquedaTab1: string = '';
+  filtroZonaTab1: string = '';
+
+  // Filtros y Columnas Pestaña 2 (Kardex)
+  busquedaKardex: string = '';
+  filtroTipoKardex: string = '';
+  colsKardex: Record<string, boolean> = {
+    fecha: true, docRef: true, producto: true, movimiento: true,
+    saldoIniCant: true, saldoIniSoles: true, cantMov: true,
+    costoUnit: true, costoTotal: true, saldoFinCant: true,
+    saldoFinSoles: true, accion: true
+  };
+  readonly definicionColsKardex = [
+    { key: 'fecha', label: 'Fecha' },
+    { key: 'docRef', label: 'Doc. Ref. / Lote' },
+    { key: 'producto', label: 'Producto (SKU)' },
+    { key: 'movimiento', label: 'Movimiento' },
+    { key: 'saldoIniCant', label: 'Saldo Ini. (Cant.)' },
+    { key: 'saldoIniSoles', label: 'Saldo Ini. (S/)' },
+    { key: 'cantMov', label: 'Cant. Mov.' },
+    { key: 'costoUnit', label: 'Costo Unit. (S/)' },
+    { key: 'costoTotal', label: 'Costo Total (S/)' },
+    { key: 'saldoFinCant', label: 'Saldo Fin. (Cant.)' },
+    { key: 'saldoFinSoles', label: 'Saldo Fin. (S/)' },
+    { key: 'accion', label: 'Acción' }
+  ];
+
+  // Filtros y Columnas Pestaña 3 (Auditoría y Mermas)
+  busquedaMermas: string = '';
+  filtroZonaMermas: string = '';
+  filtroFefoMermas: string = '';
+  filtroEstadoMermas: string = '';
+  colsMermas: Record<string, boolean> = {
+    skuLote: true, producto: true, ubicacionFefo: true, costoProm: true,
+    stockLote: true, conteo: true, estado: true, impacto: true
+  };
+  readonly definicionColsMermas = [
+    { key: 'skuLote', label: 'SKU / Lote' },
+    { key: 'producto', label: 'Producto' },
+    { key: 'ubicacionFefo', label: 'Ubicación / Alerta FEFO' },
+    { key: 'costoProm', label: 'Costo Prom. (S/)' },
+    { key: 'stockLote', label: 'Stock Lote' },
+    { key: 'conteo', label: 'Conteo Físico / Retiro' },
+    { key: 'estado', label: 'Estado' },
+    { key: 'impacto', label: 'Impacto (S/)' }
+  ];
+
+  // Filtros y Columnas Pestaña 4 (Activos Fijos)
+  busquedaActivos: string = '';
+  filtroEstadoActivos: string = '';
+  filtroUbicacionActivos: string = '';
+  colsActivos: Record<string, boolean> = {
+    codigo: true, activo: true, docOrigen: true, ubicacion: true,
+    valorAdq: true, cuota: true, deprecAcum: true, valorNeto: true,
+    estado: true, accion: true
+  };
+  readonly definicionColsActivos = [
+    { key: 'codigo', label: 'Cód. Patrimonial' },
+    { key: 'activo', label: 'Activo Fijo / Clase' },
+    { key: 'docOrigen', label: 'Doc. Origen' },
+    { key: 'ubicacion', label: 'Ubicación y Custodio' },
+    { key: 'valorAdq', label: 'Valor Adq. (S/)' },
+    { key: 'cuota', label: 'Cuota Mensual' },
+    { key: 'deprecAcum', label: 'Deprec. Acum. (S/)' },
+    { key: 'valorNeto', label: 'Valor Neto Libros' },
+    { key: 'estado', label: 'Estado' },
+    { key: 'accion', label: 'Acción' }
+  ];
+
+  toggleMenuToolbar(clave: string, event?: Event): void {
+    event?.stopPropagation();
+    this.menuToolbarAbierto = this.menuToolbarAbierto === clave ? null : clave;
+  }
+
+  toggleBuscadorTab(tab: number): void {
+    this.mostrarBuscadorTab[tab] = !this.mostrarBuscadorTab[tab];
+    if (!this.mostrarBuscadorTab[tab]) {
+      if (tab === 1) this.busquedaTab1 = '';
+      if (tab === 2) { this.busquedaKardex = ''; this.paginaActualKardex = 1; }
+      if (tab === 3) { this.busquedaMermas = ''; this.paginaActualMermas = 1; }
+      if (tab === 4) { this.busquedaActivos = ''; this.paginaActualActivos = 1; }
+    }
+  }
+
+  resetearColumnas(cols: Record<string, boolean>): void {
+    Object.keys(cols).forEach(k => cols[k] = true);
+  }
+
+  resetearFiltrosTab1(): void {
+    this.busquedaTab1 = '';
+    this.filtroZonaTab1 = '';
+  }
+
+  resetearFiltrosKardex(): void {
+    this.busquedaKardex = '';
+    this.filtroSkuKardex = '';
+    this.filtroTipoKardex = '';
+    this.paginaActualKardex = 1;
+  }
+
+  resetearFiltrosMermas(): void {
+    this.busquedaMermas = '';
+    this.filtroZonaMermas = '';
+    this.filtroFefoMermas = '';
+    this.filtroEstadoMermas = '';
+    this.paginaActualMermas = 1;
+  }
+
+  resetearFiltrosActivos(): void {
+    this.busquedaActivos = '';
+    this.filtroEstadoActivos = '';
+    this.filtroUbicacionActivos = '';
+    this.paginaActualActivos = 1;
+  }
+
+  obtenerIndiceRealAuditoria(item: any): number {
+    return this.auditoriaItems.indexOf(item);
+  }
+
   mostrarModuloMermas: boolean = false;
   mermaSeleccionada: string = '';
   observacionesMerma: string = '';
@@ -105,8 +231,6 @@ export class PanelInventario implements OnInit {
   ngOnInit(): void {
     this.cargarProductos();
     this.cargarDocumentosPreviosBD();
-    this.cargarKardex();
-    this.cargarActivosFijos();
     this.actualizarPestana(this.router.url);
 
     this.router.events.subscribe((evento: any) => {
@@ -125,12 +249,16 @@ export class PanelInventario implements OnInit {
   actualizarPestana(url: string): void {
     if (url.includes('kardex')) {
       this.tabActivo = 2;
+      this.cargarKardex();
     } else if (url.includes('auditoria')) {
       this.tabActivo = 3;
+      this.cargarKardex();
     } else if (url.includes('activos')) {
       this.tabActivo = 4;
+      this.cargarActivosFijos();
     } else {
       this.tabActivo = 1;
+      this.cargarKardex();
     }
   }
 
@@ -160,7 +288,7 @@ export class PanelInventario implements OnInit {
     });
   }
 
- cargarDocumentosPreviosBD(): void {
+  cargarDocumentosPreviosBD(): void {
     this.inventarioService.listarOrdenesYRecepcionesBD().subscribe({
       next: (ordenes: any[]) => {
         if (ordenes && ordenes.length > 0) {
@@ -221,7 +349,7 @@ export class PanelInventario implements OnInit {
       return;
     }
 
-    const oc = this.ordenesCompraDisponibles[Number(index)];
+    const oc = this.ordenesCompraFiltradas[Number(index)];
     if (oc) {
       this.itemRecepcionSeleccionado = oc;
       this.ubicacionForm.patchValue({
@@ -237,10 +365,28 @@ export class PanelInventario implements OnInit {
   }
 
   get kardexFiltrado(): MovimientoKardex[] {
-    if (!this.filtroSkuKardex) {
-      return this.inventarioKardex;
-    }
-    return this.inventarioKardex.filter(k => k.sku === this.filtroSkuKardex);
+    const texto = (this.busquedaKardex || '').trim().toLowerCase();
+    return (this.inventarioKardex || []).filter(k => {
+      if (this.filtroSkuKardex && k.sku !== this.filtroSkuKardex) return false;
+      if (this.filtroTipoKardex && k.tipo !== this.filtroTipoKardex) return false;
+      if (texto) {
+        const combinado = `${k.docRef} ${k.lote} ${k.sku} ${k.descripcion} ${k.fecha}`.toLowerCase();
+        if (!combinado.includes(texto)) return false;
+      }
+      return true;
+    });
+  }
+
+  get ordenesCompraFiltradas(): any[] {
+    const texto = (this.busquedaTab1 || '').trim().toLowerCase();
+    return (this.ordenesCompraDisponibles || []).filter(oc => {
+      if (this.filtroZonaTab1 && oc.zona !== this.filtroZonaTab1) return false;
+      if (texto) {
+        const combinado = `${oc.ordenCompra} ${oc.guia} ${oc.sku} ${oc.producto}`.toLowerCase();
+        if (!combinado.includes(texto)) return false;
+      }
+      return true;
+    });
   }
 
   // Variables para la paginación del Kardex (10 registros por página)
@@ -282,13 +428,33 @@ export class PanelInventario implements OnInit {
   }
 
   // =========================================================================
-  // PAGINACIÓN TAB 3: AUDITORÍA FÍSICA Y CONTROL DE MERMAS (10 POR PÁGINA)
+  // PAGINACIÓN Y FILTROS TAB 3: AUDITORÍA FÍSICA Y CONTROL DE MERMAS (10 POR PÁGINA)
   // =========================================================================
   paginaActualMermas: number = 1;
   readonly itemsPorPaginaMermas: number = 10;
 
+  get auditoriaFiltrada(): any[] {
+    const texto = (this.busquedaMermas || '').trim().toLowerCase();
+    return (this.auditoriaItems || []).filter(item => {
+      if (this.filtroZonaMermas && item.zona !== this.filtroZonaMermas) return false;
+      if (this.filtroFefoMermas && item.estadoAlertaFEFO !== this.filtroFefoMermas) return false;
+      if (this.filtroEstadoMermas) {
+        const sinConteo = item.conteoFisico === null || item.conteoFisico === '';
+        if (this.filtroEstadoMermas === 'PENDIENTE' && !sinConteo) return false;
+        if (this.filtroEstadoMermas === 'CONFORME' && (sinConteo || item.diferencia !== 0)) return false;
+        if (this.filtroEstadoMermas === 'FALTANTE' && (sinConteo || !(item.diferencia < 0))) return false;
+        if (this.filtroEstadoMermas === 'SOBRANTE' && (sinConteo || !(item.diferencia > 0))) return false;
+      }
+      if (texto) {
+        const combinado = `${item.sku} ${item.lote} ${item.descripcion}`.toLowerCase();
+        if (!combinado.includes(texto)) return false;
+      }
+      return true;
+    });
+  }
+
   get mermasPaginadas(): any[] {
-    const lista = this.auditoriaItems || [];
+    const lista = this.auditoriaFiltrada;
     const totalPags = Math.max(1, Math.ceil(lista.length / this.itemsPorPaginaMermas));
     if (this.paginaActualMermas > totalPags) {
       this.paginaActualMermas = 1;
@@ -298,7 +464,7 @@ export class PanelInventario implements OnInit {
   }
 
   get totalPaginasMermas(): number {
-    return Math.max(1, Math.ceil((this.auditoriaItems?.length || 0) / this.itemsPorPaginaMermas));
+    return Math.max(1, Math.ceil(this.auditoriaFiltrada.length / this.itemsPorPaginaMermas));
   }
 
   get paginasMermasArray(): number[] {
@@ -306,12 +472,12 @@ export class PanelInventario implements OnInit {
   }
 
   get rangoInicioMermas(): number {
-    const total = this.auditoriaItems?.length || 0;
+    const total = this.auditoriaFiltrada.length;
     return total === 0 ? 0 : (this.paginaActualMermas - 1) * this.itemsPorPaginaMermas + 1;
   }
 
   get rangoFinMermas(): number {
-    return Math.min(this.paginaActualMermas * this.itemsPorPaginaMermas, this.auditoriaItems?.length || 0);
+    return Math.min(this.paginaActualMermas * this.itemsPorPaginaMermas, this.auditoriaFiltrada.length);
   }
 
   cambiarPaginaMermas(nuevaPagina: number): void {
@@ -321,13 +487,26 @@ export class PanelInventario implements OnInit {
   }
 
   // =========================================================================
-  // PAGINACIÓN TAB 4: CONTROL PATRIMONIAL Y ACTIVOS FIJOS (5 POR PÁGINA)
+  // PAGINACIÓN Y FILTROS TAB 4: CONTROL PATRIMONIAL Y ACTIVOS FIJOS (5 POR PÁGINA)
   // =========================================================================
   paginaActualActivos: number = 1;
   readonly itemsPorPaginaActivos: number = 5;
 
+  get activosFijosFiltrados(): ActivoFijo[] {
+    const texto = (this.busquedaActivos || '').trim().toLowerCase();
+    return (this.listaActivosFijos || []).filter(af => {
+      if (this.filtroEstadoActivos && af.estado !== this.filtroEstadoActivos) return false;
+      if (this.filtroUbicacionActivos && af.areaUbicacion !== this.filtroUbicacionActivos) return false;
+      if (texto) {
+        const combinado = `${af.codigoPatrimonial} ${af.nombre} ${af.marca} ${af.documentoOrigen} ${af.custodio} ${af.areaUbicacion}`.toLowerCase();
+        if (!combinado.includes(texto)) return false;
+      }
+      return true;
+    });
+  }
+
   get activosFijosPaginados(): any[] {
-    const lista = this.listaActivosFijos || [];
+    const lista = this.activosFijosFiltrados;
     const totalPags = Math.max(1, Math.ceil(lista.length / this.itemsPorPaginaActivos));
     if (this.paginaActualActivos > totalPags) {
       this.paginaActualActivos = 1;
@@ -337,7 +516,7 @@ export class PanelInventario implements OnInit {
   }
 
   get totalPaginasActivos(): number {
-    return Math.max(1, Math.ceil((this.listaActivosFijos?.length || 0) / this.itemsPorPaginaActivos));
+    return Math.max(1, Math.ceil(this.activosFijosFiltrados.length / this.itemsPorPaginaActivos));
   }
 
   get paginasActivosArray(): number[] {
@@ -345,12 +524,12 @@ export class PanelInventario implements OnInit {
   }
 
   get rangoInicioActivos(): number {
-    const total = this.listaActivosFijos?.length || 0;
+    const total = this.activosFijosFiltrados.length;
     return total === 0 ? 0 : (this.paginaActualActivos - 1) * this.itemsPorPaginaActivos + 1;
   }
 
   get rangoFinActivos(): number {
-    return Math.min(this.paginaActualActivos * this.itemsPorPaginaActivos, this.listaActivosFijos?.length || 0);
+    return Math.min(this.paginaActualActivos * this.itemsPorPaginaActivos, this.activosFijosFiltrados.length);
   }
 
   cambiarPaginaActivos(nuevaPagina: number): void {
