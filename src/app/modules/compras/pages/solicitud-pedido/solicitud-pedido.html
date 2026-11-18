@@ -1,140 +1,163 @@
 <div class="titulo">
-  <p class="miga">Compras › Solicitudes › Solicitud de pedido</p>
+  <p class="miga">{{ personal ? 'Mis solicitudes de pedido' : 'Compras › Solicitudes de pedido' }}</p>
   <div class="titulo-fila">
-    <h2>Solicitud de pedido</h2>
-    <span class="codigo">Proceso PO.01</span>
+    <div>
+      <h2>{{ corrigiendo() ? 'Corregir solicitud de pedido' : 'Solicitud de pedido' }}</h2>
+      <p class="descripcion">Registra lo que necesita tu área para enviarlo a autorización.</p>
+    </div>
+    <a class="btn-secundario" [routerLink]="rutaBandeja">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i> {{ personal ? 'Mis solicitudes' : 'Ver bandeja' }}
+    </a>
   </div>
-  <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Registrar solicitud de pedido · Corregir solicitud</p>
 </div>
 
 @if (corrigiendo() && !enviada() && original(); as o) {
-  <div class="mensaje aviso arriba">
-    La solicitud {{ o.numero }} fue rechazada por jefatura: «{{ o.motivoRechazo }}». Corrígela y reenvíala.
+  <div class="mensaje aviso" role="status">
+    <strong>{{ o.numero }} requiere una corrección</strong>
+    <p>Motivo de rechazo de jefatura</p>
+    <p>{{ o.motivoRechazo }}</p>
+    <span>Actualiza los datos y vuelve a enviarla para su revisión.</span>
   </div>
 }
-
 @if (error()) {
-  <div class="mensaje error arriba">{{ error() }}</div>
+  <div class="mensaje error" role="alert">{{ error() }}</div>
+}
+@if (enviada(); as s) {
+  <div class="mensaje exito" role="status">
+    <i class="bi bi-check-circle" aria-hidden="true"></i>
+    <div>
+      <strong>Solicitud {{ s.numero }} {{ corrigiendo() ? 'reenviada' : 'registrada' }}</strong>
+      <p>Está pendiente de autorización de jefatura. Puedes consultar su avance en la bandeja.</p>
+    </div>
+  </div>
 }
 
 <div class="layout">
-  <!-- Cabecera y detalle -->
-  <div class="form">
-    <h3>Cabecera</h3>
+  <fieldset class="form" [disabled]="enviando() || enviada() !== null">
+    <legend class="solo-lectores">Datos de la solicitud de pedido</legend>
+    <section class="seccion">
+      <h3>¿Qué necesitas solicitar?</h3>
+      <div class="tipos" role="group" aria-label="Tipo de solicitud">
+        <button type="button" [class.activo]="tipo() === 'MATERIAL'" [attr.aria-pressed]="tipo() === 'MATERIAL'" (click)="cambiarTipo('MATERIAL')">
+          <i class="bi bi-box-seam" aria-hidden="true"></i>
+          <span>Material<small>Productos e insumos</small></span>
+          @if (tipo() === 'MATERIAL') { <i class="bi bi-check-circle-fill seleccion" aria-hidden="true"></i> }
+        </button>
+        <button type="button" [class.activo]="tipo() === 'SERVICIO'" [attr.aria-pressed]="tipo() === 'SERVICIO'" (click)="cambiarTipo('SERVICIO')">
+          <i class="bi bi-tools" aria-hidden="true"></i>
+          <span>Servicio<small>Mantenimiento u otro trabajo</small></span>
+          @if (tipo() === 'SERVICIO') { <i class="bi bi-check-circle-fill seleccion" aria-hidden="true"></i> }
+        </button>
+        <button type="button" [class.activo]="tipo() === 'ACTIVO'" [attr.aria-pressed]="tipo() === 'ACTIVO'" (click)="cambiarTipo('ACTIVO')">
+          <i class="bi bi-pc-display" aria-hidden="true"></i>
+          <span>Activo fijo<small>Equipos y bienes duraderos</small></span>
+          @if (tipo() === 'ACTIVO') { <i class="bi bi-check-circle-fill seleccion" aria-hidden="true"></i> }
+        </button>
+      </div>
+      <p class="ayuda">Cada solicitud reúne ítems de un mismo tipo. Al cambiar el tipo se vacía la lista que estás preparando.</p>
+    </section>
 
-    <div class="tipos">
-      <button type="button" [class.activo]="tipo() === 'MATERIAL'" (click)="cambiarTipo('MATERIAL')">
-        Material
-        <small>Productos e insumos del catálogo de materiales</small>
-      </button>
-      <button type="button" [class.activo]="tipo() === 'SERVICIO'" (click)="cambiarTipo('SERVICIO')">
-        Servicio
-        <small>Catálogo de servicios</small>
-      </button>
-      <button type="button" [class.activo]="tipo() === 'ACTIVO'" (click)="cambiarTipo('ACTIVO')">
-        Activo fijo
-        <small>Bienes capitalizables del catálogo</small>
-      </button>
-    </div>
-
-    <div class="fila-campos">
-      <label class="campo">
-        <span>Área solicitante</span>
-        <select [ngModel]="area()" (ngModelChange)="area.set($event)">
-          <option value="">Selecciona un área...</option>
-          @for (a of areas; track a) {
-            <option [value]="a">{{ a }}</option>
-          }
-        </select>
+    <section class="seccion">
+      <h3>Datos del área</h3>
+      <div class="fila-campos">
+        <label class="campo">
+          <span>Área solicitante <span class="obligatorio" aria-hidden="true">*</span></span>
+          <select required [ngModel]="area()" (ngModelChange)="area.set($event)">
+            <option value="">Selecciona tu área</option>
+            @for (a of areas; track a) { <option [value]="a">{{ a }}</option> }
+          </select>
+        </label>
+        <label class="campo fecha">
+          <span>Fecha de registro</span>
+          <input type="text" [value]="fecha" readonly />
+        </label>
+      </div>
+      <label class="campo observacion">
+        <span>Motivo u observaciones <small>Opcional</small></span>
+        <textarea rows="3" maxlength="500" placeholder="Por ejemplo, mantenimiento preventivo del camión PROT-002." [ngModel]="observacion()" (ngModelChange)="observacion.set($event)"></textarea>
       </label>
-      <label class="campo">
-        <span>Fecha</span>
-        <input type="text" [value]="fecha" readonly />
-      </label>
-    </div>
+    </section>
 
-    <label class="campo">
-      <span>Observación (opcional)</span>
-      <textarea rows="2" placeholder="Detalle adicional para jefatura..." [ngModel]="observacion()" (ngModelChange)="observacion.set($event)"></textarea>
-    </label>
-
-    <h3 class="sub">Detalle</h3>
-    @if (tipo() === 'SERVICIO') {
+    <section class="seccion">
+      <div class="seccion-titulo">
+        <h3>{{ tipo() === 'SERVICIO' ? 'Servicios solicitados' : tipo() === 'ACTIVO' ? 'Activos solicitados' : 'Materiales solicitados' }}</h3>
+        <span class="contador">{{ lineas().length }} ítems</span>
+      </div>
+      @if (tipo() === 'SERVICIO' && !personal) {
+        <details class="nuevo-servicio">
+          <summary>Registrar un servicio en el catálogo</summary>
+          <div class="agregar">
+            <label class="campo"><span>Código</span><input maxlength="30" [ngModel]="nuevoServicioCodigo()" (ngModelChange)="nuevoServicioCodigo.set($event)" /></label>
+            <label class="campo"><span>Nombre</span><input maxlength="200" [ngModel]="nuevoServicioNombre()" (ngModelChange)="nuevoServicioNombre.set($event)" /></label>
+            <button type="button" class="btn-secundario" (click)="crearServicio()">Registrar servicio</button>
+          </div>
+        </details>
+      }
       <div class="agregar">
-        <label class="campo"><span>Código de nuevo servicio</span><input [ngModel]="nuevoServicioCodigo()" (ngModelChange)="nuevoServicioCodigo.set($event)" /></label>
-        <label class="campo"><span>Nombre de nuevo servicio</span><input [ngModel]="nuevoServicioNombre()" (ngModelChange)="nuevoServicioNombre.set($event)" /></label>
-        <button type="button" class="btn-primario" (click)="crearServicio()">Registrar servicio</button>
+        <label class="campo">
+          <span>{{ tipo() === 'SERVICIO' ? 'Servicio del catálogo' : tipo() === 'ACTIVO' ? 'Activo del catálogo' : 'Producto del catálogo' }}</span>
+          <select [ngModel]="itemSel()" (ngModelChange)="itemSel.set($event)">
+            <option value="">{{ cargandoCatalogo() && tipo() !== 'SERVICIO' ? 'Cargando catálogo…' : 'Selecciona un ítem' }}</option>
+            @for (c of itemsCatalogo(); track c.valor) { <option [value]="c.valor">{{ c.texto }}</option> }
+          </select>
+        </label>
+        <label class="campo cantidad">
+          <span>Cantidad</span>
+          <input type="number" min="0.0001" step="any" placeholder="0" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)" />
+        </label>
+        <button type="button" class="btn-primario" [disabled]="!puedeAgregar()" (click)="agregar()">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar
+        </button>
       </div>
-    }
-    <div class="agregar">
-      <label class="campo">
-        <span>{{ tipo() === 'SERVICIO' ? 'Servicio (catálogo)' : tipo() === 'ACTIVO' ? 'Activo (catálogo)' : 'Material (catálogo)' }}</span>
-        <select [ngModel]="itemSel()" (ngModelChange)="itemSel.set($event)">
-          <option value="">{{ cargandoCatalogo() && tipo() !== 'SERVICIO' ? 'Cargando catálogo...' : 'Selecciona...' }}</option>
-          @for (c of itemsCatalogo(); track c.valor) {
-            <option [value]="c.valor">{{ c.texto }}</option>
-          }
-        </select>
-      </label>
-      <label class="campo">
-        <span>Cantidad</span>
-        <input type="number" min="1" placeholder="0" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)" />
-      </label>
-      <button type="button" class="btn-primario" [disabled]="!puedeAgregar()" (click)="agregar()">Agregar</button>
-    </div>
+      @if (lineas().length > 0) {
+        <div class="tabla-contenedor">
+          <table class="tabla">
+            <thead><tr><th>Código</th><th>Descripción</th><th>Unidad</th><th class="num">Cantidad</th><th><span class="solo-lectores">Acciones</span></th></tr></thead>
+            <tbody>
+              @for (l of lineas(); track l.clave) {
+                <tr>
+                  <td class="sku">{{ l.sku || '—' }}</td><td>{{ l.descripcion }}</td><td>{{ l.unidad }}</td><td class="num">{{ l.cantidad }}</td>
+                  <td class="num"><button type="button" class="quitar" [attr.aria-label]="'Quitar ' + l.descripcion" (click)="quitar(l.clave)"><i class="bi bi-trash" aria-hidden="true"></i> Quitar</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="vacio"><i class="bi bi-inbox" aria-hidden="true"></i><strong>Agrega el primer ítem</strong><span>Selecciona lo que necesitas e indica la cantidad.</span></div>
+      }
+    </section>
+  </fieldset>
 
-    @if (lineas().length > 0) {
-      <table class="tabla">
-        <thead>
-          <tr>
-            <th>Código</th>
-            <th>Descripción</th>
-            <th>Unidad</th>
-            <th class="num">Cantidad</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (l of lineas(); track l.clave) {
-            <tr>
-              <td>{{ l.sku || '—' }}</td>
-              <td>{{ l.descripcion }}</td>
-              <td>{{ l.unidad }}</td>
-              <td class="num">{{ l.cantidad }}</td>
-              <td class="num">
-                <button type="button" class="quitar" (click)="quitar(l.clave)">Quitar</button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    } @else {
-      <p class="vacio">Aún no agregaste ítems a la solicitud.</p>
-    }
-  </div>
-
-  <!-- Resumen -->
   <aside class="panel">
-    <h3>Resumen</h3>
-    <div class="linea"><span>Código</span><strong>{{ enviada()?.numero ?? original()?.numero ?? 'Se asigna al registrar' }}</strong></div>
-    <div class="linea"><span>Tipo</span><strong>{{ tipo() === 'MATERIAL' ? 'Material' : tipo() === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</strong></div>
-    <div class="linea"><span>Área</span><strong>{{ area() || '—' }}</strong></div>
-    <div class="linea"><span>Ítems</span><strong>{{ lineas().length }}</strong></div>
-    <div class="linea"><span>Unidades totales</span><strong>{{ totalUnidades() }}</strong></div>
-    <div class="linea"><span>Autorización de jefatura</span><strong>{{ enviada() ? 'Pendiente' : '—' }}</strong></div>
-
+    <h3>{{ enviada() ? 'Solicitud enviada' : 'Revisión y envío' }}</h3>
+    <dl class="resumen">
+      <div><dt>Número</dt><dd>{{ enviada()?.numero ?? original()?.numero ?? 'Se asigna al enviar' }}</dd></div>
+      <div><dt>Área</dt><dd>{{ area() || 'Por seleccionar' }}</dd></div>
+      <div><dt>Tipo</dt><dd>{{ tipo() === 'MATERIAL' ? 'Material' : tipo() === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</dd></div>
+      <div><dt>Ítems</dt><dd>{{ lineas().length }}</dd></div>
+    </dl>
     @if (enviada(); as s) {
-      <div class="mensaje exito">
-        Solicitud {{ s.numero }} {{ corrigiendo() ? 'reenviada' : 'registrada' }}. Estado: Pendiente de autorización.
-        <a routerLink="/compras/solicitudes/bandeja">Ver bandeja</a>
+      <span class="estado"><i class="bi bi-clock" aria-hidden="true"></i> Pendiente de autorización</span>
+      <a class="btn-primario ancho" routerLink="/seguimiento-pedido" [queryParams]="{ numero: s.numero }">Ver seguimiento</a>
+      <div class="acciones-pdf">
+        <button type="button" class="btn-secundario" (click)="verPdf(s)">Ver PDF</button>
+        <button type="button" class="btn-secundario" (click)="descargarPdf(s)">Descargar PDF</button>
       </div>
-      <button type="button" class="btn-registrar" (click)="verPdf(s)">Ver PDF</button>
-      <button type="button" class="btn-registrar" (click)="descargarPdf(s)">Descargar PDF</button>
-      <button type="button" class="btn-registrar" (click)="nueva()">Nueva solicitud</button>
+      <button type="button" class="btn-secundario ancho" (click)="nueva()">Crear otra solicitud</button>
     } @else {
+      @if (!area() || !lineas().length) {
+        <p class="ayuda">Para enviar, selecciona tu área y agrega al menos un ítem.</p>
+      }
       <button type="button" class="btn-registrar" [disabled]="!puedeEnviar()" (click)="enviar()">
-        {{ enviando() ? 'Guardando...' : corrigiendo() ? 'Reenviar solicitud' : 'Enviar a autorización' }}
+        {{ enviando() ? 'Enviando…' : corrigiendo() ? 'Reenviar a autorización' : 'Enviar solicitud' }}
       </button>
+      <p class="ayuda">La solicitud quedará pendiente de revisión por jefatura.</p>
     }
+    <div class="siguiente">
+      <h4>¿Qué ocurre después?</h4>
+      <p><i class="bi bi-person-check" aria-hidden="true"></i><span><strong>Jefatura revisa</strong>Aprueba la necesidad o solicita una corrección.</span></p>
+      <p><i class="bi bi-bag-check" aria-hidden="true"></i><span><strong>Compras continúa</strong>Gestiona cotizaciones y la orden de compra tras la aprobación.</span></p>
+    </div>
   </aside>
 </div>

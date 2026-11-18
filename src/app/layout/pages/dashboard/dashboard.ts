@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Header } from "../../components/header/header";
 import { AuthService } from '../../../core/services/auth';
@@ -15,7 +15,7 @@ interface ModuloERP {
 }
 
 @Component({
-  imports: [CommonModule, FormsModule, Header],
+  imports: [CommonModule, FormsModule, Header, RouterLink],
   selector: 'app-dashboard',
   styleUrl: './dashboard.css',
   templateUrl: './dashboard.html',

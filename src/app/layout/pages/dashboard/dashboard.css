@@ -164,3 +164,4 @@
     transition: none;
   }
 }
+.dashboard__seguimiento { color: var(--color-identidad02); text-decoration: none; border: 1px solid var(--borde); background: white; border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; }

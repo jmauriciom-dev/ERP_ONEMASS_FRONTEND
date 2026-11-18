@@ -1,91 +1,78 @@
 <div class="titulo">
-  <p class="miga">Compras › Solicitudes › Autorización de solicitudes</p>
+  <p class="miga">Compras › Solicitudes de pedido › Autorización</p>
   <div class="titulo-fila">
-    <h2>Autorización de solicitudes</h2>
-    <span class="codigo">Proceso PO.01</span>
+    <div><h2>Autorización de solicitudes</h2><p class="descripcion">Revisa la necesidad del área y registra tu decisión.</p></div>
+    <a class="btn-secundario" routerLink="/compras/solicitudes/bandeja"><i class="bi bi-arrow-left" aria-hidden="true"></i> Ver bandeja</a>
   </div>
-  <p class="bpmn"><strong>Diagrama 1 · Actividades:</strong> Autorizar solicitud · decisión «¿Solicitud aprobada?»</p>
 </div>
 
-@if (error()) {
-  <div class="mensaje error arriba">{{ error() }}</div>
-}
+@if (error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
 
 <div class="layout-lista">
-  <!-- Lista -->
-  <div class="tarjeta">
-    <h3>Por autorizar</h3>
-    @if (cargando()) {
-      <p class="vacio">Cargando...</p>
-    } @else {
-      @for (s of pendientes(); track s.id) {
-        <button type="button" class="check" [class.activo]="seleccionadaId() === s.id" (click)="seleccionar(s.id)">
-          <span class="dato">
-            <strong>{{ s.numero }}</strong>
-            <small>{{ s.areaSolicitante }} · {{ s.cantidadItems }} ítems</small>
-          </span>
-        </button>
-      } @empty {
-        <p class="vacio">No hay solicitudes pendientes de autorización.</p>
+  <section class="lista" aria-label="Solicitudes pendientes">
+    <div class="lista-cabecera">
+      <h3>Por autorizar <span>{{ pendientes().length }}</span></h3>
+      <button type="button" class="icono" aria-label="Actualizar pendientes" [disabled]="cargando() || procesando()" (click)="cargarPendientes()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+    </div>
+    <label class="buscador">
+      <i class="bi bi-search" aria-hidden="true"></i><span class="solo-lectores">Buscar por código o área</span>
+      <input type="search" placeholder="Código o área…" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
+    </label>
+    <div class="pendientes">
+      @if (cargando()) { <p class="vacio" role="status">Cargando solicitudes…</p> }
+      @else {
+        @for (s of visibles(); track s.id) {
+          <button type="button" class="pedido" [class.activo]="seleccionadaId() === s.id" [attr.aria-pressed]="seleccionadaId() === s.id" [disabled]="procesando()" (click)="seleccionar(s.id)">
+            <span><strong>{{ s.numero }}</strong><small>{{ s.areaSolicitante }}</small><small>{{ s.fechaSolicitud | date:'dd/MM/yyyy' }} · {{ s.cantidadItems }} ítems</small></span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+        } @empty { <p class="vacio">{{ pendientes().length ? 'No hay coincidencias con tu búsqueda.' : 'Todas las solicitudes pendientes han sido atendidas.' }}</p> }
       }
-    }
-  </div>
+    </div>
+  </section>
 
-  <!-- Detalle y decisión -->
-  <div class="form">
-    @if (cargandoDetalle()) {
-      <p class="vacio">Cargando solicitud...</p>
-    } @else if (detalle(); as s) {
-      <h3>Solicitud {{ s.numero }}</h3>
-      <div class="datos">
-        <div><span>Área solicitante</span><strong>{{ s.areaSolicitante }}</strong></div>
-        <div><span>Tipo</span><strong>{{ s.tipo === 'MATERIAL' ? 'Material' : 'Servicio' }}</strong></div>
-        <div><span>Fecha</span><strong>{{ s.fechaSolicitud | date: 'dd/MM/yyyy' }}</strong></div>
+  <section class="detalle" aria-label="Revisión y decisión">
+    @if (cargandoDetalle()) { <p class="vacio" role="status">Cargando solicitud…</p> }
+    @else if (detalle(); as s) {
+      <div class="detalle-cabecera">
+        <div><span class="eyebrow">Solicitud de pedido</span><h3>{{ s.numero }}</h3></div>
+        <a class="btn-secundario" routerLink="/seguimiento-pedido" [queryParams]="{ numero: s.numero }"><i class="bi bi-diagram-3" aria-hidden="true"></i> Seguimiento</a>
       </div>
+      <dl class="datos">
+        <div><dt>Área solicitante</dt><dd>{{ s.areaSolicitante }}</dd></div>
+        <div><dt>Tipo</dt><dd>{{ s.tipo === 'MATERIAL' ? 'Material' : s.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</dd></div>
+        <div><dt>Fecha de registro</dt><dd>{{ s.fechaSolicitud | date:'dd/MM/yyyy' }}</dd></div>
+      </dl>
+      @if (s.observacion) { <div class="observacion"><strong>Motivo u observaciones del área</strong><p>{{ s.observacion }}</p></div> }
 
-      @if (s.observacion) {
-        <p class="vacio">Observación del área: {{ s.observacion }}</p>
-      }
-
-      <table class="tabla">
-        <thead>
-          <tr><th>Descripción</th><th>Unidad</th><th class="num">Cantidad</th></tr>
-        </thead>
-        <tbody>
-          @for (i of s.detalles; track i.id) {
-            <tr>
-              <td>{{ i.descripcion }}</td>
-              <td>{{ i.unidad }}</td>
-              <td class="num">{{ i.cantidad }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <h4>Ítems solicitados</h4>
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead><tr><th>Descripción</th><th>Unidad</th><th class="num">Cantidad</th></tr></thead>
+          <tbody>
+            @for (i of s.detalles; track i.id) {
+              <tr><td>{{ i.descripcion }}@if (i.productoSku) { <span class="secundario">{{ i.productoSku }}</span> }</td><td>{{ i.unidad }}</td><td class="num">{{ i.cantidad }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
 
       @if (resultado(); as r) {
         @if (r.estado === 'APROBADA') {
-          <div class="mensaje exito">
-            Solicitud aprobada. Pasa a Consolidar solicitudes.
-            <a routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: r.id }">Ir a consolidación</a>
-          </div>
+          <div class="mensaje exito" role="status"><strong><i class="bi bi-check-circle" aria-hidden="true"></i> Solicitud aprobada</strong><p>El área de Compras puede continuar con la consolidación y las cotizaciones.</p><a routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: r.id }">Ir a consolidación <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
         } @else {
-          <div class="mensaje error">
-            Solicitud rechazada: «{{ r.motivoRechazo }}». Se devuelve al área para corregirla.
-          </div>
+          <div class="mensaje error" role="status"><strong>Solicitud rechazada</strong><p>{{ r.motivoRechazo }}</p><p>El área solicitante podrá corregirla y reenviarla.</p></div>
         }
-      } @else {
-        <h3 class="sub">¿Solicitud aprobada?</h3>
-        <label class="campo">
-          <span>Motivo (obligatorio si rechazas, mínimo 10 caracteres)</span>
-          <textarea rows="3" placeholder="Indica por qué se rechaza..." [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea>
-        </label>
-        <div class="acciones">
-          <button type="button" class="btn-primario" [disabled]="procesando()" (click)="aprobar()">Aprobar</button>
-          <button type="button" class="btn-peligro" [disabled]="!puedeRechazar()" (click)="rechazar()">Rechazar</button>
+      } @else if (s.estado === 'PENDIENTE_AUTORIZACION') {
+        <div class="decision">
+          <h4>Decisión de jefatura</h4>
+          <p>Aprueba para continuar con Compras o indica el motivo de rechazo para que el área corrija su pedido.</p>
+          <label class="campo"><span>Motivo de rechazo</span><textarea rows="3" maxlength="500" placeholder="Describe qué debe corregir el área solicitante…" [disabled]="procesando()" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea><small>Obligatorio para rechazar. Mínimo 10 caracteres.</small></label>
+          <div class="acciones"><button type="button" class="btn-primario" [disabled]="procesando()" (click)="aprobar()"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ procesando() ? 'Guardando decisión…' : 'Aprobar solicitud' }}</button><button type="button" class="btn-peligro" [disabled]="!puedeRechazar()" (click)="rechazar()">Rechazar solicitud</button></div>
         </div>
-      }
+      } @else { <p class="mensaje aviso">Esta solicitud ya tiene una decisión registrada. Consulta su seguimiento para ver el estado actual.</p> }
     } @else {
-      <p class="vacio">Selecciona una solicitud de la lista para revisarla.</p>
+      <div class="sin-seleccion"><i class="bi bi-clipboard-check" aria-hidden="true"></i><h3>Selecciona una solicitud</h3><p>Revisa el área, los ítems y la justificación antes de decidir.</p></div>
     }
-  </div>
+  </section>
 </div>

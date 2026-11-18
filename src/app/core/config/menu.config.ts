@@ -36,7 +36,7 @@ export const MENU: AppMenu[] = [
         nombre: 'Solicitudes',
         opciones: [
           { nombre: 'Bandeja de solicitudes', ruta: '/compras/solicitudes/bandeja' },
-          { nombre: 'Nueva solicitud', ruta: '/compras/solicitudes/nueva' },
+          { nombre: 'Solicitud de pedido', ruta: '/compras/solicitudes/nueva' },
           { nombre: 'Autorización', ruta: '/compras/solicitudes/autorizacion' },
         ],
       },

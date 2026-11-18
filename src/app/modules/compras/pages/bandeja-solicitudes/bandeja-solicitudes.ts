@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 
 import {
   claseEstado,
@@ -11,29 +12,59 @@ import { SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 import { descargarSolicitudPedidoPdf, verSolicitudPedidoPdf } from '../../../../core/utils/solicitud-pedido-pdf';
+import { SOLICITUDES_PERSONALES } from '../../../../core/config/solicitudes.config';
 
 @Component({
   selector: 'app-bandeja-solicitudes',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, FormsModule],
   templateUrl: './bandeja-solicitudes.html',
   styleUrl: './bandeja-solicitudes.css',
 })
 export class BandejaSolicitudes implements OnInit {
+  readonly personal = inject(SOLICITUDES_PERSONALES);
+  readonly rutaNueva = this.personal ? '/solicitudes-compra/nueva' : '/compras/solicitudes/nueva';
   private readonly servicio = inject(SolicitudPedidoService);
 
   readonly estados = ESTADOS_SOLICITUD;
   readonly filtros = [{ valor: 'TODAS', etiqueta: 'Todas', clase: '' }, ...ESTADOS_SOLICITUD];
 
   filtro = signal('TODAS');
+  busqueda = signal('');
+  pagina = signal(1);
+  readonly porPagina = 8;
   solicitudes = signal<SolicitudPedidoLista[]>([]);
   cargando = signal(true);
   error = signal<string | null>(null);
 
+  coincidencias = computed(() => {
+    const texto = this.busqueda().trim().toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return this.solicitudes().filter(s =>
+      `${s.numero} ${s.areaSolicitante} ${s.tipo}`.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(texto)
+    );
+  });
+
   filas = computed(() =>
     this.filtro() === 'TODAS'
-      ? this.solicitudes()
-      : this.solicitudes().filter((s) => s.estado === this.filtro())
+      ? this.coincidencias()
+      : this.coincidencias().filter((s) => s.estado === this.filtro())
   );
+  totalPaginas = computed(() => Math.max(1, Math.ceil(this.filas().length / this.porPagina)));
+  paginaActual = computed(() => Math.min(this.pagina(), this.totalPaginas()));
+  filasPagina = computed(() => this.filas().slice(
+    (this.paginaActual() - 1) * this.porPagina, this.paginaActual() * this.porPagina
+  ));
+  desde = computed(() => this.filas().length ? (this.paginaActual() - 1) * this.porPagina + 1 : 0);
+  hasta = computed(() => Math.min(this.paginaActual() * this.porPagina, this.filas().length));
+
+  buscar(texto: string): void {
+    this.busqueda.set(texto);
+    this.pagina.set(1);
+  }
+
+  filtrar(estado: string): void {
+    this.filtro.set(estado);
+    this.pagina.set(1);
+  }
 
   ngOnInit(): void {
     this.cargar();
@@ -57,8 +88,8 @@ export class BandejaSolicitudes implements OnInit {
 
   cantidad(valor: string): number {
     return valor === 'TODAS'
-      ? this.solicitudes().length
-      : this.solicitudes().filter((s) => s.estado === valor).length;
+      ? this.coincidencias().length
+      : this.coincidencias().filter((s) => s.estado === valor).length;
   }
 
   etiqueta(estado: string): string {

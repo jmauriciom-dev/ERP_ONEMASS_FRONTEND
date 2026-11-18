@@ -1,0 +1,46 @@
+<div class="titulo">
+  <p class="miga">Solicitudes de pedido › Seguimiento por código</p>
+  <h2>Seguimiento de pedido</h2>
+  <p>Consulta el estado actual y los documentos relacionados con el número de solicitud.</p>
+</div>
+<form class="consulta" (ngSubmit)="consultar()">
+  <label for="numero-pedido">Número de solicitud</label>
+  <div>
+    <input id="numero-pedido" name="numero" required maxlength="30" [(ngModel)]="numero" placeholder="Ej. SP-2026-0001" [disabled]="cargando()" autocomplete="off" />
+    <button type="submit" [disabled]="!numero.trim() || cargando()"><i class="bi bi-search" aria-hidden="true"></i> {{ cargando() ? 'Consultando…' : 'Consultar pedido' }}</button>
+  </div>
+</form>
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+@if (datos(); as d) {
+  <section class="resultado" aria-label="Resultado del seguimiento">
+    <div class="resultado-cabecera">
+      <div><h3>{{ d.solicitud.numero }}</h3><p>{{ d.solicitud.areaSolicitante }} · {{ d.solicitud.tipo === 'MATERIAL' ? 'Material' : d.solicitud.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</p></div>
+      <span class="badge">{{ estado(d.solicitud.estado) }}</span>
+    </div>
+    <div class="recorrido">
+      <article>
+        <div class="icono"><i class="bi bi-clipboard-check" aria-hidden="true"></i></div>
+        <h4>Solicitud y autorización</h4>
+        <strong>{{ d.solicitud.numero }}</strong>
+        <p>Registrada el {{ d.solicitud.fechaSolicitud | date:'dd/MM/yyyy' }}</p>
+        <span class="estado">{{ estado(d.solicitud.estado) }}</span>
+        @if (d.solicitud.fechaDecision) { <p>Última decisión de jefatura<br />{{ d.solicitud.fechaDecision | date:'dd/MM/yyyy HH:mm' }}</p> }
+      </article>
+      <article>
+        <div class="icono"><i class="bi bi-journal-text" aria-hidden="true"></i></div>
+        <h4>Cotización</h4>
+        @for (c of d.cotizaciones; track c.numero) {
+          <div class="documento"><strong>{{ c.numero }}</strong><p>{{ c.fechaSolicitud | date:'dd/MM/yyyy' }}</p><span class="estado">{{ estado(c.estado) }}</span></div>
+        } @empty { <p>Sin solicitud de cotización vinculada.</p> }
+      </article>
+      <article>
+        <div class="icono"><i class="bi bi-bag-check" aria-hidden="true"></i></div>
+        <h4>Orden de compra</h4>
+        @for (o of d.ordenes; track o.numero) {
+          <div class="documento"><strong>{{ o.numero }}</strong><p>{{ o.fechaEmision | date:'dd/MM/yyyy' }}</p><span class="estado">{{ estado(o.estado) }}</span></div>
+        } @empty { <p>Sin orden de compra vinculada.</p> }
+      </article>
+    </div>
+  </section>
+}
+<a class="volver" routerLink="/dashboard"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver al inicio</a>

@@ -1,85 +1,95 @@
 <div class="titulo">
-  <p class="miga">Compras › Solicitudes › Bandeja de solicitudes</p>
+  <p class="miga">{{ personal ? 'Solicitudes de pedido › Mis solicitudes' : 'Compras › Solicitudes de pedido' }}</p>
   <div class="titulo-fila">
-    <h2>Bandeja de solicitudes</h2>
-    <span class="codigo">Proceso PO.01</span>
+    <div>
+      <h2>{{ personal ? 'Mis solicitudes de pedido' : 'Bandeja de solicitudes' }}</h2>
+      <p class="descripcion">{{ personal ? 'Consulta el avance de tus pedidos y sus documentos.' : 'Revisa los pedidos de las áreas y continúa con su atención.' }}</p>
+    </div>
+    <div class="cabecera-acciones">
+      <button type="button" class="btn-secundario" [disabled]="cargando()" (click)="cargar()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</button>
+      <a class="btn-primario" [routerLink]="rutaNueva"><i class="bi bi-plus-lg" aria-hidden="true"></i> Solicitud de pedido</a>
+    </div>
   </div>
-  <p class="bpmn"><strong>Diagrama 1 · Punto de entrada:</strong> estado de cada solicitud de pedido y acceso a la siguiente actividad.</p>
 </div>
 
-<div class="barra">
-  <div class="filtros">
+<section class="tarjeta" aria-label="Solicitudes de pedido">
+  <div class="herramientas">
+    <label class="buscador">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <span class="solo-lectores">Buscar por código, área o tipo</span>
+      <input type="search" placeholder="Buscar por código, área o tipo…" [ngModel]="busqueda()" (ngModelChange)="buscar($event)" />
+    </label>
+    <a class="consulta" routerLink="/seguimiento-pedido"><i class="bi bi-diagram-3" aria-hidden="true"></i> Consultar seguimiento por código</a>
+  </div>
+  <nav class="filtros" aria-label="Filtrar solicitudes por estado">
     @for (e of filtros; track e.valor) {
-      <button type="button" [class.activo]="filtro() === e.valor" (click)="filtro.set(e.valor)">
+      <button type="button" [class.activo]="filtro() === e.valor" [attr.aria-pressed]="filtro() === e.valor" (click)="filtrar(e.valor)">
         {{ e.etiqueta }} <span>{{ cantidad(e.valor) }}</span>
       </button>
     }
-  </div>
-  <a class="btn-primario" routerLink="/compras/solicitudes/nueva">Nueva solicitud</a>
-</div>
+  </nav>
 
-@if (error()) {
-  <div class="mensaje error arriba">
-    {{ error() }}
-    <a href="javascript:void(0)" (click)="cargar()">Reintentar</a>
-  </div>
-}
+  @if (error()) {
+    <div class="mensaje error" role="alert"><span>{{ error() }}</span><button type="button" class="btn-secundario" (click)="cargar()">Reintentar</button></div>
+  }
 
-<div class="tarjeta">
-  <table class="tabla">
-    <thead>
-      <tr>
-        <th>Código</th>
-        <th>Fecha</th>
-        <th>Área solicitante</th>
-        <th>Tipo</th>
-        <th class="num">Ítems</th>
-        <th>Estado</th>
-        <th>Acción</th>
-      </tr>
-    </thead>
-    <tbody>
-      @if (cargando()) {
-        <tr><td colspan="7" class="vacio">Cargando solicitudes...</td></tr>
-      } @else {
-        @for (f of filas(); track f.id) {
-          <tr>
-            <td><strong>{{ f.numero }}</strong></td>
-            <td>{{ f.fechaSolicitud | date: 'dd/MM/yyyy' }}</td>
-            <td>{{ f.areaSolicitante }}</td>
-            <td>{{ f.tipo === 'MATERIAL' ? 'Material' : f.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</td>
-            <td class="num">{{ f.cantidadItems }}</td>
-            <td><span [class]="'badge ' + clase(f.estado)">{{ etiqueta(f.estado) }}</span></td>
-            <td>
-              <button type="button" class="accion" (click)="pdf(f.id)">Ver PDF</button>
-              <button type="button" class="accion" (click)="pdf(f.id, true)">Descargar PDF</button>
-              @switch (f.estado) {
-                @case ('PENDIENTE_AUTORIZACION') {
-                  <a class="accion" routerLink="/compras/solicitudes/autorizacion" [queryParams]="{ id: f.id }">Autorizar</a>
-                }
-                @case ('RECHAZADA') {
-                  <a class="accion" routerLink="/compras/solicitudes/nueva" [queryParams]="{ corregir: f.id }">Corregir</a>
-                }
-                @case ('APROBADA') {
-                  <a class="accion" routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: f.id }">Consolidar</a>
-                }
-                @case ('EN_COTIZACION') {
-                  @if (f.solicitudCotizacionId) {
-                    <a class="accion" routerLink="/compras/cotizaciones/registro" [queryParams]="{ id: f.solicitudCotizacionId }">Ver cotización</a>
+  <div class="tabla-contenedor" [attr.aria-busy]="cargando()">
+    <table class="tabla">
+      <thead><tr><th>Solicitud</th><th>Área solicitante</th><th>Tipo de pedido</th><th>Estado</th><th>Documentos y gestión</th></tr></thead>
+      <tbody>
+        @if (cargando()) {
+          <tr><td colspan="5" class="vacio" role="status">Cargando solicitudes…</td></tr>
+        } @else {
+          @for (f of filasPagina(); track f.id) {
+            <tr>
+              <td>
+                <a class="codigo-solicitud" routerLink="/seguimiento-pedido" [queryParams]="{ numero: f.numero }">{{ f.numero }} <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+                <span class="secundario">{{ f.fechaSolicitud | date: 'dd/MM/yyyy' }}</span>
+              </td>
+              <td><span class="area"><i class="bi bi-building" aria-hidden="true"></i> {{ f.areaSolicitante }}</span></td>
+              <td>{{ f.tipo === 'MATERIAL' ? 'Material' : f.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}<span class="secundario">{{ f.cantidadItems }} ítems</span></td>
+              <td><span [class]="'badge ' + clase(f.estado)">{{ etiqueta(f.estado) }}</span></td>
+              <td>
+                <div class="acciones">
+                  <div class="pdf">
+                    <button type="button" class="icono" [attr.aria-label]="'Ver PDF de ' + f.numero" title="Ver PDF" (click)="pdf(f.id)"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></button>
+                    <button type="button" class="icono" [attr.aria-label]="'Descargar PDF de ' + f.numero" title="Descargar PDF" (click)="pdf(f.id, true)"><i class="bi bi-download" aria-hidden="true"></i></button>
+                  </div>
+                  @if (personal) {
+                    @if (f.estado === 'RECHAZADA') {
+                      <a class="accion" [routerLink]="rutaNueva" [queryParams]="{ corregir: f.id }">Corregir <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                    }
+                  } @else {
+                    @switch (f.estado) {
+                      @case ('PENDIENTE_AUTORIZACION') { <a class="accion" routerLink="/compras/solicitudes/autorizacion" [queryParams]="{ id: f.id }">Revisar <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                      @case ('RECHAZADA') { <a class="accion" [routerLink]="rutaNueva" [queryParams]="{ corregir: f.id }">Corregir <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                      @case ('APROBADA') { <a class="accion" routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: f.id }">Consolidar <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                      @case ('EN_COTIZACION') {
+                        @if (f.solicitudCotizacionId) { <a class="accion" routerLink="/compras/cotizaciones/registro" [queryParams]="{ id: f.solicitudCotizacionId }">Cotización <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                      }
+                      @default {
+                        @if (f.ordenCompraId) { <a class="accion" routerLink="/compras/ordenes/emision" [queryParams]="{ ordenId: f.ordenCompraId }">Ver orden <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                      }
+                    }
                   }
-                }
-                @default {
-                  @if (f.ordenCompraId) {
-                    <a class="accion" routerLink="/compras/ordenes/emision" [queryParams]="{ ordenId: f.ordenCompraId }">Ver orden</a>
-                  }
-                }
-              }
-            </td>
-          </tr>
-        } @empty {
-          <tr><td colspan="7" class="vacio">No hay solicitudes con este estado.</td></tr>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5"><div class="vacio"><i class="bi bi-inbox" aria-hidden="true"></i><strong>{{ solicitudes().length ? 'No hay coincidencias' : 'Aún no hay solicitudes' }}</strong><span>{{ solicitudes().length ? 'Prueba otro código, área o estado.' : 'Registra una solicitud de pedido para iniciar su atención.' }}</span></div></td></tr>
+          }
         }
-      }
-    </tbody>
-  </table>
-</div>
+      </tbody>
+    </table>
+  </div>
+  @if (!cargando() && filas().length) {
+    <div class="paginacion">
+      <span>Mostrando {{ desde() }}–{{ hasta() }} de {{ filas().length }} solicitudes</span>
+      <div>
+        <button type="button" class="pagina" aria-label="Página anterior" [disabled]="paginaActual() === 1" (click)="pagina.set(paginaActual() - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        <span>Página {{ paginaActual() }} de {{ totalPaginas() }}</span>
+        <button type="button" class="pagina" aria-label="Página siguiente" [disabled]="paginaActual() === totalPaginas()" (click)="pagina.set(paginaActual() + 1)"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  }
+</section>
