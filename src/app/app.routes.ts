@@ -205,7 +205,7 @@ export const routes: Routes = [
       {
         path: 'maestros/productos',
         loadComponent: () =>
-          import('./layout/pages/pantalla-base/pantalla-base').then((m) => m.PantallaBase),
+          import('./modules/compras/pages/maestro-productos/maestro-productos').then((m) => m.MaestroProductos),
       },
       {
         path: 'maestros/series',

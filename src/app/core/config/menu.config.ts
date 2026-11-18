@@ -56,6 +56,7 @@ export const MENU: AppMenu[] = [
         nombre: 'Datos maestros',
         opciones: [
           { nombre: 'Proveedores', ruta: '/compras/proveedores' },
+          { nombre: 'Productos y servicios', ruta: '/compras/maestros/productos' },
         ],
       },
     ],
