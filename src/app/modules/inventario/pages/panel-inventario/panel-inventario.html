@@ -45,7 +45,7 @@
             <div class="kpis-franja-mass">
                 <div class="kpi-item-mass">
                     <span>ESTADO DE RECEPCIÓN</span>
-                    <strong>Mercadería Verificada contra OC (Jhonatan)</strong>
+                    <strong>Mercadería Verificada contra OC (Recepción Almacén)</strong>
                 </div>
                 <div class="kpi-item-mass">
                     <span>ALMACÉN DESTINO</span>
@@ -63,7 +63,7 @@
                 <div class="caja-trazabilidad-mass">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <label style="margin: 0;">🔗 Jalar Documento Previo Aprobado (Orden de Compra de Dylan / Recepción Conforme de Jhonatan)</label>
+                            <label style="margin: 0;">🔗 Jalar Documento Previo Aprobado (Orden de Compra / Recepción Conforme)</label>
                             <span *ngIf="ordenesCompraFiltradas.length > 0"
                                   style="background: #DBEAFE; color: #1E40AF; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;">
                                 {{ ordenesCompraFiltradas.length }} ítem(s) pendientes de ubicar
@@ -107,6 +107,50 @@
                             {{ oc.ordenCompra }} {{ oc.etiquetaItem }}| Guía: {{ oc.guia }} | SKU: {{ oc.sku }} - {{ oc.producto }} ({{ oc.cantidad }} und. a S/ {{ oc.costoUnitario | number:'1.2-2' }})
                         </option>
                     </select>
+
+                    <!-- BOTÓN Y REGISTRO HISTÓRICO DE OC COMPLETADAS -->
+                    <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                        <small style="color: #64748B;">
+                            Las órdenes cuyos ítems ya fueron ubicados en el Kardex se retiran automáticamente de este selector.
+                        </small>
+                        <button type="button"
+                                class="btn-actualizar-grilla"
+                                style="padding: 4px 12px; font-size: 12px;"
+                                (click)="mostrarHistorialOC = !mostrarHistorialOC">
+                            📋 {{ mostrarHistorialOC ? 'Ocultar' : 'Ver' }} Registro de OC Completadas ({{ ordenesCompraCompletadas.length }})
+                        </button>
+                    </div>
+
+                    <div *ngIf="mostrarHistorialOC" style="margin-top: 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden;">
+                        <div style="background: #f1f5f9; padding: 8px 12px; font-size: 12px; font-weight: 700; color: #1e296b; border-bottom: 1px solid #cbd5e1;">
+                            ✅ Registro Histórico de Órdenes de Compra ya Ubicadas en Kardex
+                        </div>
+                        <div *ngIf="ordenesCompraCompletadas.length === 0" style="padding: 12px; font-size: 12.5px; color: #64748B; text-align: center;">
+                            Aún no hay órdenes de compra completadas en la base de datos.
+                        </div>
+                        <table *ngIf="ordenesCompraCompletadas.length > 0" class="tabla-grilla-mass" style="margin: 0;">
+                            <thead>
+                                <tr>
+                                    <th>N° OC</th>
+                                    <th>GUÍA</th>
+                                    <th>PRODUCTO (SKU)</th>
+                                    <th class="num">CANT. UBICADA</th>
+                                    <th>FECHA KARDEX</th>
+                                    <th>ESTADO</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let comp of ordenesCompraCompletadas">
+                                    <td><strong>{{ comp.ordenCompra }}</strong></td>
+                                    <td>{{ comp.guia }}</td>
+                                    <td><strong>{{ comp.sku }}</strong> - {{ comp.producto }}</td>
+                                    <td class="num"><strong>{{ comp.cantidad }} und.</strong></td>
+                                    <td>{{ comp.fechaIngresoKardex | date:'dd/MM/yyyy' }}</td>
+                                    <td><span class="pill-estado pill-conforme">Completada</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <!-- N° ORDEN DE COMPRA Y SKU COMO SELECTORES -->
@@ -201,19 +245,112 @@
         <div class="card-header-mass">
             <span class="titulo-header">Bandeja de Kardex Valorizado (Método Costo Promedio Ponderado - NIC 2)</span>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button class="btn-blanco-header" (click)="imprimirParteIngresoPDF()">
+                <button type="button" class="btn-blanco-header" (click)="cambiarTab(5)">
+                    📦 Stock por Almacén / Reposición
+                </button>
+                <button type="button" class="btn-blanco-header" (click)="imprimirParteIngresoPDF()">
                     📄 PDF Parte de Ingreso
                 </button>
-                <button class="btn-blanco-header" (click)="imprimirParteSalidaPDF()">
+                <button type="button" class="btn-blanco-header" (click)="imprimirParteSalidaPDF()">
                     📄 PDF Vale de Salida
                 </button>
-                <button class="btn-amarillo-mass" (click)="imprimirKardexValorizadoPDF()">
+                <button type="button" class="btn-amarillo-mass" (click)="imprimirKardexValorizadoPDF()">
                     🖨️ Exportar Formato 13.1 SUNAT (PDF)
                 </button>
             </div>
         </div>
 
         <div class="card-body-mass">
+            <!-- ALERTA AUTOMÁTICA DE STOCK BAJO (REPOSICIÓN) -->
+            <div *ngIf="productosStockBajo.length > 0"
+                 style="background: #FFFBEB; border: 1px solid #F59E0B; border-left: 5px solid #D97706; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div style="font-size: 13px; color: #92400E;">
+                    <strong>⚠️ ALERTA DE STOCK BAJO:</strong>
+                    Hay <strong>{{ productosStockBajo.length }} producto(s)</strong> con stock igual o menor a <strong>{{ stockMinimoAlerta }} unidades</strong> que requieren solicitud de reposición.
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button"
+                            class="btn-actualizar-grilla"
+                            style="padding: 7px 12px; font-size: 12.5px;"
+                            (click)="mostrarModalStockBajo = true">
+                        👁️ Ver Resumen
+                    </button>
+                    <button type="button"
+                            class="btn-accion-indigo"
+                            style="background: #D97706; padding: 7px 14px; font-size: 12.5px;"
+                            (click)="cambiarTab(5); soloStockBajo = true">
+                        📦 Ir a Reposición de Stock →
+                    </button>
+                </div>
+            </div>
+
+            <!-- VENTANA MODAL CORPORATIVA DE ALERTA DE STOCK BAJO -->
+            <div *ngIf="mostrarModalStockBajo"
+                 (click)="mostrarModalStockBajo = false"
+                 style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(3px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 16px;">
+                <div (click)="$event.stopPropagation()"
+                     style="background: #ffffff; width: 100%; max-width: 640px; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); border: 1px solid #fde68a;">
+                    <div style="background: linear-gradient(135deg, #1e296b 0%, #b45309 100%); color: #ffffff; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
+                                TIENDAS MASS • CONTROL DE REPOSICIÓN (PO.03)
+                            </div>
+                            <h3 style="margin: 4px 0 0; font-size: 16.5px; font-weight: 700;">
+                                🚨 Productos con Stock Crítico / Bajo (&lt;= {{ stockMinimoAlerta }} und.)
+                            </h3>
+                        </div>
+                        <button type="button"
+                                (click)="mostrarModalStockBajo = false"
+                                style="background: rgba(255,255,255,0.18); color: #ffffff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-weight: bold;">
+                            ✕
+                        </button>
+                    </div>
+
+                    <div style="padding: 20px; max-height: 360px; overflow-y: auto;">
+                        <p style="margin: 0 0 12px; font-size: 13px; color: #475569;">
+                            Los siguientes productos han alcanzado el punto de reposición en almacén. Se recomienda generar una <strong>Solicitud de Reposición</strong> al Centro de Distribución (CEDI):
+                        </p>
+                        <table class="tabla-grilla-mass">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>PRODUCTO</th>
+                                    <th class="num">STOCK ACTUAL</th>
+                                    <th class="num">SUGERIDO PEDIR</th>
+                                    <th>ESTADO</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let prod of productosStockBajo">
+                                    <td><strong>{{ prod.sku }}</strong></td>
+                                    <td>{{ prod.descripcion }}</td>
+                                    <td class="num">
+                                        <strong [style.color]="prod.stockActual === 0 ? '#DC2626' : '#D97706'">
+                                            {{ prod.stockActual }} und.
+                                        </strong>
+                                    </td>
+                                    <td class="num"><strong style="color: #1e296b;">+{{ prod.sugeridoPedir }} und.</strong></td>
+                                    <td>
+                                        <span class="pill-estado" [ngClass]="prod.stockActual === 0 ? 'pill-peligro' : 'pill-proceso'">
+                                            {{ prod.stockActual === 0 ? 'Agotado' : 'Stock Bajo' }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div style="background: #f8fafc; padding: 14px 22px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px;">
+                        <button type="button" class="btn-actualizar-grilla" (click)="mostrarModalStockBajo = false">
+                            Cerrar
+                        </button>
+                        <button type="button" class="btn-primario-mass" (click)="mostrarModalStockBajo = false; cambiarTab(5); soloStockBajo = true">
+                            Ir a Bandeja de Reposición →
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Barra de filtro y actualización idéntica a Recepción de Mercadería -->
             <div class="barra-busqueda-mass">
                 <select class="input-busqueda-mass" [(ngModel)]="filtroSkuKardex" (ngModelChange)="paginaActualKardex = 1">
@@ -303,6 +440,11 @@
                         </tr>
                     </thead>
                     <tbody>
+                        <tr *ngIf="cargandoKardex">
+                            <td colspan="12" style="text-align: center; padding: 24px; color: #475569; font-weight: 600;">
+                                ⏳ Cargando movimientos de Kardex desde Azure SQL...
+                            </td>
+                        </tr>
                         <tr *ngFor="let item of kardexPaginado">
                             <td *ngIf="colsKardex['fecha']">{{ item.fecha | date:'dd/MM/yyyy' }}</td>
                             <td *ngIf="colsKardex['docRef']">
@@ -315,7 +457,7 @@
                             </td>
                             <td *ngIf="colsKardex['movimiento']">
                                 <span class="pill-estado" [ngClass]="item.tipo === 'INGRESO' ? 'pill-conforme' : 'pill-proceso'">
-                                    {{ item.tipo === 'INGRESO' ? 'Ingreso por compra' : 'Salida' }}
+                                    {{ item.tipo === 'INGRESO' ? 'Ingreso' : 'Salida' }}
                                 </span>
                             </td>
                             <td *ngIf="colsKardex['saldoIniCant']" class="num">{{ item.saldoInicialCant | number:'1.0-2' }}</td>
@@ -361,7 +503,7 @@
                                             [disabled]="(item.docRef || '').toUpperCase().includes('EXTORNO')"
                                             (click)="extornarMovimientoKardex(item)"
                                             title="Extornar / Reversar movimiento (NIC 2)">
-                                        Anular Movimiento
+                                        Anular
                                     </button>
                                 </div>
                             </td>
@@ -560,6 +702,11 @@
                         </tr>
                     </thead>
                     <tbody>
+                        <tr *ngIf="cargandoKardex">
+                            <td colspan="8" style="text-align: center; padding: 24px; color: #475569; font-weight: 600;">
+                                ⏳ Cargando lotes desde Azure SQL...
+                            </td>
+                        </tr>
                         <tr *ngFor="let item of mermasPaginadas"
                             [style.background]="item.estadoAlertaFEFO === 'VENCIDO' ? '#FFF5F5' : (item.estadoAlertaFEFO === 'POR_VENCER' ? '#FFFBEB' : '')">
                             <td *ngIf="colsMermas['skuLote']">
@@ -806,7 +953,7 @@
                 <h4 style="margin-top: 0; margin-bottom: 12px; color: #2E2A72; font-size: 15px;">➕ Alta de Ficha de Activo Fijo (Desde Compra / Recepción Capitalizable)</h4>
 
                 <div class="caja-trazabilidad-mass">
-                    <label>🔗 Jalar Compra de Activo Fijo Recibida (Conformidad de Recepción - Jhonatan / OC de Dylan)</label>
+                    <label>🔗 Jalar Compra de Activo Fijo Recibida (Conformidad de Recepción / Orden de Compra)</label>
                     <select class="input-mass" (change)="seleccionarRecepcionCapitalizable($event)" style="font-weight: 600;">
                         <option value="">-- Seleccione una Recepción / OC de Activo Fijo de la BD para autocompletar --</option>
                         <option *ngFor="let cand of recepcionesCandidatasActivo; let idx = index" [value]="idx">

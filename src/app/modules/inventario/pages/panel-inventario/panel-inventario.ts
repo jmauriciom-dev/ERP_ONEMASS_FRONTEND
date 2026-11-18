@@ -25,7 +25,7 @@ export class PanelInventario implements OnInit {
   ubicacionForm: FormGroup;
   activoFijoForm: FormGroup;
   mensajeErrorUbicacion: string = '';
-  mensajeExitoUbicacion: string = '';
+  mensajeExitoUbicacion: string = ''; 
   mensajeActivoFijo: string = '';
 
   // Listas principales desde Azure SQL
@@ -35,6 +35,23 @@ export class PanelInventario implements OnInit {
   listaActivosFijos: ActivoFijo[] = [];
   recepcionesCandidatasActivo: any[] = [];
   ordenesCompraDisponibles: any[] = [];
+  todasLasOrdenesBD: any[] = [];
+  ordenesCompraCompletadas: any[] = [];
+  mostrarHistorialOC: boolean = false;
+
+  // Alerta de Stock Bajo (umbral configurable)
+  readonly stockMinimoAlerta: number = 15;
+  mostrarModalStockBajo: boolean = false;
+  // Variables Pestaña 5: Stock por Producto y Almacén / Reposición
+  filtroAlmacenStock: string = '';
+  soloStockBajo: boolean = false;
+  busquedaStockAlmacen: string = '';
+  seleccionReposicion: Record<string, { seleccionado: boolean; cantidad: number }> = {};
+  tiendaDestinoId: number = 1;
+  observacionReposicion: string = '';
+  enviandoReposicion: boolean = false;
+  mensajeExitoReposicion: string = '';
+  mensajeErrorReposicion: string = '';
   itemRecepcionSeleccionado: any = null;
 
   // Listas dinámicas para los <select> y filtro de Kardex
@@ -228,6 +245,8 @@ export class PanelInventario implements OnInit {
     });
   }
 
+  cargandoKardex: boolean = false;
+
   ngOnInit(): void {
     this.cargarProductos();
     this.cargarDocumentosPreviosBD();
@@ -238,11 +257,6 @@ export class PanelInventario implements OnInit {
         this.actualizarPestana(evento.urlAfterRedirects || evento.url);
         this.cdr.detectChanges();
       }
-    });
-
-    this.route.url.subscribe(() => {
-      this.actualizarPestana(this.router.url);
-      this.cdr.detectChanges();
     });
   }
 
@@ -256,10 +270,13 @@ export class PanelInventario implements OnInit {
     } else if (url.includes('activos')) {
       this.tabActivo = 4;
       this.cargarActivosFijos();
+    } else if (url.includes('reposicion')) {
+      this.tabActivo = 5;
+      this.cargarKardex();
     } else {
       this.tabActivo = 1;
       this.cargarKardex();
-    }
+    } 
   }
 
   cambiarTab(tab: number): void {
@@ -322,18 +339,8 @@ export class PanelInventario implements OnInit {
           });
 
           if (mapeadas.length > 0) {
-            // Filtra los ítems de una OC que ya fueron ingresados al Kardex para dejar solo los pendientes
-            this.ordenesCompraDisponibles = mapeadas.filter(item => {
-              const yaUbicado = (this.inventarioKardex || []).some(k =>
-                k.tipo === 'INGRESO' &&
-                String(k.docRef || '').toUpperCase() === String(item.ordenCompra || '').toUpperCase() &&
-                String(k.sku || '').toUpperCase() === String(item.sku || '').toUpperCase()
-              );
-              return !yaUbicado;
-            });
-            this.inicializarRecepcionesActivosFijos();
-            this.actualizarListasDesplegablesDesdeBD();
-            this.cdr.detectChanges();
+            this.todasLasOrdenesBD = mapeadas;
+            this.clasificarOrdenesPendientesYCompletadas();
           }
         }
       },
@@ -374,6 +381,174 @@ export class PanelInventario implements OnInit {
         if (!combinado.includes(texto)) return false;
       }
       return true;
+    });
+  }
+
+  get productosStockBajo(): {
+    sku: string;
+    descripcion: string;
+    stockActual: number;
+    costoUnitario: number;
+    sugeridoPedir: number;
+  }[] {
+    const ultimoPorSku = new Map<string, any>();
+
+    (this.inventarioKardex || []).forEach(k => {
+      if (k.sku && !ultimoPorSku.has(k.sku)) {
+        const stock = Number(k.saldoFinalCant ?? k.stockActual ?? 0);
+        ultimoPorSku.set(k.sku, {
+          sku: k.sku,
+          descripcion: k.descripcion || k.sku,
+          stockActual: stock,
+          costoUnitario: this.calcularCostoPromedioFila(k),
+          sugeridoPedir: Math.max(20, (this.stockMinimoAlerta * 3) - stock)
+        });
+      }
+    });
+
+    return Array.from(ultimoPorSku.values())
+      .filter(p => p.stockActual <= this.stockMinimoAlerta)
+      .sort((a, b) => a.stockActual - b.stockActual);
+  }
+
+  // =========================================================================
+  // TAB 5: STOCK POR PRODUCTO Y ALMACÉN + SOLICITUD DE REPOSICIÓN
+  // =========================================================================
+  get stockPorProductoYAlmacen(): {
+    clave: string;
+    sku: string;
+    descripcion: string;
+    almacen: string;
+    stockActual: number;
+    costoPromedio: number;
+    estado: 'AGOTADO' | 'BAJO' | 'OPTIMO';
+    sugeridoPedir: number;
+  }[] {
+    const mapa = new Map<string, any>();
+
+    (this.inventarioKardex || []).forEach(k => {
+      if (!k.sku) return;
+      const almacen = (k.zona || 'ALM-MASS01').toUpperCase();
+      const clave = `${k.sku}|${almacen}`;
+
+      if (!mapa.has(clave)) {
+        const stock = Number(k.saldoFinalCant ?? k.stockActual ?? 0);
+        const estado: 'AGOTADO' | 'BAJO' | 'OPTIMO' =
+          stock === 0 ? 'AGOTADO' : stock <= this.stockMinimoAlerta ? 'BAJO' : 'OPTIMO';
+
+        mapa.set(clave, {
+          clave,
+          sku: k.sku,
+          descripcion: k.descripcion || k.sku,
+          almacen,
+          stockActual: stock,
+          costoPromedio: this.calcularCostoPromedioFila(k),
+          estado,
+          sugeridoPedir: stock <= this.stockMinimoAlerta
+            ? Math.max(20, (this.stockMinimoAlerta * 3) - stock)
+            : 20
+        });
+      }
+    });
+
+    return Array.from(mapa.values()).sort((a, b) => a.stockActual - b.stockActual);
+  }
+
+  get almacenesDisponiblesStock(): string[] {
+    return Array.from(new Set(this.stockPorProductoYAlmacen.map(x => x.almacen)));
+  }
+
+  get stockAlmacenFiltrado(): any[] {
+    const texto = (this.busquedaStockAlmacen || '').trim().toLowerCase();
+    return this.stockPorProductoYAlmacen.filter(item => {
+      if (this.filtroAlmacenStock && item.almacen !== this.filtroAlmacenStock) return false;
+      if (this.soloStockBajo && item.estado === 'OPTIMO') return false;
+      if (texto) {
+        const comb = `${item.sku} ${item.descripcion} ${item.almacen}`.toLowerCase();
+        if (!comb.includes(texto)) return false;
+      }
+      return true;
+    });
+  }
+
+  estaSeleccionadoReposicion(clave: string): boolean {
+    return !!this.seleccionReposicion[clave]?.seleccionado;
+  }
+
+  obtenerCantidadReposicion(item: any): number {
+    return this.seleccionReposicion[item.clave]?.cantidad ?? item.sugeridoPedir;
+  }
+
+  toggleSeleccionReposicion(item: any, checked: boolean): void {
+    const actual = this.seleccionReposicion[item.clave];
+    this.seleccionReposicion[item.clave] = {
+      seleccionado: checked,
+      cantidad: actual?.cantidad ?? item.sugeridoPedir
+    };
+  }
+
+  actualizarCantidadReposicion(item: any, valor: any): void {
+    const cant = Math.max(1, Number(valor || 1));
+    this.seleccionReposicion[item.clave] = {
+      seleccionado: true,
+      cantidad: cant
+    };
+  }
+
+  seleccionarTodosStockBajo(): void {
+    this.stockAlmacenFiltrado
+      .filter(i => i.estado !== 'OPTIMO')
+      .forEach(i => this.toggleSeleccionReposicion(i, true));
+  }
+
+  get itemsSeleccionadosReposicion(): any[] {
+    return this.stockPorProductoYAlmacen
+      .filter(i => this.seleccionReposicion[i.clave]?.seleccionado)
+      .map(i => ({
+        ...i,
+        cantidadSolicitada: this.seleccionReposicion[i.clave].cantidad
+      }));
+  }
+
+  enviarSolicitudReposicion(): void {
+    const seleccionados = this.itemsSeleccionadosReposicion;
+    if (seleccionados.length === 0) {
+      this.mensajeErrorReposicion = 'Seleccione al menos un producto para generar la solicitud de reposición.';
+      return;
+    }
+
+    this.enviandoReposicion = true;
+    this.mensajeErrorReposicion = '';
+    this.mensajeExitoReposicion = '';
+
+    const payload = {
+      tiendaId: Number(this.tiendaDestinoId || 1),
+      almacenOrigenId: 1,
+      observaciones: (this.observacionReposicion || 'Reposición automática por alerta de stock bajo (PO.03)').trim(),
+      detalles: seleccionados.map(s => ({
+        sku: s.sku,
+        cantidadSolicitada: Number(s.cantidadSolicitada),
+        almacenReferencia: s.almacen
+      }))
+    };
+
+    this.inventarioService.registrarPedidoReposicion(payload).subscribe({
+      next: (res) => {
+        this.enviandoReposicion = false;
+        this.mensajeExitoReposicion =
+          res?.mensaje || `Solicitud de reposición registrada correctamente para ${seleccionados.length} producto(s).`;
+        this.seleccionReposicion = {};
+        this.observacionReposicion = '';
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.enviandoReposicion = false;
+        this.mensajeErrorReposicion =
+          err.error?.mensaje ||
+          err.error?.title ||
+          'No se pudo registrar el pedido en /api/pedidos-reposicion. Verifica los permisos o el formato del DTO en el backend.';
+        this.cdr.detectChanges();
+      }
     });
   }
 
@@ -419,6 +594,35 @@ export class PanelInventario implements OnInit {
 
   get rangoFinKardex(): number {
     return Math.min(this.paginaActualKardex * this.itemsPorPaginaKardex, this.kardexFiltrado?.length || 0);
+  }
+
+private clasificarOrdenesPendientesYCompletadas(): void {
+    const pendientes: any[] = [];
+    const completadas: any[] = [];
+
+    (this.todasLasOrdenesBD || []).forEach(item => {
+      const movIngreso = (this.inventarioKardex || []).find(k =>
+        k.tipo === 'INGRESO' &&
+        String(k.docRef || '').toUpperCase() === String(item.ordenCompra || '').toUpperCase() &&
+        String(k.sku || '').toUpperCase() === String(item.sku || '').toUpperCase()
+      );
+
+      if (movIngreso) {
+        completadas.push({
+          ...item,
+          fechaIngresoKardex: movIngreso.fecha,
+          loteIngresado: movIngreso.lote || item.lote
+        });
+      } else {
+        pendientes.push(item);
+      }
+    });
+
+    this.ordenesCompraDisponibles = pendientes;
+    this.ordenesCompraCompletadas = completadas;
+    this.inicializarRecepcionesActivosFijos();
+    this.actualizarListasDesplegablesDesdeBD();
+    this.cdr.detectChanges();
   }
 
   cambiarPaginaKardex(nuevaPagina: number): void {
@@ -546,24 +750,25 @@ export class PanelInventario implements OnInit {
   }
 
   private actualizarListasDesplegablesDesdeBD(): void {
-    // 1. Solo incluir documentos de INGRESO / COMPRA (excluir MERMA, VEN y SALIDAS)
-    const docsSet = new Set<string>();
-    this.ordenesCompraDisponibles.forEach(o => {
-      const doc = (o.ordenCompra || '').trim().toUpperCase();
-      if (doc && !doc.startsWith('MERMA') && !doc.startsWith('VEN') && !doc.startsWith('T001')) {
-        docsSet.add(doc);
-      }
-    });
-    this.inventarioKardex.forEach(k => {
-      const doc = (k.docRef || '').trim().toUpperCase();
-      if (
-        k.tipo === 'INGRESO' &&
-        doc &&
+    // 1. Solo incluir OC pendientes (las completadas ya pasaron a ordenesCompraCompletadas)
+    const esDocCompraValido = (doc: string): boolean => {
+      return (
+        doc.length > 0 &&
         !doc.startsWith('MERMA') &&
         !doc.startsWith('VEN') &&
         !doc.startsWith('VS-') &&
-        !doc.startsWith('T001')
-      ) {
+        !doc.startsWith('T001') &&
+        !doc.startsWith('EXTORNO') &&
+        !doc.startsWith('AJUSTE') &&
+        !doc.startsWith('RETIRO') &&
+        !doc.startsWith('SOBRANTE')
+      );
+    };
+
+    const docsSet = new Set<string>();
+    this.ordenesCompraDisponibles.forEach(o => {
+      const doc = (o.ordenCompra || '').trim().toUpperCase();
+      if (esDocCompraValido(doc)) {
         docsSet.add(doc);
       }
     });
@@ -689,6 +894,7 @@ export class PanelInventario implements OnInit {
   }
 
   cargarKardex(): void {
+    this.cargandoKardex = true;
     this.inventarioService.listarKardex().subscribe({
       next: (datos: any[]) => {
         this.inventarioKardex = (datos || []).map((m: any) => {
@@ -731,15 +937,20 @@ export class PanelInventario implements OnInit {
                 : +(saldoFinVal + costoTotal).toFixed(2))
           );
 
-          const fechaRaw = m.fecha ?? m.fechaMovimiento ?? new Date().toISOString();
+          const fechaRaw = m.fecha ?? m.fechaMovimiento ?? '';
           const fechaLimpia = String(fechaRaw).includes('T')
             ? String(fechaRaw).split('T')[0]
             : String(fechaRaw);
 
+          const vencRaw = m.fechaVencimiento ?? m.vencimiento ?? '';
+          const vencLimpio = String(vencRaw).includes('T')
+            ? String(vencRaw).split('T')[0]
+            : String(vencRaw);
+
           return {
             id: m.id ?? m.kardexValorizadoId ?? 0,
             fecha: fechaLimpia,
-            docRef: m.docRef || m.documento || m.documentoReferencia || 'OC-ALM',
+            docRef: m.docRef || m.documento || m.documentoReferencia || '',
             sku: m.sku || '',
             descripcion: m.descripcion || m.producto || m.observacion || '',
             tipo: (esEntrada ? 'INGRESO' : 'SALIDA') as any,
@@ -761,18 +972,21 @@ export class PanelInventario implements OnInit {
             saldoFinalValorizado: saldoFinVal,
             stockActual: saldoFinCant,
             costoPromedioResultante: costoUnit,
-            lote: m.lote || 'S/L',
-            vencimiento: m.vencimiento || '2027-06-30',
-            zona: m.zona || m.almacen || 'ALM-MASS01'
+            lote: m.lote || '',
+            vencimiento: vencLimpio,
+            zona: m.zona || m.almacen || ''
           } as any;
         });
 
-        this.actualizarListasDesplegablesDesdeBD();
+        this.clasificarOrdenesPendientesYCompletadas();
         this.prepararAuditoria();
+        this.cargandoKardex = false;
         this.cdr.detectChanges();
       },
       error: (err) => {
         console.error('Error al cargar Kardex:', err);
+        this.inventarioKardex = [];
+        this.cargandoKardex = false;
         this.cdr.detectChanges();
       }
     });
@@ -2772,6 +2986,5 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
     link.click();
     document.body.removeChild(link);
   }
-
-
+  
 }

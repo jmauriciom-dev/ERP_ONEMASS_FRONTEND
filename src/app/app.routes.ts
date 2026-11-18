@@ -1,6 +1,10 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth';
 import { ROLES_MODULO } from './core/config/acceso.config';
+import { SOLICITUDES_PERSONALES } from './core/config/solicitudes.config';
+import { SolicitudPedidoService } from './core/services/compras/solicitud-pedido.service';
+import { CatalogosService } from './core/services/compras/catalogos.service';
+import { CatalogoServicioService } from './core/services/compras/catalogo-servicio.service';
 
 const cargarOperacionLogistica = () =>
   import('./modules/logistica/operacion/operacion-logistica').then((m) => m.OperacionLogistica);
@@ -28,6 +32,35 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'usuarios', pathMatch: 'full' },
       { path: 'usuarios', loadComponent: () => import('./modules/auth/pages/usuarios-seguridad/usuarios-seguridad').then(m => m.UsuariosSeguridad) },
+    ],
+  },
+  {
+    path: 'seguimiento-pedido',
+    canActivate: [authGuard],
+    loadComponent: () => import('./layout/pages/marco-app/marco-app').then(m => m.MarcoApp),
+    children: [{
+      path: '',
+      loadComponent: () => import('./modules/compras/pages/seguimiento-pedido/seguimiento-pedido').then(m => m.SeguimientoPedidoPage),
+    }],
+  },
+  {
+    path: 'solicitudes-compra',
+    canActivate: [authGuard],
+    providers: [
+      { provide: SOLICITUDES_PERSONALES, useValue: true },
+      SolicitudPedidoService, CatalogosService, CatalogoServicioService,
+    ],
+    loadComponent: () => import('./layout/pages/marco-app/marco-app').then(m => m.MarcoApp),
+    children: [
+      { path: '', redirectTo: 'mis-solicitudes', pathMatch: 'full' },
+      {
+        path: 'mis-solicitudes',
+        loadComponent: () => import('./modules/compras/pages/bandeja-solicitudes/bandeja-solicitudes').then(m => m.BandejaSolicitudes),
+      },
+      {
+        path: 'nueva',
+        loadComponent: () => import('./modules/compras/pages/solicitud-pedido/solicitud-pedido').then(m => m.SolicitudPedido),
+      },
     ],
   },
   // Módulos

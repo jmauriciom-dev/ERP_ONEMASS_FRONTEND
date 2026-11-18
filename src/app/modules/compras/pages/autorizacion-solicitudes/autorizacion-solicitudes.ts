@@ -22,6 +22,11 @@ export class AutorizacionSolicitudes implements OnInit {
   private seleccionInicialPendiente = true;
 
   pendientes = signal<SolicitudPedidoLista[]>([]);
+  busqueda = signal('');
+  visibles = computed(() => {
+    const texto = this.busqueda().trim().toLocaleLowerCase();
+    return this.pendientes().filter(s => `${s.numero} ${s.areaSolicitante}`.toLocaleLowerCase().includes(texto));
+  });
   cargando = signal(true);
 
   seleccionadaId = signal<number | null>(null);
@@ -39,7 +44,7 @@ export class AutorizacionSolicitudes implements OnInit {
     this.cargarPendientes();
   }
 
-  private cargarPendientes(): void {
+  cargarPendientes(): void {
     this.cargando.set(true);
 
     this.servicio.listar('PENDIENTE_AUTORIZACION').subscribe({
@@ -60,6 +65,7 @@ export class AutorizacionSolicitudes implements OnInit {
   }
 
   seleccionar(id: number): void {
+    if (this.procesando()) return;
     this.seleccionadaId.set(id);
     this.detalle.set(null);
     this.resultado.set(null);
@@ -69,10 +75,12 @@ export class AutorizacionSolicitudes implements OnInit {
 
     this.servicio.obtener(id).subscribe({
       next: (s) => {
+        if (this.seleccionadaId() !== id) return;
         this.detalle.set(s);
         this.cargandoDetalle.set(false);
       },
       error: (err) => {
+        if (this.seleccionadaId() !== id) return;
         this.error.set(mensajeDeError(err, 'No se pudo cargar la solicitud.'));
         this.cargandoDetalle.set(false);
       },
@@ -81,7 +89,7 @@ export class AutorizacionSolicitudes implements OnInit {
 
   aprobar(): void {
     const id = this.seleccionadaId();
-    if (id === null || this.procesando()) return;
+    if (id === null || this.procesando() || this.resultado() || this.detalle()?.estado !== 'PENDIENTE_AUTORIZACION') return;
 
     this.procesando.set(true);
     this.error.set(null);
@@ -94,7 +102,7 @@ export class AutorizacionSolicitudes implements OnInit {
 
   rechazar(): void {
     const id = this.seleccionadaId();
-    if (id === null || !this.puedeRechazar()) return;
+    if (id === null || !this.puedeRechazar() || this.resultado() || this.detalle()?.estado !== 'PENDIENTE_AUTORIZACION') return;
 
     this.procesando.set(true);
     this.error.set(null);

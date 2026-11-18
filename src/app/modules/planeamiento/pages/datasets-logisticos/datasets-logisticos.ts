@@ -29,7 +29,7 @@ const ETIQUETAS_ESTADO: Record<number, string> = {
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './datasets-logisticos.html',
-  styleUrl: './datasets-logisticos.css',
+  styleUrl: '../../planeamiento-compartido.css',
 })
 export class DatasetsLogisticos implements OnInit {
   private datasetService = inject(DatasetLogisticoService);

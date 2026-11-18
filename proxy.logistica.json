@@ -1,9 +1,5 @@
 {
-  "/api/transporte/**": {
-    "target": "https://localhost:7119",
-    "secure": false
-  },
-  "/api/cadena-frio/**": {
+  "/api/**": {
     "target": "https://localhost:7119",
     "secure": false
   }

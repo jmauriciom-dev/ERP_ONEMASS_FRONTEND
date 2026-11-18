@@ -12,6 +12,7 @@ import { SolicitudPedidoService } from '../../../../core/services/compras/solici
 import { CatalogoServicioService, ServicioCatalogo } from '../../../../core/services/compras/catalogo-servicio.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 import { descargarSolicitudPedidoPdf, verSolicitudPedidoPdf } from '../../../../core/utils/solicitud-pedido-pdf';
+import { SOLICITUDES_PERSONALES } from '../../../../core/config/solicitudes.config';
 
 type TipoSolicitud = 'MATERIAL' | 'ACTIVO' | 'SERVICIO';
 
@@ -36,12 +37,14 @@ interface OpcionCatalogo {
   styleUrl: './solicitud-pedido.css',
 })
 export class SolicitudPedido implements OnInit {
+  readonly personal = inject(SOLICITUDES_PERSONALES);
+  readonly rutaBandeja = this.personal ? '/solicitudes-compra/mis-solicitudes' : '/compras/solicitudes/bandeja';
   private readonly ruta = inject(ActivatedRoute);
   private readonly catalogos = inject(CatalogosService);
   private readonly solicitudes = inject(SolicitudPedidoService);
   private readonly serviciosApi = inject(CatalogoServicioService);
 
-  readonly areas = ['Almacén CEDI', 'Sistemas', 'Mantenimiento', 'Finanzas', 'Comercial'];
+  readonly areas = ['Almacén CEDI', 'Sistemas', 'Mantenimiento', 'Finanzas', 'Comercial', 'Transporte', 'Inventarios', 'Tiendas', 'Compras', 'Planeamiento', 'Recursos Humanos', 'Atención al Cliente'];
   readonly fecha = new Date().toLocaleDateString('es-PE');
 
   // Catálogo real de productos
