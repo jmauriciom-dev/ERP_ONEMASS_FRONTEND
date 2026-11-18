@@ -65,6 +65,14 @@ export const routes: Routes = [
   },
   // Módulos
   {
+    path: 'maestros',
+    canActivate: [authGuard],
+    data: { roles: ROLES_MODULO['maestros'] },
+    loadComponent: () => import('./layout/pages/marco-app/marco-app').then((m) => m.MarcoApp),
+    loadChildren: () =>
+      import('./modules/maestros/maestros.routes').then((m) => m.MAESTROS_ROUTES),
+  },
+  {
     path: 'compras',
     canActivate: [authGuard],
     data: { roles: ROLES_MODULO['compras'] },

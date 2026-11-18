@@ -9,6 +9,7 @@ import {
   ConductorCatalogo,
   ProductoCatalogo,
   RutaCatalogo,
+  SucursalCatalogo,
   VehiculoCatalogo,
 } from '../../models/compras/catalogos';
 
@@ -27,6 +28,10 @@ export class CatalogosService {
 
   almacenes(): Observable<AlmacenCatalogo[]> {
     return this.http.get<AlmacenCatalogo[]>(`${this.url}/almacenes`);
+  }
+
+  sucursales(): Observable<SucursalCatalogo[]> {
+    return this.http.get<SucursalCatalogo[]>(`${this.url}/sucursales`);
   }
 
   vehiculos(): Observable<VehiculoCatalogo[]> {

@@ -1,3 +1,5 @@
+import { SucursalCatalogoDto } from '../maestros/sucursal';
+
 export interface ProductoCatalogo {
   id: number;
   sku: string;
@@ -13,7 +15,15 @@ export interface AlmacenCatalogo {
   nombre: string;
   tipoAlmacen: string;
   direccion: string;
+  // Fase 1 multisucursal: opcionales y nulos para almacenes sin sucursal.
+  sucursalId?: number | null;
+  sucursalCodigo?: string | null;
+  sucursalNombre?: string | null;
+  tipoSucursal?: string | null;
 }
+
+/** GET /api/catalogos/sucursales (solo sucursales activas y habilitadas, ordenadas por nombre). */
+export type SucursalCatalogo = SucursalCatalogoDto;
 
 export interface VehiculoCatalogo {
   id: number;

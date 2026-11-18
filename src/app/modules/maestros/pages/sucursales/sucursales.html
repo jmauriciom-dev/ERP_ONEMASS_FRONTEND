@@ -1,0 +1,435 @@
+<div class="contenedor-maestro">
+  <div class="cabecera">
+    <div>
+      <h2>Sucursales</h2>
+      <p>Maestro organizacional de tiendas, centros de distribución (CEDI) y sedes administrativas</p>
+    </div>
+
+    @if (puedeEditar()) {
+      <button type="button" class="btn-primario" (click)="abrirNueva()">
+        <i class="bi bi-plus-lg"></i> Nueva sucursal
+      </button>
+    }
+  </div>
+
+  <!-- Filtros -->
+  <div class="filtros-card">
+    <div class="filtro-item">
+      <label for="filtro-sucursal-texto">Buscar</label>
+      <input
+        id="filtro-sucursal-texto"
+        type="text"
+        placeholder="Código o nombre..."
+        [value]="filtroTexto()"
+        (input)="cambiarTexto($any($event.target).value)" />
+    </div>
+
+    <div class="filtro-item">
+      <label for="filtro-sucursal-tipo">Tipo de sucursal</label>
+      <select
+        id="filtro-sucursal-tipo"
+        [value]="filtroTipo()"
+        (change)="cambiarTipo($any($event.target).value)">
+        <option value="">Todos los tipos</option>
+        @for (t of tipos; track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filtro-item">
+      <label for="filtro-sucursal-estado">Estado</label>
+      <select
+        id="filtro-sucursal-estado"
+        [value]="filtroEstado()"
+        (change)="cambiarEstado($any($event.target).value)">
+        <option value="TODOS">Todos</option>
+        <option value="ACTIVAS">Activas</option>
+        <option value="INACTIVAS">Inactivas</option>
+      </select>
+    </div>
+
+    <label class="filtro-check">
+      <input
+        type="checkbox"
+        [checked]="incluirDeshabilitadas()"
+        (change)="cambiarIncluirDeshabilitadas($any($event.target).checked)" />
+      Incluir deshabilitadas
+    </label>
+
+    <div class="filtro-acciones">
+      <button type="button" class="btn-secundario" (click)="limpiarFiltros()">Limpiar</button>
+    </div>
+  </div>
+
+  @if (mensajeExito()) {
+    <div class="estado-exito" role="status">
+      <span>{{ mensajeExito() }}</span>
+      <button type="button" class="btn-cerrar-alerta" (click)="mensajeExito.set(null)" aria-label="Cerrar">×</button>
+    </div>
+  }
+
+  @if (mensajeAccion()) {
+    <div class="estado-error" role="alert">
+      <span>{{ mensajeAccion() }}</span>
+      <button type="button" class="btn-cerrar-alerta" (click)="mensajeAccion.set(null)" aria-label="Cerrar">×</button>
+    </div>
+  }
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando sucursales desde el servidor...</div>
+  } @else if (errorLista()) {
+    <div class="estado-error" role="alert">
+      <span>{{ errorLista() }}</span>
+      <button type="button" class="btn-secundario" (click)="cargarSucursales()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="tabla-contenedor">
+      <table class="tabla-erp">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Nombre</th>
+            <th>Tipo</th>
+            <th>Dirección</th>
+            <th>Ubigeo</th>
+            <th>Centro de costo</th>
+            <th class="texto-centro">Almacenes</th>
+            <th>Estado</th>
+            <th class="texto-centro">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of sucursalesFiltradas(); track item.id) {
+            <tr>
+              <td><strong>{{ item.codigo }}</strong></td>
+              <td>{{ item.nombre }}</td>
+              <td><span class="badge-tipo">{{ item.tipoSucursal }}</span></td>
+              <td>{{ item.direccion || '-' }}</td>
+              <td>{{ item.ubigeo || '-' }}</td>
+              <td>{{ centroCostoTexto(item) }}</td>
+              <td class="texto-centro">{{ item.cantidadAlmacenes }}</td>
+              <td>
+                <span [class]="estadoClase(item)">{{ estadoTexto(item) }}</span>
+              </td>
+              <td class="texto-centro">
+                <div class="acciones-celda">
+                  <button
+                    type="button"
+                    class="btn-accion"
+                    (click)="verDetalle(item)"
+                    [disabled]="procesandoId() === item.id"
+                    title="Ver detalle">
+                    <i class="bi bi-eye"></i> Ver
+                  </button>
+
+                  @if (puedeEditar()) {
+                    <button
+                      type="button"
+                      class="btn-accion"
+                      (click)="abrirEditar(item)"
+                      [disabled]="procesandoId() === item.id || !item.habilitado"
+                      title="Editar sucursal">
+                      <i class="bi bi-pencil"></i> Editar
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-accion peligro"
+                      (click)="deshabilitar(item)"
+                      [disabled]="procesandoId() === item.id || !item.habilitado"
+                      title="Deshabilitar sucursal">
+                      <i class="bi bi-slash-circle"></i>
+                      {{ procesandoId() === item.id ? 'Procesando...' : 'Deshabilitar' }}
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="sin-datos">
+                No se encontraron sucursales registradas para los filtros seleccionados.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- Modal Crear / Editar -->
+  @if (modalAbierto()) {
+    <div class="modal-overlay">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-cabecera">
+          <h3>{{ sucursalEditando() ? 'Editar sucursal' : 'Nueva sucursal' }}</h3>
+          <button
+            type="button"
+            class="btn-cerrar-alerta"
+            (click)="cerrarModal()"
+            [disabled]="guardando()"
+            aria-label="Cerrar">
+            ×
+          </button>
+        </div>
+
+        @if (cargandoEdicion()) {
+          <div class="estado-mensaje">Cargando datos vigentes de la sucursal...</div>
+        } @else {
+          @if (errorModal()) {
+            <div class="estado-error" role="alert">
+              <span>{{ errorModal() }}</span>
+            </div>
+          }
+
+          <form [formGroup]="sucursalForm" (ngSubmit)="guardarSucursal()">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="suc-codigo">Código *</label>
+                <input
+                  id="suc-codigo"
+                  type="text"
+                  formControlName="codigo"
+                  maxlength="20"
+                  placeholder="Ej. CEDI-CENTRAL"
+                  [class.invalido]="campoInvalido('codigo')" />
+                @if (campoInvalido('codigo')) {
+                  <span class="error-campo">El código es obligatorio (máx. 20 caracteres).</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="suc-tipo">Tipo de sucursal *</label>
+                <select
+                  id="suc-tipo"
+                  formControlName="tipoSucursal"
+                  [class.invalido]="campoInvalido('tipoSucursal')">
+                  <option value="">Seleccione un tipo...</option>
+                  @for (t of tipos; track t) {
+                    <option [value]="t">{{ t }}</option>
+                  }
+                </select>
+                @if (campoInvalido('tipoSucursal')) {
+                  <span class="error-campo">El tipo de sucursal es obligatorio.</span>
+                }
+              </div>
+
+              <div class="form-group span-2">
+                <label for="suc-nombre">Nombre *</label>
+                <input
+                  id="suc-nombre"
+                  type="text"
+                  formControlName="nombre"
+                  maxlength="120"
+                  placeholder="Ej. CEDI Central"
+                  [class.invalido]="campoInvalido('nombre')" />
+                @if (campoInvalido('nombre')) {
+                  <span class="error-campo">El nombre es obligatorio (máx. 120 caracteres).</span>
+                }
+              </div>
+
+              <div class="form-group span-2">
+                <label for="suc-direccion">Dirección *</label>
+                <input
+                  id="suc-direccion"
+                  type="text"
+                  formControlName="direccion"
+                  maxlength="200"
+                  placeholder="Ej. Av. Argentina 2500, Callao, Peru"
+                  [class.invalido]="campoInvalido('direccion')" />
+                @if (campoInvalido('direccion')) {
+                  <span class="error-campo">La dirección es obligatoria (máx. 200 caracteres).</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="suc-ubigeo">Ubigeo *</label>
+                <input
+                  id="suc-ubigeo"
+                  type="text"
+                  formControlName="ubigeo"
+                  maxlength="10"
+                  placeholder="Ej. 070101"
+                  [class.invalido]="campoInvalido('ubigeo')" />
+                @if (campoInvalido('ubigeo')) {
+                  <span class="error-campo">El ubigeo es obligatorio (máx. 10 caracteres).</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="suc-sunat">Código establecimiento SUNAT</label>
+                <input
+                  id="suc-sunat"
+                  type="text"
+                  formControlName="codigoEstablecimientoSunat"
+                  maxlength="10"
+                  placeholder="Ej. 0001" />
+              </div>
+
+              <div class="form-group">
+                <label for="suc-telefono">Teléfono</label>
+                <input
+                  id="suc-telefono"
+                  type="text"
+                  formControlName="telefono"
+                  maxlength="30"
+                  placeholder="Ej. 01-555-0100" />
+              </div>
+
+              <div class="form-group">
+                <label for="suc-cc">Centro de costo (ID opcional)</label>
+                <input
+                  id="suc-cc"
+                  type="number"
+                  formControlName="centroCostoId"
+                  min="1"
+                  placeholder="Sin asignar" />
+                @if (campoInvalido('centroCostoId')) {
+                  <span class="error-campo">Debe ser un identificador positivo válido.</span>
+                }
+              </div>
+
+              <div class="form-group span-2">
+                <label class="check-linea">
+                  <input type="checkbox" formControlName="activo" />
+                  Sucursal activa
+                </label>
+              </div>
+            </div>
+
+            <div class="modal-acciones">
+              <button
+                type="button"
+                class="btn-secundario"
+                (click)="cerrarModal()"
+                [disabled]="guardando()">
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                class="btn-primario"
+                [disabled]="guardando()">
+                @if (guardando()) {
+                  Guardando...
+                } @else {
+                  {{ sucursalEditando() ? 'Guardar cambios' : 'Registrar sucursal' }}
+                }
+              </button>
+            </div>
+          </form>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Modal Detalle -->
+  @if (detalleAbierto()) {
+    <div class="modal-overlay">
+      <div class="modal-card modal-detalle" role="dialog" aria-modal="true">
+        <div class="modal-cabecera">
+          <h3>Detalle de sucursal</h3>
+          <button type="button" class="btn-cerrar-alerta" (click)="cerrarDetalle()" aria-label="Cerrar">×</button>
+        </div>
+
+        @if (detalleCargando()) {
+          <div class="estado-mensaje">Cargando detalle de sucursal...</div>
+        } @else if (errorDetalle()) {
+          <div class="estado-error" role="alert">
+            <span>{{ errorDetalle() }}</span>
+          </div>
+        } @else if (detalle(); as d) {
+          <div class="detalle-grid">
+            <div class="detalle-dato">
+              <span>Código</span>
+              <strong>{{ d.codigo }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Tipo de sucursal</span>
+              <strong>{{ d.tipoSucursal }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Nombre</span>
+              <strong>{{ d.nombre }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Estado</span>
+              <strong>{{ estadoTexto(d) }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Dirección</span>
+              <strong>{{ d.direccion || '-' }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Ubigeo</span>
+              <strong>{{ d.ubigeo || '-' }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Cód. establecimiento SUNAT</span>
+              <strong>{{ d.codigoEstablecimientoSunat || '-' }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Teléfono</span>
+              <strong>{{ d.telefono || '-' }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Centro de costo</span>
+              <strong>{{ centroCostoTexto(d) }}</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Fecha de creación</span>
+              <strong>{{ d.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }} (Usuario ID: {{ d.creadoPorUsuarioId ?? '-' }})</strong>
+            </div>
+            <div class="detalle-dato">
+              <span>Última modificación</span>
+              <strong>
+                @if (d.fechaModificacion) {
+                  {{ d.fechaModificacion | date: 'dd/MM/yyyy HH:mm' }} (Usuario ID: {{ d.modificadoPorUsuarioId ?? '-' }})
+                } @else {
+                  Sin modificaciones
+                }
+              </strong>
+            </div>
+          </div>
+
+          <h4 class="detalle-subtitulo">Almacenes vinculados ({{ d.almacenes.length }})</h4>
+          <div class="tabla-contenedor">
+            <table class="tabla-erp tabla-almacenes-asociados">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Nombre</th>
+                  <th>Tipo</th>
+                  <th>Capacidad (m³)</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (alm of d.almacenes; track alm.almacenId) {
+                  <tr>
+                    <td><strong>{{ alm.codigo }}</strong></td>
+                    <td>{{ alm.nombre }}</td>
+                    <td><span class="badge-tipo">{{ alm.tipoAlmacen }}</span></td>
+                    <td>{{ alm.capacidadTotalM3 }}</td>
+                    <td>
+                      <span [class]="estadoClase(alm)">{{ estadoTexto(alm) }}</span>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="sin-datos">
+                      Esta sucursal no tiene almacenes asociados.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <div class="modal-acciones">
+          <button type="button" class="btn-secundario" (click)="cerrarDetalle()">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>
