@@ -60,11 +60,7 @@
 
     <h3 class="sub">Detalle</h3>
     @if (tipo() === 'SERVICIO') {
-      <div class="agregar">
-        <label class="campo"><span>Código de nuevo servicio</span><input [ngModel]="nuevoServicioCodigo()" (ngModelChange)="nuevoServicioCodigo.set($event)" /></label>
-        <label class="campo"><span>Nombre de nuevo servicio</span><input [ngModel]="nuevoServicioNombre()" (ngModelChange)="nuevoServicioNombre.set($event)" /></label>
-        <button type="button" class="btn-primario" (click)="crearServicio()">Registrar servicio</button>
-      </div>
+      <p class="vacio">Selecciona un servicio del catálogo. El Gestor de datos maestros puede registrarlo en <a routerLink="/compras/maestros/productos">Productos y servicios</a>.</p>
     }
     <div class="agregar">
       <label class="campo">
@@ -82,6 +78,9 @@
       </label>
       <button type="button" class="btn-primario" [disabled]="!puedeAgregar()" (click)="agregar()">Agregar</button>
     </div>
+    @if (!cargandoCatalogo() && itemsCatalogo().length === 0) {
+      <p class="vacio">No hay elementos disponibles de este tipo. Consulta <a routerLink="/compras/maestros/productos">Productos y servicios</a>.</p>
+    }
 
     @if (lineas().length > 0) {
       <table class="tabla">

@@ -47,8 +47,6 @@ export class SolicitudPedido implements OnInit {
   // Catálogo real de productos
   productos = signal<ProductoCatalogo[]>([]);
   servicios = signal<ServicioCatalogo[]>([]);
-  nuevoServicioCodigo = signal('');
-  nuevoServicioNombre = signal('');
   cargandoCatalogo = signal(true);
 
   // Cabecera
@@ -188,21 +186,6 @@ export class SolicitudPedido implements OnInit {
     this.serviciosApi.listar().subscribe({
       next: datos => this.servicios.set(datos),
       error: err => this.error.set(mensajeDeError(err, 'No se pudo cargar el catálogo de servicios.')),
-    });
-  }
-
-  crearServicio(): void {
-    const codigo = this.nuevoServicioCodigo().trim();
-    const nombre = this.nuevoServicioNombre().trim();
-    if (!codigo || !nombre) return;
-    this.serviciosApi.crear(codigo, nombre).subscribe({
-      next: s => {
-        this.servicios.update(lista => [...lista, s].sort((a, b) => a.nombre.localeCompare(b.nombre)));
-        this.itemSel.set(s.nombre);
-        this.nuevoServicioCodigo.set('');
-        this.nuevoServicioNombre.set('');
-      },
-      error: err => this.error.set(mensajeDeError(err, 'No se pudo registrar el servicio.')),
     });
   }
 

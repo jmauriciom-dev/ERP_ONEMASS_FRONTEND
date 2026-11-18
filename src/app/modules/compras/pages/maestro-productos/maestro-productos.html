@@ -1,0 +1,169 @@
+<div class="maestro-pagina">
+  <header class="cabecera">
+    <div>
+      <p class="miga">{{ esConsultaVentas ? 'Ventas' : 'Compras' }} › Datos maestros</p>
+      <h2>{{ esConsultaVentas ? 'Productos' : 'Productos y servicios' }}</h2>
+      <p>{{ esConsultaVentas ? 'Consulta los artículos disponibles del catálogo empresarial.' : 'Administra los artículos que se podrán elegir en una solicitud de pedido.' }}</p>
+    </div>
+    @if (puedeAdministrar()) {
+      <button type="button" class="primario" (click)="nuevo()">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+        {{ tipo() === 'SERVICIO' ? 'Nuevo servicio' : tipo() === 'ACTIVO' ? 'Nuevo activo' : 'Nuevo material' }}
+      </button>
+    }
+  </header>
+
+  @if (!puedeAdministrar()) {
+    <p class="mensaje informativo">Puedes consultar el catálogo. El Gestor de datos maestros registra y modifica sus elementos.</p>
+  }
+  @if (aviso()) { <p class="mensaje exito" role="status">{{ aviso() }}</p> }
+  @if (error() && !editorAbierto()) { <p class="mensaje error" role="alert">{{ error() }}</p> }
+
+  <div class="pestanas" aria-label="Tipo de catálogo">
+    <button type="button" [class.seleccionada]="tipo() === 'MATERIAL'" (click)="cambiarTipo('MATERIAL')">Materiales e insumos</button>
+    <button type="button" [class.seleccionada]="tipo() === 'ACTIVO'" (click)="cambiarTipo('ACTIVO')">Activos fijos</button>
+    @if (!esConsultaVentas) {
+      <button type="button" [class.seleccionada]="tipo() === 'SERVICIO'" (click)="cambiarTipo('SERVICIO')">Servicios</button>
+    }
+  </div>
+
+  <div class="contenido" [class.con-editor]="editorAbierto() && puedeAdministrar()">
+    <section class="panel listado" aria-label="Listado del catálogo">
+      <div class="panel-titulo">
+        <div>
+          <h3>{{ tipo() === 'MATERIAL' ? 'Materiales e insumos' : tipo() === 'ACTIVO' ? 'Activos fijos' : 'Servicios' }}</h3>
+          <p>{{ tipo() === 'SERVICIO' ? filasServicios().length : filasProductos().length }} registros visibles</p>
+        </div>
+        <button type="button" class="secundario" (click)="recargar()" [disabled]="cargando()" aria-label="Actualizar catálogo">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar
+        </button>
+      </div>
+
+      <div class="filtros">
+        <label class="buscar">
+          <span>Buscar por código o nombre</span>
+          <input type="search" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" placeholder="Escribe para filtrar..." />
+        </label>
+        <label>
+          <span>Estado</span>
+          <select [ngModel]="estadoFiltro()" (ngModelChange)="estadoFiltro.set($event)">
+            <option value="ACTIVOS">Activos</option>
+            <option value="TODOS">Todos</option>
+          </select>
+        </label>
+      </div>
+
+      @if (cargando()) {
+        <p class="estado-lista">Cargando catálogo...</p>
+      } @else if (tipo() === 'SERVICIO') {
+        <div class="tabla-contenedor">
+          <table>
+            <thead><tr><th>Código</th><th>Servicio</th><th>Estado</th><th class="accion">Acción</th></tr></thead>
+            <tbody>
+              @for (s of filasServicios(); track s.id) {
+                <tr>
+                  <td class="codigo">{{ s.codigo }}</td>
+                  <td>{{ s.nombre }}</td>
+                  <td><span class="etiqueta" [class.inactiva]="!s.activo">{{ s.activo ? 'Activo' : 'Inactivo' }}</span></td>
+                  <td class="accion">
+                    @if (puedeAdministrar()) { <button type="button" class="enlace" (click)="editarServicio(s)">Editar</button> }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="estado-lista">No hay servicios que coincidan con el filtro.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="tabla-contenedor">
+          <table>
+            <thead><tr><th>SKU</th><th>Producto</th><th>Categoría / unidad</th><th>Estado</th><th class="accion">Acción</th></tr></thead>
+            <tbody>
+              @for (p of filasProductos(); track p.id) {
+                <tr>
+                  <td class="codigo">{{ p.sku }}</td>
+                  <td><strong>{{ p.nombre }}</strong>@if (p.codigoBarras) { <small>{{ p.codigoBarras }}</small> }</td>
+                  <td>{{ p.categoriaProducto?.nombre || '—' }} <small>{{ p.unidadMedida?.abreviatura || '—' }}</small></td>
+                  <td><span class="etiqueta" [class.inactiva]="!p.activo">{{ p.activo ? 'Activo' : 'Inactivo' }}</span></td>
+                  <td class="accion">
+                    @if (puedeAdministrar()) { <button type="button" class="enlace" (click)="editarProducto(p)">Editar</button> }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="estado-lista">No hay productos que coincidan con el filtro.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    @if (editorAbierto() && puedeAdministrar()) {
+      <section class="panel editor" aria-label="Formulario del catálogo">
+        <div class="panel-titulo">
+          <div>
+            <p class="sobretitulo">Datos maestros</p>
+            <h3>{{ seleccionadoId() === null ? 'Registrar' : 'Editar' }} {{ tipo() === 'SERVICIO' ? 'servicio' : tipo() === 'ACTIVO' ? 'activo fijo' : 'material' }}</h3>
+          </div>
+          <button type="button" class="cerrar" (click)="cerrarEditor()" aria-label="Cerrar formulario">×</button>
+        </div>
+
+        <form (ngSubmit)="guardar()">
+          @if (tipo() === 'SERVICIO') {
+            <div class="form-grid">
+              <label><span>Código *</span><input name="codigoServicio" [(ngModel)]="formServicio.codigo" maxlength="30" required placeholder="SERV-009" /></label>
+              <label><span>Nombre del servicio *</span><input name="nombreServicio" [(ngModel)]="formServicio.nombre" maxlength="200" required placeholder="Ej. Mantenimiento preventivo" /></label>
+            </div>
+            <p class="ayuda">Los servicios se solicitan por catálogo y requieren conformidad; no generan stock.</p>
+            @if (seleccionadoId() !== null) {
+              <label class="casilla"><input type="checkbox" name="activoServicio" [(ngModel)]="formServicio.activo" /> Disponible para nuevas solicitudes</label>
+            }
+          } @else {
+            <div class="form-grid">
+              <label><span>SKU *</span><input name="sku" [(ngModel)]="formProducto.sku" maxlength="50" required placeholder="{{ tipo() === 'ACTIVO' ? 'ACT-009' : 'PROD-035' }}" /></label>
+              <label><span>Nombre *</span><input name="nombre" [(ngModel)]="formProducto.nombre" maxlength="200" required placeholder="Nombre del artículo" /></label>
+              <label><span>Categoría *</span>
+                <select name="categoria" [(ngModel)]="formProducto.categoriaProductoId" required>
+                  <option [ngValue]="0">Selecciona una categoría</option>
+                  @for (c of categorias(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+                </select>
+              </label>
+              <label><span>Unidad de medida *</span>
+                <select name="unidad" [(ngModel)]="formProducto.unidadMedidaId" required>
+                  <option [ngValue]="0">Selecciona una unidad</option>
+                  @for (u of unidades(); track u.id) { <option [ngValue]="u.id">{{ u.abreviatura }} · {{ u.nombre }}</option> }
+                </select>
+              </label>
+              <label><span>Código de barras</span><input name="codigoBarras" [(ngModel)]="formProducto.codigoBarras" maxlength="100" placeholder="Opcional" /></label>
+              <label><span>Precio de venta referencial (PEN)</span><input type="number" name="precioVenta" [(ngModel)]="formProducto.precioVentaBase" min="0" step="0.01" /></label>
+              <label class="ancho"><span>Descripción</span><textarea name="descripcion" [(ngModel)]="formProducto.descripcion" rows="2" placeholder="Características para identificar el artículo"></textarea></label>
+            </div>
+            <p class="ayuda">El precio de compra se registra después en cada cotización. Dar de alta este artículo no crea existencias.</p>
+            <details class="avanzado">
+              <summary>Datos de almacén y reposición</summary>
+              <div class="form-grid">
+                <label><span>Peso (kg)</span><input type="number" name="peso" [(ngModel)]="formProducto.pesoKg" min="0" step="0.0001" /></label>
+                <label><span>Volumen (m³)</span><input type="number" name="volumen" [(ngModel)]="formProducto.volumenM3" min="0" step="0.0001" /></label>
+                <label><span>Stock mínimo</span><input type="number" name="stockMinimo" [(ngModel)]="formProducto.stockMinimo" min="0" step="1" /></label>
+                <label><span>Stock máximo</span><input type="number" name="stockMaximo" [(ngModel)]="formProducto.stockMaximo" min="0" step="1" /></label>
+                <label><span>Punto de reorden</span><input type="number" name="puntoReorden" [(ngModel)]="formProducto.puntoReorden" min="0" step="1" /></label>
+              </div>
+              <p class="ayuda">Estos límites son parámetros; el stock real se registra en Inventarios.</p>
+            </details>
+            @if (seleccionadoId() !== null) {
+              <label class="casilla"><input type="checkbox" name="activoProducto" [(ngModel)]="formProducto.activo" /> Disponible para nuevas solicitudes</label>
+            }
+          }
+          @if (error()) { <p class="mensaje error" role="alert">{{ error() }}</p> }
+          <div class="acciones">
+            <button type="button" class="secundario" (click)="cerrarEditor()" [disabled]="guardando()">Cancelar</button>
+            <button type="submit" class="primario" [disabled]="guardando() || cargando()">
+              {{ guardando() ? 'Guardando...' : seleccionadoId() === null ? 'Registrar en catálogo' : 'Guardar cambios' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+  </div>
+</div>

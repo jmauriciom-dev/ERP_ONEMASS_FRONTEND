@@ -12,6 +12,11 @@ export const COMPRAS_ROUTES: Routes = [
       import('./pages/proveedores/proveedor-list').then((m) => m.ProveedorListComponent),
   },
   {
+    path: 'maestros/productos',
+    loadComponent: () =>
+      import('./pages/maestro-productos/maestro-productos').then((m) => m.MaestroProductos),
+  },
+  {
     path: 'solicitudes/bandeja',
     loadComponent: () =>
       import('./pages/bandeja-solicitudes/bandeja-solicitudes').then((m) => m.BandejaSolicitudes),
