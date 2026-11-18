@@ -23,4 +23,10 @@ export const PLANEAMIENTO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/calendario-analitico/calendario-analitico').then((m) => m.CalendarioAnalitico),
   },
+  // PE.01.01.02 - Limpieza e ingeniería de variables
+  {
+    path: 'features',
+    loadComponent: () =>
+      import('./pages/features-demanda/features-demanda').then((m) => m.FeaturesDemanda),
+  },
 ];
