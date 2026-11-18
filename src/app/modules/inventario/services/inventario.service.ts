@@ -39,4 +39,9 @@ export class InventarioService {
   regularizarMerma(payload: RegularizarMermaRequest): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/regularizar-diferencias`, payload);
   }
+
+  registrarPedidoReposicion(payload: any): Observable<any> {
+    // Ajusta this.apiUrl si tu variable base se llama distinto (ej. API_CONFIG.baseUrl)
+    return this.http.post(`${this.apiUrl}/pedidos-reposicion`, payload);
+  }
 }

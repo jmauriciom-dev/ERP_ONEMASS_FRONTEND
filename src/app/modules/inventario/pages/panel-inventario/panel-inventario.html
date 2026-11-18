@@ -245,13 +245,16 @@
         <div class="card-header-mass">
             <span class="titulo-header">Bandeja de Kardex Valorizado (Método Costo Promedio Ponderado - NIC 2)</span>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button class="btn-blanco-header" (click)="imprimirParteIngresoPDF()">
+                <button type="button" class="btn-blanco-header" (click)="cambiarTab(5)">
+                    📦 Stock por Almacén / Reposición
+                </button>
+                <button type="button" class="btn-blanco-header" (click)="imprimirParteIngresoPDF()">
                     📄 PDF Parte de Ingreso
                 </button>
-                <button class="btn-blanco-header" (click)="imprimirParteSalidaPDF()">
+                <button type="button" class="btn-blanco-header" (click)="imprimirParteSalidaPDF()">
                     📄 PDF Vale de Salida
                 </button>
-                <button class="btn-amarillo-mass" (click)="imprimirKardexValorizadoPDF()">
+                <button type="button" class="btn-amarillo-mass" (click)="imprimirKardexValorizadoPDF()">
                     🖨️ Exportar Formato 13.1 SUNAT (PDF)
                 </button>
             </div>
@@ -265,12 +268,20 @@
                     <strong>⚠️ ALERTA DE STOCK BAJO:</strong>
                     Hay <strong>{{ productosStockBajo.length }} producto(s)</strong> con stock igual o menor a <strong>{{ stockMinimoAlerta }} unidades</strong> que requieren solicitud de reposición.
                 </div>
-                <button type="button"
-                        class="btn-accion-indigo"
-                        style="background: #D97706; padding: 7px 14px; font-size: 12.5px;"
-                        (click)="mostrarModalStockBajo = true">
-                    📦 Ver Productos y Solicitar Stock
-                </button>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button"
+                            class="btn-actualizar-grilla"
+                            style="padding: 7px 12px; font-size: 12.5px;"
+                            (click)="mostrarModalStockBajo = true">
+                        👁️ Ver Resumen
+                    </button>
+                    <button type="button"
+                            class="btn-accion-indigo"
+                            style="background: #D97706; padding: 7px 14px; font-size: 12.5px;"
+                            (click)="cambiarTab(5); soloStockBajo = true">
+                        📦 Ir a Reposición de Stock →
+                    </button>
+                </div>
             </div>
 
             <!-- VENTANA MODAL CORPORATIVA DE ALERTA DE STOCK BAJO -->
@@ -297,7 +308,7 @@
 
                     <div style="padding: 20px; max-height: 360px; overflow-y: auto;">
                         <p style="margin: 0 0 12px; font-size: 13px; color: #475569;">
-                            Los siguientes productos han alcanzado el punto de reposición en almacén. Se recomienda generar una <strong>Solicitud de Pedido</strong> al área de Compras:
+                            Los siguientes productos han alcanzado el punto de reposición en almacén. Se recomienda generar una <strong>Solicitud de Reposición</strong> al Centro de Distribución (CEDI):
                         </p>
                         <table class="tabla-grilla-mass">
                             <thead>
@@ -333,8 +344,8 @@
                         <button type="button" class="btn-actualizar-grilla" (click)="mostrarModalStockBajo = false">
                             Cerrar
                         </button>
-                        <button type="button" class="btn-primario-mass" (click)="mostrarModalStockBajo = false; volverAAplicaciones()">
-                            Ir a Solicitudes / Aplicaciones →
+                        <button type="button" class="btn-primario-mass" (click)="mostrarModalStockBajo = false; cambiarTab(5); soloStockBajo = true">
+                            Ir a Bandeja de Reposición →
                         </button>
                     </div>
                 </div>
