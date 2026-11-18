@@ -729,3 +729,159 @@
     padding: 18px 14px 32px;
   }
 }
+
+/* ================= Calendario mensual (PE.01.01.01) ================= */
+
+.pestanas-vista {
+  margin-bottom: 0;
+}
+
+.cal-navegacion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cal-titulo {
+  min-width: 220px;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-align: center;
+  color: var(--pl-texto);
+}
+
+.cal-hoy {
+  margin-left: 8px;
+}
+
+.cal-marco {
+  overflow: hidden;
+  background: var(--pl-fondo);
+  border: 1px solid var(--pl-borde);
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(31, 36, 48, 0.06);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal-encabezado {
+  padding: 11px 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #fff;
+  background: #333f50;
+  border-right: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.cal-celda {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 112px;
+  padding: 8px 10px;
+  background: var(--pl-fondo);
+  border-right: 1px solid var(--pl-borde);
+  border-bottom: 1px solid var(--pl-borde);
+}
+
+.cal-celda-vacia {
+  background: #d5dce4;
+}
+
+.cal-finde {
+  background: #fafbfd;
+}
+
+.cal-feriado {
+  background: #fff6d6;
+}
+
+.cal-celda-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cal-numero {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #2f3b4c;
+}
+
+.cal-hoy-marca {
+  color: #fff;
+  background: var(--pl-primario);
+  border-radius: 50%;
+}
+
+.cal-quincena {
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--pl-primario);
+  background: color-mix(in srgb, var(--pl-primario) 10%, white);
+  border-radius: 999px;
+}
+
+.cal-nombre-feriado {
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #8a6d00;
+}
+
+.cal-notas {
+  padding: 14px 20px 18px;
+  background: #f1f1f1;
+}
+
+.cal-notas h4 {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  color: #333f50;
+}
+
+.cal-notas ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.86rem;
+  list-style: none;
+  color: var(--pl-texto);
+}
+
+@media (max-width: 720px) {
+  .cal-celda {
+    min-height: 72px;
+    padding: 6px;
+  }
+
+  .cal-nombre-feriado {
+    font-size: 0.66rem;
+  }
+
+  .cal-quincena {
+    display: none;
+  }
+
+  .cal-titulo {
+    min-width: 0;
+    font-size: 1.15rem;
+  }
+}

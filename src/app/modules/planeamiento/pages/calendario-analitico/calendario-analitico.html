@@ -5,17 +5,96 @@
       <p>PE.01.01.01 · Variables de calendario del modelo de demanda (solo lectura)</p>
     </div>
 
-    <div class="selector-anio">
-      <button type="button" class="btn-secundario" (click)="cambiarAnio(-1)">←</button>
-      <strong>{{ anio() }}</strong>
-      <button type="button" class="btn-secundario" (click)="cambiarAnio(1)">→</button>
+    <div class="pestanas pestanas-vista">
+      <button
+        type="button"
+        class="pestana"
+        [class.activa]="vista() === 'calendario'"
+        (click)="cambiarVista('calendario')">
+        Calendario
+      </button>
+      <button
+        type="button"
+        class="pestana"
+        [class.activa]="vista() === 'tabla'"
+        (click)="cambiarVista('tabla')">
+        Tabla anual
+      </button>
     </div>
+  </div>
+
+  <!-- Navegación por mes -->
+  <div class="cal-navegacion">
+    <button type="button" class="btn-secundario" (click)="mesAnterior()" aria-label="Mes anterior">←</button>
+    <h3 class="cal-titulo">{{ nombreMes() }} de {{ anio() }}</h3>
+    <button type="button" class="btn-secundario" (click)="mesSiguiente()" aria-label="Mes siguiente">→</button>
+    <button type="button" class="btn-secundario cal-hoy" (click)="irAHoy()">Hoy</button>
   </div>
 
   @if (cargando()) {
     <div class="estado-mensaje">Cargando calendario desde el servidor...</div>
   } @else if (errorMensaje()) {
     <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else if (dias().length === 0) {
+    <div class="estado-mensaje">No hay fechas cargadas para el año {{ anio() }}.</div>
+  } @else if (vista() === 'calendario') {
+    <div class="cal-marco">
+      <div class="cal-grid">
+        @for (encabezado of encabezados; track encabezado) {
+          <div class="cal-encabezado">{{ encabezado }}</div>
+        }
+
+        @for (celda of celdasMes(); track $index) {
+          @if (celda.vacia) {
+            <div class="cal-celda cal-celda-vacia"></div>
+          } @else {
+            <div
+              class="cal-celda"
+              [class.cal-feriado]="celda.info?.esFeriado"
+              [class.cal-finde]="celda.info?.esFinDeSemana && !celda.info?.esFeriado"
+              [title]="'Semana ISO ' + celda.info?.semanaIso + ' · Trimestre ' + celda.info?.trimestre">
+              <div class="cal-celda-cabecera">
+                <span class="cal-numero" [class.cal-hoy-marca]="celda.esHoy">{{ celda.dia }}</span>
+                @if (celda.info?.esQuincena) {
+                  <span class="cal-quincena">Quincena</span>
+                }
+              </div>
+              @if (celda.info?.esFeriado) {
+                <span class="cal-nombre-feriado">{{ celda.info?.nombreFeriado || 'Feriado' }}</span>
+              }
+            </div>
+          }
+        }
+      </div>
+
+      <div class="cal-notas">
+        <h4>N O T A S</h4>
+        <ul>
+          <li>
+            <strong>Feriados:</strong>
+            @if (resumenMes().feriados.length === 0) {
+              sin feriados nacionales en este mes.
+            } @else {
+              @for (f of resumenMes().feriados; track f.id; let ultimo = $last) {
+                {{ f.fecha | date: 'dd/MM' }} {{ f.nombreFeriado }}{{ ultimo ? '.' : ' ·' }}
+              }
+            }
+          </li>
+          <li>
+            <strong>Quincenas:</strong>
+            @for (q of resumenMes().quincenas; track q.id; let ultimo = $last) {
+              {{ q.fecha | date: 'dd/MM' }}{{ ultimo ? '.' : ',' }}
+            } @empty {
+              ninguna.
+            }
+          </li>
+          <li>
+            <strong>Días del mes:</strong> {{ resumenMes().dias }} ·
+            <strong>Fines de semana:</strong> {{ resumenMes().finesDeSemana }} días
+          </li>
+        </ul>
+      </div>
+    </div>
   } @else {
     <div class="resumen">
       {{ dias().length }} días · {{ totalFeriados() }} feriados
@@ -46,12 +125,6 @@
               <td class="texto-centro">{{ d.esFinDeSemana ? 'Sí' : '-' }}</td>
               <td class="texto-centro">{{ d.esQuincena ? 'Sí' : '-' }}</td>
               <td>{{ d.esFeriado ? (d.nombreFeriado || 'Feriado') : '-' }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="8" class="sin-datos">
-                No hay fechas cargadas para el año {{ anio() }}.
-              </td>
             </tr>
           }
         </tbody>
