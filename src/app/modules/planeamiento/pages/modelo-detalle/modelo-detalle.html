@@ -1,0 +1,128 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      @if (modelo(); as m) {
+        <h2>
+          Modelo {{ m.versionModelo }}
+          @if (m.esModeloOptimo) {
+            <span class="chip-optimo">★ Óptimo</span>
+          }
+        </h2>
+        <p>
+          Ciclo {{ m.cicloCodigo }} · {{ m.algoritmo }} · Dataset v{{ m.datasetVersion }} ·
+          Entrenamiento: {{ etiquetaEntrenamiento(m) }} · Aprobación: {{ etiquetaAprobacion(m) }}
+        </p>
+      } @else {
+        <h2>Detalle del modelo</h2>
+        <p>PE.01.02.01 · Entrenamiento de modelos</p>
+      }
+    </div>
+
+    <a class="btn-secundario btn-volver" routerLink="/planeamiento/modelos">← Volver</a>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando modelo desde el servidor...</div>
+  } @else if (errorMensaje()) {
+    <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else if (modelo(); as m) {
+    <!-- Métricas de validación -->
+    <div class="tarjetas-resumen">
+      <div class="tarjeta-resumen">
+        <span class="valor">{{ m.mape !== null ? (m.mape | number: '1.0-2') + '%' : '-' }}</span>
+        <span class="etiqueta">MAPE</span>
+      </div>
+      <div class="tarjeta-resumen">
+        <span class="valor">{{ m.wape !== null ? (m.wape | number: '1.0-2') + '%' : '-' }}</span>
+        <span class="etiqueta">WAPE</span>
+      </div>
+      <div class="tarjeta-resumen">
+        <span class="valor">{{ m.sesgo !== null ? (m.sesgo | number: '1.0-2') + '%' : '-' }}</span>
+        <span class="etiqueta">Sesgo</span>
+      </div>
+      <div class="tarjeta-resumen">
+        <span class="valor valor-texto">
+          {{ m.fechaEntrenamiento ? (m.fechaEntrenamiento | date: 'dd/MM/yyyy HH:mm') : 'Sin entrenar' }}
+        </span>
+        <span class="etiqueta">Fecha de entrenamiento</span>
+      </div>
+    </div>
+
+    <!-- Datos de la corrida -->
+    <div class="datos-modelo">
+      <div class="bloque-dato">
+        <h4>Períodos</h4>
+        <p>
+          <strong>Entrenamiento:</strong>
+          {{ m.entrenamientoDesde | date: 'dd/MM/yyyy' }} – {{ m.entrenamientoHasta | date: 'dd/MM/yyyy' }}
+        </p>
+        <p>
+          <strong>Validación:</strong>
+          {{ m.validacionDesde | date: 'dd/MM/yyyy' }} – {{ m.validacionHasta | date: 'dd/MM/yyyy' }}
+        </p>
+        <p><strong>Artefacto:</strong> {{ m.rutaArtefacto || 'Aún no generado' }}</p>
+      </div>
+
+      <div class="bloque-dato">
+        <h4>Hiperparámetros</h4>
+        <pre class="bloque-json">{{ hiperparametrosFormateados(m) }}</pre>
+      </div>
+    </div>
+
+    <!-- Pronósticos del modelo -->
+    <h3 class="titulo-seccion">Pronósticos generados</h3>
+
+    @if (pronosticos(); as p) {
+      <div class="tabla-contenedor">
+        <table class="tabla-erp">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Almacén</th>
+              <th>SKU</th>
+              <th>Producto</th>
+              <th class="texto-derecha">Demanda pronosticada</th>
+              <th class="texto-derecha">Límite inferior</th>
+              <th class="texto-derecha">Límite superior</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of p.items; track f.id) {
+              <tr>
+                <td>{{ f.fecha | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ f.almacen }}</td>
+                <td>{{ f.productoSku }}</td>
+                <td>{{ f.producto }}</td>
+                <td class="texto-derecha">{{ f.demandaPronosticada | number: '1.0-3' }}</td>
+                <td class="texto-derecha">{{ f.limiteInferior !== null ? (f.limiteInferior | number: '1.0-3') : '-' }}</td>
+                <td class="texto-derecha">{{ f.limiteSuperior !== null ? (f.limiteSuperior | number: '1.0-3') : '-' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="sin-datos">Este modelo todavía no tiene pronósticos.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="paginacion">
+        <button
+          type="button"
+          class="btn-secundario"
+          [disabled]="p.pagina <= 1 || cargandoPagina()"
+          (click)="cargarPronosticos(p.pagina - 1)">
+          Anterior
+        </button>
+        <span>Página {{ p.pagina }} de {{ totalPaginas(p) }} · {{ p.total | number }} registros</span>
+        <button
+          type="button"
+          class="btn-secundario"
+          [disabled]="p.pagina >= totalPaginas(p) || cargandoPagina()"
+          (click)="cargarPronosticos(p.pagina + 1)">
+          Siguiente
+        </button>
+      </div>
+    }
+  }
+</div>

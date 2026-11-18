@@ -453,10 +453,15 @@ export const MENU: AppMenu[] = [
       opciones: [
         { nombre: 'Datasets logísticos', ruta: '/planeamiento/datasets', proceso: 'PE.01.01.01' },
         { nombre: 'Calendario analítico', ruta: '/planeamiento/calendario', proceso: 'PE.01.01.01' },
-        {nombre: 'Variables de modelado', ruta: '/planeamiento/features-demanda', proceso: 'PE.01.01.02'},
+        { nombre: 'Variables de modelado', ruta: '/planeamiento/features-demanda', proceso: 'PE.01.01.02' },
+      ],
+    },
+    {
+      nombre: 'Modelado predictivo',
+      opciones: [
+        { nombre: 'Modelos de demanda', ruta: '/planeamiento/modelos', proceso: 'PE.01.02.01' },
       ],
     },
   ],
 },
-
 ];

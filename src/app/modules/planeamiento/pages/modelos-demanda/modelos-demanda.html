@@ -1,0 +1,179 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      <h2>Modelos de demanda</h2>
+      <p>PE.01.02.01 · Entrenamiento de modelos predictivos (XGBoost / LightGBM)</p>
+    </div>
+
+    <button type="button" class="btn-primario" (click)="abrirModal()">+ Registrar entrenamiento</button>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando modelos desde el servidor...</div>
+  } @else if (errorMensaje()) {
+    <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else {
+    <div class="tabla-contenedor">
+      <table class="tabla-erp">
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th>Ciclo</th>
+            <th>Algoritmo</th>
+            <th>Dataset</th>
+            <th>Períodos</th>
+            <th class="texto-derecha">MAPE</th>
+            <th class="texto-derecha">WAPE</th>
+            <th class="texto-derecha">Sesgo</th>
+            <th>Entrenamiento</th>
+            <th>Aprobación</th>
+            <th class="texto-centro">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of modelos(); track item.id) {
+            <tr>
+              <td>
+                <strong>{{ item.versionModelo }}</strong>
+                @if (item.esModeloOptimo) {
+                  <span class="chip-optimo">★ Óptimo</span>
+                }
+              </td>
+              <td>{{ item.cicloCodigo }}</td>
+              <td>{{ item.algoritmo }}</td>
+              <td>v{{ item.datasetVersion }}</td>
+              <td>
+                <div class="periodos-modelo">
+                  <span>
+                    Entren.: {{ item.entrenamientoDesde | date: 'dd/MM/yy' }} –
+                    {{ item.entrenamientoHasta | date: 'dd/MM/yy' }}
+                  </span>
+                  <span>
+                    Valid.: {{ item.validacionDesde | date: 'dd/MM/yy' }} –
+                    {{ item.validacionHasta | date: 'dd/MM/yy' }}
+                  </span>
+                </div>
+              </td>
+              <td class="texto-derecha">{{ item.mape !== null ? (item.mape | number: '1.0-2') + '%' : '-' }}</td>
+              <td class="texto-derecha">{{ item.wape !== null ? (item.wape | number: '1.0-2') + '%' : '-' }}</td>
+              <td class="texto-derecha">{{ item.sesgo !== null ? (item.sesgo | number: '1.0-2') + '%' : '-' }}</td>
+              <td>
+                <span [class]="claseEntrenamiento(item)">{{ etiquetaEntrenamiento(item) }}</span>
+              </td>
+              <td>
+                <span [class]="claseAprobacion(item)">{{ etiquetaAprobacion(item) }}</span>
+              </td>
+              <td class="texto-centro">
+                <a class="btn-enlace" [routerLink]="['/planeamiento/modelos', item.id]">Ver detalle</a>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="11" class="sin-datos">No hay modelos de demanda registrados.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (modalAbierto()) {
+    <div class="modal-overlay">
+      <div class="modal-card">
+        <h3>Registrar entrenamiento</h3>
+        <p class="modal-subtitulo">
+          Registra la corrida. Las métricas las completa el pipeline de entrenamiento.
+        </p>
+
+        @if (errorModal()) {
+          <div class="estado-error modal-error">{{ errorModal() }}</div>
+        }
+
+        <form [formGroup]="modeloForm" (ngSubmit)="guardarModelo()">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ciclo de planeamiento *</label>
+              <select formControlName="cicloPlaneamientoId">
+                <option [ngValue]="null">Seleccione un ciclo</option>
+                @for (c of ciclos(); track c.id) {
+                  <option [ngValue]="c.id">{{ c.codigo }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Dataset *</label>
+              <select formControlName="datasetLogisticoId">
+                <option [ngValue]="null">
+                  {{ datasetsCiclo().length === 0 ? 'Seleccione primero un ciclo' : 'Seleccione un dataset' }}
+                </option>
+                @for (d of datasetsCiclo(); track d.id) {
+                  <option [ngValue]="d.id">
+                    v{{ d.version }} · {{ d.ventanaDesde | date: 'dd/MM/yy' }} –
+                    {{ d.ventanaHasta | date: 'dd/MM/yy' }} · {{ d.alcanceCategoria }}
+                  </option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Algoritmo *</label>
+              <select formControlName="algoritmoId">
+                <option [ngValue]="null">Seleccione un algoritmo</option>
+                @for (a of algoritmos(); track a.id) {
+                  <option [ngValue]="a.id">{{ a.nombre }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Versión del modelo *</label>
+              <input type="text" formControlName="versionModelo" placeholder="Ej. xgb-2026.11-v1" maxlength="50" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Entrenamiento desde *</label>
+              <input type="date" formControlName="entrenamientoDesde" />
+            </div>
+            <div class="form-group">
+              <label>Entrenamiento hasta *</label>
+              <input type="date" formControlName="entrenamientoHasta" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Validación desde *</label>
+              <input type="date" formControlName="validacionDesde" />
+            </div>
+            <div class="form-group">
+              <label>Validación hasta *</label>
+              <input type="date" formControlName="validacionHasta" />
+            </div>
+          </div>
+
+          <p class="nota-formulario">
+            El entrenamiento va primero y la validación después. Ambos períodos deben estar dentro de la
+            ventana del dataset.
+          </p>
+
+          <div class="form-group">
+            <label>Hiperparámetros (JSON)</label>
+            <textarea formControlName="hiperparametrosJson" rows="3" placeholder='{"max_depth": 6, "learning_rate": 0.1}'></textarea>
+          </div>
+
+          <div class="modal-acciones">
+            <button type="button" class="btn-secundario" (click)="cerrarModal()">Cancelar</button>
+            <button type="submit" class="btn-primario" [disabled]="modeloForm.invalid || guardando()">
+              {{ guardando() ? 'Guardando...' : 'Registrar' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

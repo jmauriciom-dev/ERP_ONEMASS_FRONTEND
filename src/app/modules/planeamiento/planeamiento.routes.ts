@@ -29,4 +29,15 @@ export const PLANEAMIENTO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/features-demanda/features-demanda').then((m) => m.FeaturesDemanda),
   },
+  // PE.01.02.01 - Entrenamiento de modelos
+  {
+    path: 'modelos',
+    loadComponent: () =>
+      import('./pages/modelos-demanda/modelos-demanda').then((m) => m.ModelosDemanda),
+  },
+  {
+    path: 'modelos/:id',
+    loadComponent: () =>
+      import('./pages/modelo-detalle/modelo-detalle').then((m) => m.ModeloDetalle),
+  },
 ];
