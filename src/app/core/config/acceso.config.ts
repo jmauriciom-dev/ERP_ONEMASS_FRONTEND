@@ -11,4 +11,19 @@ export const ROLES_MODULO: Record<string, string[]> = {
   mantenimiento: ['CONTROL_PATRIMONIAL', ROL_GENERAL_PRUEBAS],
   reportes: ['AUDITOR', 'GERENCIA', ROL_GENERAL_PRUEBAS],
   seguridad: ['ADMIN_ERP', ROL_GENERAL_PRUEBAS],
+  // Maestros (Sucursales y Almacenes): roles de lectura de SucursalBackController.
+  maestros: [
+    'GESTOR_MAESTROS',
+    'ANALISTA_COMPRAS',
+    'OPERADOR_RECEPCION',
+    'CONTROL_INVENTARIO',
+    'COORDINADOR_DISTRIBUCION',
+    'ANALISTA_PLANEAMIENTO',
+    'AUDITOR',
+    'GERENCIA',
+    ROL_GENERAL_PRUEBAS,
+  ],
 };
+
+/** Roles que pueden crear, editar o deshabilitar maestros (Sucursales y Almacenes). */
+export const ROLES_ESCRITURA_MAESTROS: string[] = ['GESTOR_MAESTROS', ROL_GENERAL_PRUEBAS];

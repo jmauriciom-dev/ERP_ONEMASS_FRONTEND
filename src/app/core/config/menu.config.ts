@@ -29,6 +29,19 @@ export const MENU: AppMenu[] = [
     grupos: [{ nombre: 'Administración', opciones: [{ nombre: 'Usuarios y roles', ruta: '/seguridad/usuarios' }] }],
   },
   {
+    nombre: 'Maestros',
+    ruta: '/maestros',
+    grupos: [
+      {
+        nombre: 'Estructura organizacional',
+        opciones: [
+          { nombre: 'Sucursales', ruta: '/maestros/sucursales' },
+          { nombre: 'Almacenes', ruta: '/maestros/almacenes' },
+        ],
+      },
+    ],
+  },
+  {
     nombre: 'Compras y Abastecimiento',
     ruta: '/compras',
     grupos: [
