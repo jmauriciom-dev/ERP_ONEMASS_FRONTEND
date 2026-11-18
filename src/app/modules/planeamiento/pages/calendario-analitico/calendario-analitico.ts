@@ -10,7 +10,7 @@ const DIAS_SEMANA = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   standalone: true,
   imports: [CommonModule],
   templateUrl: './calendario-analitico.html',
-  styleUrl: './calendario-analitico.css',
+  styleUrl: '../../planeamiento-compartido.css',
 })
 export class CalendarioAnalitico implements OnInit {
   private calendarioService = inject(CalendarioAnaliticoService);
