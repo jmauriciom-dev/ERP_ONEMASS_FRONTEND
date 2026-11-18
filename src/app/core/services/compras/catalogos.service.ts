@@ -19,8 +19,10 @@ export class CatalogosService {
     ? `${isDevMode() ? '/api' : API_CONFIG.baseUrl}/solicitudes-area/catalogos`
     : `${API_CONFIG.baseUrl}/catalogos`;
 
-  productos(): Observable<ProductoCatalogo[]> {
-    return this.http.get<ProductoCatalogo[]>(`${this.url}/productos`);
+  productos(tipo?: 'MATERIAL' | 'ACTIVO'): Observable<ProductoCatalogo[]> {
+    return this.http.get<ProductoCatalogo[]>(`${this.url}/productos`, {
+      params: tipo ? { tipo } : {},
+    });
   }
 
   almacenes(): Observable<AlmacenCatalogo[]> {

@@ -16,7 +16,7 @@ type Pestana = 'ventas' | 'stock';
   standalone: true,
   imports: [CommonModule, RouterLink],
   templateUrl: './dataset-detalle.html',
-  styleUrl: './dataset-detalle.css',
+  styleUrl: '../../planeamiento-compartido.css',
 })
 export class DatasetDetalle implements OnInit {
   private datasetService = inject(DatasetLogisticoService);
