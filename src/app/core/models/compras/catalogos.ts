@@ -2,6 +2,7 @@ export interface ProductoCatalogo {
   id: number;
   sku: string;
   nombre: string;
+  tipoCatalogo: 'MATERIAL' | 'ACTIVO';
   unidad: string | null;
   pesoKg: number;
 }

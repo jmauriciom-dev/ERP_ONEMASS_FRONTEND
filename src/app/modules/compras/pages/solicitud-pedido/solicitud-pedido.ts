@@ -72,7 +72,9 @@ export class SolicitudPedido implements OnInit {
 
   itemsCatalogo = computed<OpcionCatalogo[]>(() =>
     this.tipo() !== 'SERVICIO'
-      ? this.productos().map((p) => ({ valor: String(p.id), texto: `${p.sku} · ${p.nombre}` }))
+      ? this.productos()
+          .filter((p) => p.tipoCatalogo === this.tipo())
+          .map((p) => ({ valor: String(p.id), texto: `${p.sku} · ${p.nombre}` }))
       : this.servicios().map((s) => ({ valor: s.nombre, texto: `${s.codigo} · ${s.nombre}` }))
   );
 
@@ -146,7 +148,9 @@ export class SolicitudPedido implements OnInit {
     let nueva: LineaForm;
 
     if (this.tipo() !== 'SERVICIO') {
-      const p = this.productos().find((x) => String(x.id) === this.itemSel());
+      const p = this.productos().find(
+        (x) => String(x.id) === this.itemSel() && x.tipoCatalogo === this.tipo()
+      );
       if (!p) return;
 
       nueva = {

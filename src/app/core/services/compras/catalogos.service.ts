@@ -16,8 +16,10 @@ export class CatalogosService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_CONFIG.baseUrl}/catalogos`;
 
-  productos(): Observable<ProductoCatalogo[]> {
-    return this.http.get<ProductoCatalogo[]>(`${this.url}/productos`);
+  productos(tipo?: 'MATERIAL' | 'ACTIVO'): Observable<ProductoCatalogo[]> {
+    return this.http.get<ProductoCatalogo[]>(`${this.url}/productos`, {
+      params: tipo ? { tipo } : {},
+    });
   }
 
   almacenes(): Observable<AlmacenCatalogo[]> {
