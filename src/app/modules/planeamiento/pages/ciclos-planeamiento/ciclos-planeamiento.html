@@ -1,69 +1,225 @@
 <div class="contenedor-ciclos">
-  <div class="cabecera">
-    <div>
-      <h2>Ciclos de Planeamiento</h2>
-      <p>Control de los ciclos de planeamiento y demanda logística</p>
+  <!-- Encabezado -->
+  <header class="cabecera">
+    <div class="cabecera-titulo">
+      <div class="cabecera-icono" aria-hidden="true">📈</div>
+      <div>
+        <h2>Ciclos de Planeamiento</h2>
+        <p>PE.01 · Control de los ciclos de planeamiento y demanda logística</p>
+      </div>
     </div>
 
-    <button type="button" class="btn-primario" (click)="abrirModal()">+ Nuevo ciclo</button>
-  </div>
+    <button type="button" class="btn-primario" (click)="abrirModal()">
+      <span aria-hidden="true">＋</span> Nuevo ciclo
+    </button>
+  </header>
 
-  @if (cargando()) {
-    <div class="estado-mensaje">Cargando ciclos desde el servidor...</div>
-  } @else if (errorMensaje()) {
-    <div class="estado-error">{{ errorMensaje() }}</div>
-  } @else {
-    <div class="tabla-contenedor">
-      <table class="tabla-erp">
-        <thead>
-          <tr>
-            <th>Código</th>
-            <th>Descripción</th>
-            <th>Inicio</th>
-            <th>Fin</th>
-            <th>Estado</th>
-            <th>Responsable</th>
-            <th class="texto-centro">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of ciclos(); track item.id) {
-            <tr>
-              <td><strong>{{ item.codigo }}</strong></td>
-              <td>{{ item.descripcion || '-' }}</td>
-              <td>{{ item.fechaInicio | date: 'dd/MM/yyyy' }}</td>
-              <td>{{ item.fechaFin ? (item.fechaFin | date: 'dd/MM/yyyy') : '-' }}</td>
-              <td>
-                <span [class]="item.habilitado ? 'badge-activo' : 'badge-inactivo'">
-                  {{ etiquetaEstado(item) }}
-                </span>
-              </td>
-              <td>{{ item.responsableNombre || '-' }}</td>
-              <td class="texto-centro">
-                <button type="button" class="btn-icono" (click)="abrirModal(item)" title="Editar">
-                  ✏️
-                </button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="7" class="sin-datos">
-                No hay ciclos de planeamiento registrados.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+  <!-- Indicadores -->
+  <section class="indicadores" aria-label="Resumen de ciclos">
+    <article class="indicador">
+      <span class="indicador-icono tono-azul" aria-hidden="true">📋</span>
+      <div>
+        <strong>{{ resumen().total }}</strong>
+        <span>Ciclos registrados</span>
+      </div>
+    </article>
+    <article class="indicador">
+      <span class="indicador-icono tono-violeta" aria-hidden="true">⚙️</span>
+      <div>
+        <strong>{{ resumen().enCurso }}</strong>
+        <span>En curso</span>
+      </div>
+    </article>
+    <article class="indicador">
+      <span class="indicador-icono tono-verde" aria-hidden="true">✅</span>
+      <div>
+        <strong>{{ resumen().cerrados }}</strong>
+        <span>Cerrados</span>
+      </div>
+    </article>
+    <article class="indicador">
+      <span class="indicador-icono tono-rojo" aria-hidden="true">↩️</span>
+      <div>
+        <strong>{{ resumen().devueltos }}</strong>
+        <span>Devueltos para ajuste</span>
+      </div>
+    </article>
+  </section>
+
+  <!-- Tabla -->
+  <section class="panel-tabla">
+    <div class="barra-herramientas">
+      <label class="buscador">
+        <span aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          placeholder="Buscar por código, descripción o responsable"
+          [value]="busqueda()"
+          (input)="alBuscar($any($event.target).value)" />
+      </label>
+
+      <select
+        class="filtro-estado"
+        aria-label="Filtrar por estado"
+        [value]="filtroEstado()"
+        (change)="alFiltrarEstado($any($event.target).value)">
+        <option value="0">Todos los estados</option>
+        @for (e of estados; track e.id) {
+          <option [value]="e.id">{{ e.etiqueta }}</option>
+        }
+      </select>
     </div>
-  }
 
+    @if (errorMensaje()) {
+      <div class="estado-vacio estado-vacio-error">
+        <div class="estado-icono" aria-hidden="true">⚠️</div>
+        <h3>No se pudo cargar la información</h3>
+        <p>{{ errorMensaje() }}</p>
+        <button type="button" class="btn-secundario" (click)="cargarCiclos()">Reintentar</button>
+      </div>
+    } @else {
+      <div class="tabla-scroll">
+        <table class="tabla-erp">
+          <thead>
+            <tr>
+              <th>Ciclo</th>
+              <th>Período</th>
+              <th>Estado</th>
+              <th>Avance</th>
+              <th>Responsable</th>
+              <th class="texto-centro">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (cargando()) {
+              @for (i of filasEsqueleto; track i) {
+                <tr class="fila-esqueleto">
+                  <td><span class="barra-esqueleto ancho-l"></span></td>
+                  <td><span class="barra-esqueleto ancho-m"></span></td>
+                  <td><span class="barra-esqueleto ancho-m"></span></td>
+                  <td><span class="barra-esqueleto ancho-m"></span></td>
+                  <td><span class="barra-esqueleto ancho-m"></span></td>
+                  <td><span class="barra-esqueleto ancho-s"></span></td>
+                </tr>
+              }
+            } @else {
+              @for (item of ciclosPagina(); track item.id) {
+                <tr>
+                  <td>
+                    <div class="celda-ciclo">
+                      <span class="codigo-chip">{{ item.codigo }}</span>
+                      <span class="descripcion">{{ item.descripcion || 'Sin descripción' }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="celda-periodo">
+                      <span>
+                        {{ item.fechaInicio | date: 'dd/MM/yyyy' }}
+                        <em>→</em>
+                        {{ item.fechaFin ? (item.fechaFin | date: 'dd/MM/yyyy') : 'Sin fecha fin' }}
+                      </span>
+                      @if (duracionDias(item); as dias) {
+                        <small>{{ dias }} días</small>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    <span class="insignia-estado estado-{{ item.estadoId }}">
+                      <i aria-hidden="true"></i>{{ etiquetaEstado(item) }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="avance" [class.avance-alerta]="esDevuelto(item)">
+                      <div class="avance-pista">
+                        <div class="avance-relleno" [style.width.%]="porcentajeAvance(item)"></div>
+                      </div>
+                      <span>{{ porcentajeAvance(item) }}%</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="celda-responsable">
+                      <span class="avatar" aria-hidden="true">{{ iniciales(item.responsableNombre) }}</span>
+                      <span>{{ item.responsableNombre || 'Sin asignar' }}</span>
+                    </div>
+                  </td>
+                  <td class="texto-centro">
+                    <button
+                      type="button"
+                      class="btn-icono"
+                      (click)="abrirModal(item)"
+                      title="Editar ciclo"
+                      aria-label="Editar ciclo {{ item.codigo }}">
+                      ✏️
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr class="fila-vacia">
+                  <td colspan="6">
+                    <div class="estado-vacio">
+                      <div class="estado-icono" aria-hidden="true">🗂️</div>
+                      @if (ciclos().length === 0) {
+                        <h3>Aún no hay ciclos de planeamiento</h3>
+                        <p>Crea el primer ciclo para empezar a organizar el planeamiento de la demanda.</p>
+                        <button type="button" class="btn-primario" (click)="abrirModal()">
+                          ＋ Crear el primer ciclo
+                        </button>
+                      } @else {
+                        <h3>Sin resultados</h3>
+                        <p>Ningún ciclo coincide con la búsqueda o el filtro aplicado.</p>
+                        <button type="button" class="btn-secundario" (click)="limpiarFiltros()">
+                          Limpiar filtros
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (!cargando() && ciclosFiltrados().length > 0) {
+        <footer class="pie-tabla">
+          <span>
+            Mostrando {{ ciclosPagina().length }} de {{ ciclosFiltrados().length }}
+            {{ ciclosFiltrados().length === 1 ? 'ciclo' : 'ciclos' }}
+          </span>
+
+          <div class="paginacion">
+            <button
+              type="button"
+              class="btn-pagina"
+              [disabled]="paginaActual() <= 1"
+              (click)="irAPagina(paginaActual() - 1)">
+              ‹ Anterior
+            </button>
+            <span class="pagina-actual">{{ paginaActual() }} / {{ totalPaginas() }}</span>
+            <button
+              type="button"
+              class="btn-pagina"
+              [disabled]="paginaActual() >= totalPaginas()"
+              (click)="irAPagina(paginaActual() + 1)">
+              Siguiente ›
+            </button>
+          </div>
+        </footer>
+      }
+    }
+  </section>
+
+  <!-- Modal -->
   @if (modalAbierto()) {
     <div class="modal-overlay">
-      <div class="modal-card">
+      <div class="modal-card" role="dialog" aria-modal="true">
         <h3>{{ cicloSeleccionadoId() ? 'Editar ciclo' : 'Registrar nuevo ciclo' }}</h3>
+        <p class="modal-subtitulo">
+          {{ cicloSeleccionadoId() ? 'Modifica los datos del ciclo de planeamiento.' : 'Define el período y el responsable del ciclo.' }}
+        </p>
 
         @if (errorModal()) {
-          <div class="estado-error modal-error">{{ errorModal() }}</div>
+          <div class="alerta-error">{{ errorModal() }}</div>
         }
 
         <form [formGroup]="cicloForm" (ngSubmit)="guardarCiclo()">
@@ -100,7 +256,7 @@
           <div class="modal-acciones">
             <button type="button" class="btn-secundario" (click)="cerrarModal()">Cancelar</button>
             <button type="submit" class="btn-primario" [disabled]="cicloForm.invalid || guardando()">
-              {{ cicloSeleccionadoId() ? 'Actualizar cambios' : 'Guardar ciclo' }}
+              {{ guardando() ? 'Guardando...' : cicloSeleccionadoId() ? 'Actualizar cambios' : 'Guardar ciclo' }}
             </button>
           </div>
         </form>
