@@ -637,17 +637,8 @@ export class UsuariosSeguridad implements OnInit {
       return;
     }
     if (err.status === 409) {
-      const esConcurrencia =
-        normalizado.includes('modificad') ||
-        normalizado.includes('concurren') ||
-        normalizado.includes('rowversion') ||
-        (!normalizado.includes('principal') && !normalizado.includes('duplicad'));
-      if (esConcurrencia) {
-        this.necesitaRecargarSucursales.set(true);
-        this.errorSucursalesModal.set(MENSAJE_CONCURRENCIA_SUCURSALES);
-        return;
-      }
-      this.errorSucursalesModal.set(limpio);
+      this.necesitaRecargarSucursales.set(true);
+      this.errorSucursalesModal.set(MENSAJE_CONCURRENCIA_SUCURSALES);
       return;
     }
     if (err.status === 400 || err.status === 422) {

@@ -1,14 +1,20 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 import {
   SolicitudPedido,
   SolicitudPedidoLista,
 } from '../../../../core/models/compras/solicitud-pedido';
+import { AuthService } from '../../../../core/services/auth';
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
-import { mensajeDeError } from '../../../../core/utils/mensaje-error';
+import {
+  MENSAJE_SESION_EXPIRADA,
+  mensajeErrorSolicitudPedido,
+} from '../../../../core/utils/mensaje-error-solicitud-pedido';
 
 @Component({
   selector: 'app-autorizacion-solicitudes',
@@ -19,6 +25,8 @@ import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 export class AutorizacionSolicitudes implements OnInit {
   private readonly servicio = inject(SolicitudPedidoService);
   private readonly ruta = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private seleccionInicialPendiente = true;
 
   pendientes = signal<SolicitudPedidoLista[]>([]);
@@ -38,7 +46,33 @@ export class AutorizacionSolicitudes implements OnInit {
   resultado = signal<SolicitudPedido | null>(null); // decisión ya tomada sobre la solicitud abierta
   error = signal<string | null>(null);
 
-  puedeRechazar = computed(() => this.motivo().trim().length >= 10 && !this.procesando());
+  tieneRolAutorizador = computed(() =>
+    this.auth.tieneRol('JEFATURA_AREA', ROL_GENERAL_PRUEBAS),
+  );
+  asignacionTerritorial = computed(() => {
+    const sucursalId = this.detalle()?.sucursalId;
+    return sucursalId == null
+      ? null
+      : this.auth.sucursales().find(sucursal => sucursal.sucursalId === sucursalId) ?? null;
+  });
+  puedeOperarSolicitud = computed(() => {
+    const solicitud = this.detalle();
+    return !!solicitud &&
+      solicitud.estado === 'PENDIENTE_AUTORIZACION' &&
+      this.tieneRolAutorizador() &&
+      this.asignacionTerritorial()?.puedeOperar === true;
+  });
+  soloConsultaTerritorial = computed(
+    () => !!this.detalle() && this.asignacionTerritorial()?.puedeConsultar === true &&
+      this.asignacionTerritorial()?.puedeOperar === false,
+  );
+  puedeRechazar = computed(
+    () =>
+      this.motivo().trim().length >= 10 &&
+      this.puedeOperarSolicitud() &&
+      !this.procesando() &&
+      !this.resultado(),
+  );
 
   ngOnInit(): void {
     this.cargarPendientes();
@@ -58,7 +92,7 @@ export class AutorizacionSolicitudes implements OnInit {
         }
       },
       error: (err) => {
-        this.error.set(mensajeDeError(err, 'No se pudieron cargar las solicitudes pendientes.'));
+        this.manejarError(err, 'No se pudieron cargar las solicitudes pendientes.');
         this.cargando.set(false);
       },
     });
@@ -81,7 +115,7 @@ export class AutorizacionSolicitudes implements OnInit {
       },
       error: (err) => {
         if (this.seleccionadaId() !== id) return;
-        this.error.set(mensajeDeError(err, 'No se pudo cargar la solicitud.'));
+        this.manejarError(err, 'No se pudo cargar la solicitud.');
         this.cargandoDetalle.set(false);
       },
     });
@@ -89,7 +123,15 @@ export class AutorizacionSolicitudes implements OnInit {
 
   aprobar(): void {
     const id = this.seleccionadaId();
-    if (id === null || this.procesando() || this.resultado() || this.detalle()?.estado !== 'PENDIENTE_AUTORIZACION') return;
+    if (id === null || this.procesando() || this.resultado()) return;
+    if (this.detalle()?.estado !== 'PENDIENTE_AUTORIZACION') {
+      this.error.set('La solicitud ya no está pendiente de autorización.');
+      return;
+    }
+    if (!this.puedeOperarSolicitud()) {
+      this.error.set(this.mensajeBloqueoTerritorial());
+      return;
+    }
 
     this.procesando.set(true);
     this.error.set(null);
@@ -102,7 +144,16 @@ export class AutorizacionSolicitudes implements OnInit {
 
   rechazar(): void {
     const id = this.seleccionadaId();
-    if (id === null || !this.puedeRechazar() || this.resultado() || this.detalle()?.estado !== 'PENDIENTE_AUTORIZACION') return;
+    if (id === null || this.procesando() || this.resultado()) return;
+    if (this.detalle()?.estado !== 'PENDIENTE_AUTORIZACION') {
+      this.error.set('La solicitud ya no está pendiente de autorización.');
+      return;
+    }
+    if (!this.puedeOperarSolicitud()) {
+      this.error.set(this.mensajeBloqueoTerritorial());
+      return;
+    }
+    if (this.motivo().trim().length < 10) return;
 
     this.procesando.set(true);
     this.error.set(null);
@@ -120,7 +171,27 @@ export class AutorizacionSolicitudes implements OnInit {
   }
 
   private alFallar(err: unknown, defecto: string): void {
-    this.error.set(mensajeDeError(err, defecto));
+    this.manejarError(err, defecto);
     this.procesando.set(false);
+  }
+
+  mensajeBloqueoTerritorial(): string {
+    const solicitud = this.detalle();
+    if (solicitud?.sucursalId === null || solicitud?.sucursalId === undefined) {
+      return 'Solicitud histórica sin sucursal. Solo lectura.';
+    }
+    if (this.soloConsultaTerritorial()) {
+      return 'La sucursal seleccionada está disponible solo para consulta.';
+    }
+    return 'No tiene permiso para operar en la sucursal seleccionada.';
+  }
+
+  private manejarError(err: unknown, defecto: string): void {
+    if (err instanceof HttpErrorResponse && err.status === 401) {
+      this.error.set(MENSAJE_SESION_EXPIRADA);
+      this.auth.salir().subscribe(() => void this.router.navigate(['/']));
+      return;
+    }
+    this.error.set(mensajeErrorSolicitudPedido(err, defecto));
   }
 }

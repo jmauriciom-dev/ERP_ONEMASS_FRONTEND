@@ -4,7 +4,10 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { routes } from '../../../app.routes';
 import { API_CONFIG } from '../../config/api.config';
-import { SolicitudPedidoGuardar } from '../../models/compras/solicitud-pedido';
+import {
+  CorregirSolicitudPedidoDto,
+  CrearSolicitudPedidoDto,
+} from '../../models/compras/solicitud-pedido';
 import { CatalogosService } from './catalogos.service';
 import { CatalogoServicioService } from './catalogo-servicio.service';
 import { SolicitudPedidoService } from './solicitud-pedido.service';
@@ -42,17 +45,30 @@ describe('Solicitudes de Compras en ambas rutas', () => {
   });
 
   it('envía y corrige solicitudes personales sin enviar un identificador de usuario desde el navegador', () => {
-    const solicitud: SolicitudPedidoGuardar = { areaSolicitante: 'Transporte', tipo: 'SERVICIO', detalles: [{ cantidad: 1, descripcion: 'Mantenimiento' }] };
+    const solicitud: CrearSolicitudPedidoDto = {
+      sucursalId: 1,
+      areaSolicitante: 'Transporte',
+      tipo: 'SERVICIO',
+      detalles: [{ cantidad: 1, descripcion: 'Mantenimiento' }],
+    };
     const servicio = area.get(SolicitudPedidoService);
     servicio.crear(solicitud).subscribe();
     const crear = http.expectOne(API_CONFIG.baseUrl + '/solicitudes-pedido');
     expect(crear.request.method).toBe('POST');
     expect(crear.request.body).toEqual(solicitud);
+    expect(crear.request.body.sucursalId).toBe(1);
+    expect('usuarioId' in crear.request.body).toBe(false);
     crear.flush({ id: 15 });
 
-    servicio.corregir(15, solicitud).subscribe();
+    const correccion: CorregirSolicitudPedidoDto = {
+      areaSolicitante: solicitud.areaSolicitante,
+      tipo: solicitud.tipo,
+      detalles: solicitud.detalles,
+    };
+    servicio.corregir(15, correccion).subscribe();
     const corregir = http.expectOne(API_CONFIG.baseUrl + '/solicitudes-pedido/15');
     expect(corregir.request.method).toBe('PUT');
+    expect('sucursalId' in corregir.request.body).toBe(false);
     corregir.flush({ id: 15 });
   });
 

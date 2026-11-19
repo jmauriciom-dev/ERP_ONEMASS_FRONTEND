@@ -30,6 +30,7 @@ h2 { font-size: clamp(26px, 3vw, 34px); font-weight: 750; letter-spacing: -.6px;
 .codigo-solicitud { display: inline-flex; gap: 7px; align-items: center; color: #4b3b8a; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .codigo-solicitud i { font-size: 10px; opacity: .65; }
 .secundario { display: block; margin-top: 5px; color: #91899e; font-size: 11px; }
+.solo-consulta { display: inline-block; color: #8a641c; background: #fff5dc; border-radius: 20px; padding: 5px 8px; font-size: 11px; white-space: nowrap; }
 .area { display: flex; align-items: center; gap: 9px; min-width: 120px; }
 .area i { color: #9b91ad; }
 .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; padding: 6px 9px; border-radius: 6px; line-height: 1.5; white-space: nowrap; }

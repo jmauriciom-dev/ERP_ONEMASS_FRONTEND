@@ -11,6 +11,10 @@ export interface SolicitudPedidoDetalle {
 export interface SolicitudPedido {
   id: number;
   numero: string;
+  sucursalId: number | null;
+  sucursalCodigo: string | null;
+  sucursalNombre: string | null;
+  tipoSucursal: string | null;
   areaSolicitante: string;
   centroCostoId: number | null;
   tipo: string;
@@ -25,6 +29,10 @@ export interface SolicitudPedido {
 export interface SolicitudPedidoLista {
   id: number;
   numero: string;
+  sucursalId: number | null;
+  sucursalCodigo: string | null;
+  sucursalNombre: string | null;
+  tipoSucursal: string | null;
   areaSolicitante: string;
   tipo: string;
   fechaSolicitud: string;
@@ -45,3 +53,9 @@ export interface SolicitudPedidoGuardar {
     cantidad: number;
   }>;
 }
+
+export interface CrearSolicitudPedidoDto extends SolicitudPedidoGuardar {
+  sucursalId: number;
+}
+
+export type CorregirSolicitudPedidoDto = SolicitudPedidoGuardar;
