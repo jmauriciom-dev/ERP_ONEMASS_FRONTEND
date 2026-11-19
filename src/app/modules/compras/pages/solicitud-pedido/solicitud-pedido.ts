@@ -125,13 +125,23 @@ export class SolicitudPedido implements OnInit {
       : this.servicios().map((s) => ({ valor: s.nombre, texto: `${s.codigo} · ${s.nombre}` }))
   );
 
-  puedeAgregar = computed(() => this.itemSel() !== '' && (this.cantidad() ?? 0) > 0);
+  puedeAgregar = computed(() => this.itemSel() !== '' && Number.isInteger(this.cantidad()) && (this.cantidad() ?? 0) > 0);
+
+  escribirCantidad(evento: Event): void {
+    this.capturarSucursalFormularioSiDisponible();
+    const campo = evento.target as HTMLInputElement;
+    if (!/^\d*$/.test(campo.value)) {
+      campo.value = this.cantidad()?.toString() ?? '';
+      return;
+    }
+    this.cantidad.set(campo.value === '' ? null : Number(campo.value));
+  }
   detallesValidos = computed(
     () =>
       this.lineas().length > 0 &&
       this.lineas().every(
         linea =>
-          Number.isFinite(linea.cantidad) &&
+          Number.isInteger(linea.cantidad) &&
           linea.cantidad > 0 &&
           (linea.productoId === null
             ? linea.descripcion.trim().length > 0
@@ -214,7 +224,7 @@ export class SolicitudPedido implements OnInit {
   agregar(): void {
     this.capturarSucursalFormularioSiDisponible();
     const cant = this.cantidad() ?? 0;
-    if (!this.itemSel() || cant <= 0) return;
+    if (!this.itemSel() || !Number.isInteger(cant) || cant <= 0) return;
 
     let nueva: LineaForm;
 
@@ -313,6 +323,10 @@ export class SolicitudPedido implements OnInit {
       }
     }
     if (!this.puedeEnviar()) return;
+    if (this.lineas().some(l => !Number.isInteger(l.cantidad) || l.cantidad <= 0)) {
+      this.error.set('Las cantidades deben ser unidades enteras mayores que cero.');
+      return;
+    }
 
     const id = this.corrigiendoId();
     const detalles = this.lineas().map(linea =>

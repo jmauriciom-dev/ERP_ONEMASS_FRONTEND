@@ -20,7 +20,13 @@ td small { display: block; color: var(--texto-secundario); margin-top: 4px; }
 .etiqueta.sin-rol { background: #f1f2f5; color: #6b7280; }
 .etiqueta.habilitada { background: #e8f5e9; color: #22652d; }
 .etiqueta.estado-cuenta { background: #f3f4f6; color: #374151; }
-.fila-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.fila-acciones { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: max-content; }
+.fila-acciones button { min-height: 38px; white-space: nowrap; }
+.btn-estado { border-color: #b45309; color: #92400e; }
+.btn-estado:hover:not(:disabled) { background: #fff7ed; }
+.peligro { background: #b42318; border: 1px solid #b42318; color: white; }
+.confirmacion-estado { width: min(480px, 100%); }
+.confirmacion-estado .modal-contenido { padding-top: 18px; line-height: 1.5; }
 .aviso-autoasignacion { color: #8a5300; font-size: 11px; margin-top: 6px; max-width: 230px; }
 .editor-cabecera { justify-content: flex-start; padding-bottom: 20px; border-bottom: 1px solid var(--borde); }
 .editor-cabecera h3 { line-height: 1.2; }

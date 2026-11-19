@@ -259,3 +259,4 @@
     transform: translateY(0);
   }
 }
+.enlace-precios { display: inline-block; margin-right: 10px; color: var(--color-identidad02); font-weight: 600; white-space: nowrap; }

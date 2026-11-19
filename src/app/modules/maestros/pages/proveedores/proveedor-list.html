@@ -47,6 +47,7 @@
                 </span>
               </td>
               <td class="texto-centro">
+                @if (puedeVerPrecios()) { <a class="enlace-precios" [routerLink]="['/maestros/proveedores', item.proveedorId, 'precios']">Lista de precios</a> }
                 <button type="button" class="btn-icono" (click)="abrirModal(item)" title="Editar">
                   ✏️
                 </button>

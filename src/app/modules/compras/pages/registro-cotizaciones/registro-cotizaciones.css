@@ -121,3 +121,6 @@ h2 { margin: 0; color: var(--color-identidad02); font-size: 24px; }
 .cabecera-tabla h3 { margin: 0; }
 .tabla th small, .tabla td small { font-weight: 400; color: var(--texto-secundario); }
 .tabla input[type='number'] { max-width: 130px; }
+.tabla td small { display: block; margin-top: 5px; font-size: 11px; color: #8a5300; }
+.acciones .confirmacion { display: inline-flex; align-items: center; gap: 7px; max-width: 310px; font-size: 12px; line-height: 1.4; }
+.confirmacion input[type='checkbox'] { width: 17px; height: 17px; flex: none; accent-color: var(--color-identidad02); }

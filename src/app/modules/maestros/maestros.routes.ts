@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { authGuard } from '../../core/guards/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../core/config/acceso.config';
 
 export const MAESTROS_ROUTES: Routes = [
   {
@@ -21,5 +23,11 @@ export const MAESTROS_ROUTES: Routes = [
   {
     path: 'proveedores',
     loadComponent: () => import('./pages/proveedores/proveedor-list').then((m) => m.ProveedorListComponent),
+  },
+  {
+    path: 'proveedores/:id/precios',
+    canActivate: [authGuard],
+    data: { roles: ['GESTOR_MAESTROS', 'ANALISTA_COMPRAS', 'ADMIN_ERP', ROL_GENERAL_PRUEBAS] },
+    loadComponent: () => import('./pages/proveedores/precios-proveedor').then((m) => m.PreciosProveedor),
   },
 ];

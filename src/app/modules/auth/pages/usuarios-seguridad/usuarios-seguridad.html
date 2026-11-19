@@ -53,6 +53,9 @@
                       Asignar sucursales
                     </button>
                   }
+                  <button type="button" class="secundario btn-estado" [disabled]="esUsuarioAutenticado(usuario)"
+                    [attr.aria-label]="(usuario.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar') + ' a ' + usuario.nombre + ' ' + usuario.apellidos"
+                    (click)="abrirEstado(usuario)">{{ usuario.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar' }}</button>
                 </div>
                 @if (puedeAdministrarSucursales() && esUsuarioAutenticado(usuario)) {
                   <small class="aviso-autoasignacion">{{ mensajeAutoasignacion }}</small>
@@ -83,6 +86,27 @@
     </form>
   </section>
 </div>
+
+@if (modalAbierto() === 'estado' && usuarioEstado(); as usuario) {
+  <div class="modal-capa">
+    <section class="roles-modal confirmacion-estado" role="dialog" aria-modal="true" aria-labelledby="titulo-estado">
+      <div class="modal-cabecera">
+        <div><h3 id="titulo-estado">{{ usuario.estado === 'ACTIVO' ? 'Desactivar cuenta' : 'Reactivar cuenta' }}</h3>
+          <p class="correo"><strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong> · {{ usuario.correo }}</p></div>
+      </div>
+      <div class="modal-contenido">
+        @if (error()) { <p class="mensaje error" role="alert">{{ error() }}</p> }
+        <p>{{ usuario.estado === 'ACTIVO' ? 'La persona dejará de ingresar al ERP y sus sesiones actuales se cerrarán. Se conservarán sus registros para auditoría.' : 'La persona podrá volver a ingresar con sus credenciales y roles anteriores.' }}</p>
+      </div>
+      <div class="modal-acciones">
+        <button type="button" class="secundario" [disabled]="procesando()" (click)="cerrarModal()">Cancelar</button>
+        <button type="button" [class]="usuario.estado === 'ACTIVO' ? 'peligro' : 'primario'" [disabled]="procesando()" (click)="confirmarEstado()">
+          {{ procesando() ? 'Guardando…' : usuario.estado === 'ACTIVO' ? 'Desactivar cuenta' : 'Reactivar cuenta' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
 
 @if (modalAbierto() === 'nuevo' || modalAbierto() === 'editar') {
   @if (modalAbierto(); as modo) {

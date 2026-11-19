@@ -223,6 +223,9 @@ export class AuthService {
   asignarRoles(id: number, roles: string[]): Observable<UsuarioErp> {
     return this.http.put<UsuarioErp>(`${this.url}/usuarios/${id}/roles`, { roles });
   }
+  cambiarEstadoUsuario(id: number, activar: boolean): Observable<UsuarioErp> {
+    return this.http.put<UsuarioErp>(`${this.url}/usuarios/${id}/estado`, { activar });
+  }
 
   private limpiar(): void {
     this.token.set(null);

@@ -78,10 +78,9 @@ export class OrdenCompra implements OnInit {
       .map(l => ({ solicitudCotizacionItemId: l.solicitudCotizacionItemId, cantidad: Number(this.cantidades[l.solicitudCotizacionItemId]) }));
     if (!lineas.length || lineas.some(l => {
       const origen = saldo.lineas.find(x => x.solicitudCotizacionItemId === l.solicitudCotizacionItemId)!;
-      return !Number.isFinite(l.cantidad) || l.cantidad > origen.cantidadPendiente ||
-        (origen.unidad.toUpperCase() === 'UND' && !Number.isInteger(l.cantidad));
+      return !Number.isInteger(l.cantidad) || l.cantidad > origen.cantidadPendiente;
     })) {
-      this.error.set('Indica cantidades válidas sin superar el saldo. Para unidades (UND), usa números enteros.');
+      this.error.set('Indica cantidades enteras mayores que cero sin superar el saldo pendiente.');
       return;
     }
     this.procesando.set(true);

@@ -1,0 +1,63 @@
+<div class="cabecera-precios">
+  <div>
+    <p class="miga">Maestros › Proveedores › Lista de precios</p>
+    <h2>Precios y plazos del proveedor</h2>
+    @if (proveedor(); as p) { <p><strong>{{ p.razonSocial }}</strong> · RUC {{ p.ruc }}</p> }
+  </div>
+  <a routerLink="/maestros/proveedores">← Volver a proveedores</a>
+</div>
+
+<div class="aviso">Esta lista sirve como referencia para preparar cotizaciones. Un precio marcado «Demostración» es simulado y debe confirmarse antes de registrar una oferta. Una cotización ya guardada conserva su precio aunque aquí se actualice.</div>
+@if (error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
+@if (mensaje()) { <div class="mensaje exito" role="status">{{ mensaje() }}</div> }
+
+@if (cargando()) { <p class="vacio">Cargando materiales y precios…</p> }
+@else {
+  @if (puedeEditar() && proveedor()) {
+    <section class="tarjeta">
+      <h3>Agregar material a la lista</h3>
+      <div class="formulario">
+        <label class="producto">Material
+          <select [(ngModel)]="nuevo.productoId">
+            <option [ngValue]="null">Selecciona un material</option>
+            @for (p of disponibles(); track p.id) { <option [ngValue]="p.id">{{ p.sku }} · {{ p.nombre }} ({{ p.unidad }})</option> }
+          </select>
+        </label>
+        <label>Precio unitario ({{ nuevo.monedaCodigo }}) <input type="number" min="0.01" step="0.01" [(ngModel)]="nuevo.precioUnitario" /></label>
+        <label>Entrega (días) <input type="number" min="1" max="365" step="1" [(ngModel)]="nuevo.plazoEntregaDias" /></label>
+        <label>Origen
+          <select [(ngModel)]="nuevo.fuente">
+            <option value="REFERENCIAL_DEMO">Demostración</option>
+            <option value="INFORMADO_PROVEEDOR">Informado por proveedor</option>
+          </select>
+        </label>
+        <label>Válido hasta <input type="date" [(ngModel)]="nuevo.vigenteHasta" /></label>
+        <button type="button" class="principal" [disabled]="!nuevo.productoId || guardando()" (click)="guardarNuevo()">Agregar</button>
+      </div>
+    </section>
+  }
+
+  <section class="tarjeta">
+    <h3>Materiales en la lista <small>{{ precios().length }} registros</small></h3>
+    <div class="tabla-contenedor">
+      <table>
+        <thead><tr><th>Material</th><th>Precio unitario</th><th>Entrega (días)</th><th>Origen</th><th>Válido hasta</th><th>Activo</th><th></th></tr></thead>
+        <tbody>
+          @for (p of precios(); track p.id) {
+            <tr>
+              <td><strong>{{ p.productoSku }}</strong><span>{{ p.productoNombre }}</span></td>
+              @if (borradores[p.productoId]; as b) {
+                <td><input type="number" min="0.01" step="0.01" [disabled]="!puedeEditar()" [(ngModel)]="b.precioUnitario" [attr.aria-label]="'Precio de ' + p.productoNombre" /><small>{{ b.monedaCodigo }}</small></td>
+                <td><input type="number" min="1" max="365" step="1" [disabled]="!puedeEditar()" [(ngModel)]="b.plazoEntregaDias" [attr.aria-label]="'Plazo de ' + p.productoNombre" /></td>
+                <td><select [disabled]="!puedeEditar()" [(ngModel)]="b.fuente"><option value="REFERENCIAL_DEMO">Demostración</option><option value="INFORMADO_PROVEEDOR">Informado por proveedor</option></select></td>
+                <td><input type="date" [disabled]="!puedeEditar()" [(ngModel)]="b.vigenteHasta" /></td>
+                <td><input type="checkbox" [disabled]="!puedeEditar()" [(ngModel)]="b.habilitado" [attr.aria-label]="'Activo ' + p.productoNombre" /></td>
+                <td>@if (puedeEditar()) { <button type="button" class="secundario" [disabled]="guardando()" (click)="guardar(p.productoId, b)">Guardar</button> }</td>
+              }
+            </tr>
+          } @empty { <tr><td colspan="7" class="vacio">Este proveedor todavía no tiene materiales en su lista.</td></tr> }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
