@@ -143,15 +143,21 @@ export class RecepcionMercaderia implements OnInit {
     return 'observada'; // Observada, Rechazada
   }
 
-  iniciarNuevaRecepcion(): void {
+  iniciarNuevaRecepcion(numeroOc: string): void {
     this.reiniciar();
+    this.seleccionarOrdenPendiente(numeroOc);
     this.vistaBandeja.set(false);
   }
 
   volverABandeja(): void {
     this.vistaBandeja.set(true);
-    this.cargarBandeja();
     this.reiniciar();
+    this.actualizarBandeja();
+  }
+
+  actualizarBandeja(): void {
+    this.cargarCatalogosIniciales();
+    this.cargarBandeja();
   }
 
   cargarCatalogosIniciales(): void {

@@ -18,15 +18,14 @@
         </nav>
 
         <div class="hero-title-row">
-          <h1>Recepción de Mercadería</h1>
-          <span class="badge-sede">CEDI HUACHO</span>
+          <h1>Recepción de mercadería de proveedor</h1>
           @if (!vistaBandeja() && recepcionActual(); as rec) {
             <span class="badge-expediente">{{ rec.numero }} · {{ rec.estado }}</span>
           }
         </div>
 
         <p class="hero-subtitle">
-          Registra, verifica y controla el ingreso de mercadería al centro de distribución de manera eficiente.
+          Selecciona una orden enviada, registra la llegada del proveedor y continúa la revisión del expediente.
         </p>
       </div>
       <div class="hero-right">
@@ -53,14 +52,32 @@
   <!-- ============================================================== -->
   @if (vistaBandeja()) {
     <section class="erp-card" style="margin-top: 20px;">
+      <div class="card-header-dark"><div class="card-title-group"><h2>Órdenes de compra por recibir</h2></div></div>
+      <div class="card-body">
+        <p>Elige la OC del camión que llegó. El proveedor y el RUC se toman de la orden; los datos del transporte se anotan al recibir sus documentos.</p>
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <thead><tr><th>Orden</th><th>Proveedor</th><th>Entrega esperada</th><th>Ítems pendientes</th><th>Unidades pendientes</th><th>Acción</th></tr></thead>
+            <tbody>
+              @for (oc of ordenesPendientes(); track oc.ordenCompraId) {
+                <tr>
+                  <td><strong>{{ oc.numero }}</strong></td><td>{{ oc.proveedor }}</td>
+                  <td>{{ oc.fechaEntregaEsperada ? (oc.fechaEntregaEsperada | date:'dd/MM/yyyy') : 'No indicada' }}</td>
+                  <td>{{ oc.lineasPendientes }}</td><td>{{ oc.saldoPendiente }}</td>
+                  <td><button type="button" class="btn-primary-navy" [disabled]="cargando()" (click)="iniciarNuevaRecepcion(oc.numero)">Registrar llegada</button></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="center muted-text">No hay OC enviadas con unidades pendientes de recepción.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <section class="erp-card" style="margin-top: 20px;">
       <div class="card-header-dark" style="display: flex; justify-content: space-between; align-items: center;">
         <div class="card-title-group">
-          <h2>Bandeja de Entradas al CEDI</h2>
-        </div>
-        <div>
-          <button type="button" class="btn-primary-gold" (click)="iniciarNuevaRecepcion()">
-            <span>+ Nueva Recepción (Llegada)</span>
-          </button>
+          <h2>Recepciones registradas</h2>
         </div>
       </div>
       <div class="card-body">
@@ -77,8 +94,8 @@
             </div>
           </div>
           <div class="field-box" style="display: flex; align-items: flex-end;">
-            <button class="btn-secondary-outline" (click)="cargarBandeja()" [disabled]="cargando()">
-              ↻ Actualizar Grilla
+            <button class="btn-secondary-outline" (click)="actualizarBandeja()" [disabled]="cargando()">
+              ↻ Actualizar listas
             </button>
           </div>
         </div>
@@ -187,7 +204,7 @@
               </div>
               <div class="card-body">
                 <div class="fields-grid-3">
-                  <!-- Orden de Compra: NUEVO, solo se puede elegir de la lista de OC pendientes -->
+                  <!-- La OC se elige en la bandeja antes de registrar la llegada. -->
                   <div class="field-box">
                     <div class="field-icon">
                       <svg viewBox="0 0 24 24" fill="currentColor">
@@ -196,18 +213,7 @@
                     </div>
                     <div class="field-content">
                       <label>Orden de Compra (OC)</label>
-                      @if (!recepcionId()) {
-                        <select (change)="seleccionarOrdenPendiente($any($event.target).value)">
-                          <option value="" [selected]="ordenCompra() === ''">Seleccione OC pendiente...</option>
-                          @for (oc of ordenesPendientes(); track oc.ordenCompraId) {
-                            <option [value]="oc.numero" [selected]="oc.numero === ordenCompra()">
-                              {{ oc.numero }} — {{ oc.proveedor }} — Sucursal {{ oc.sucursalId }}
-                            </option>
-                          }
-                        </select>
-                      } @else {
-                        <input type="text" [value]="ordenCompra()" disabled />
-                      }
+                      <input type="text" [value]="ordenCompra()" disabled />
                     </div>
                   </div>
                   <!-- Placa -->
@@ -338,6 +344,9 @@
                     </div>
                   </div>
                 </div>
+                @if (!recepcionId()) {
+                  <p class="muted-text">La placa, empresa transportista, RUC y datos del conductor se copian de la guía y documentos presentados por el transporte al llegar. El RUC del proveedor ya viene de la OC y puede ser distinto al del transportista.</p>
+                }
 
                 <!-- NUEVO: aviso cuando no hay OC para recibir -->
                 @if (!recepcionId() && ordenesPendientes().length === 0) {
@@ -353,8 +362,8 @@
                 }
                 @if (!recepcionId()) {
                   <div class="card-actions-split">
-                    <button type="button" class="btn-secondary-outline" (click)="reiniciar()">
-                      ↻ Limpiar
+                    <button type="button" class="btn-secondary-outline" (click)="volverABandeja()">
+                      ← Cambiar OC
                     </button>
                     <button
                       type="button"
