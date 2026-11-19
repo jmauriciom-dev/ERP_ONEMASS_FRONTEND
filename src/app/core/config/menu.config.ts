@@ -71,7 +71,10 @@ export const MENU: AppMenu[] = [
       },
       {
         nombre: 'Órdenes de compra',
-        opciones: [{ nombre: 'Órdenes de compra', ruta: '/compras/ordenes/emision', roles: ['ANALISTA_COMPRAS', 'JEFATURA_AREA'] }],
+        opciones: [
+          { nombre: 'Bandeja de órdenes', ruta: '/compras/ordenes/bandeja', roles: ['ANALISTA_COMPRAS', 'JEFATURA_AREA'] },
+          { nombre: 'Generar orden', ruta: '/compras/ordenes/emision', roles: ['ANALISTA_COMPRAS'] },
+        ],
       },
     ],
   },
