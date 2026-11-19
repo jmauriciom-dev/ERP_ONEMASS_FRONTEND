@@ -4,10 +4,40 @@
     <span class="app-header__title">ONEMASS</span>
   </div>
   <div class="app-header__actions">
-    @if (auth.usuario(); as usuario) {
+    @if (usuario(); as u) {
+      <div class="app-header__branch" aria-live="polite">
+        @if (cargandoSucursales()) {
+          <span class="app-header__branch-status">Cargando sucursales...</span>
+        } @else if (sucursales().length === 0) {
+          <span class="app-header__branch-status app-header__branch-status--empty">
+            No hay sucursales disponibles
+          </span>
+        } @else if (mostrarSelectorSucursal()) {
+          <label class="app-header__branch-label" for="selector-sucursal-activa">Sucursal</label>
+          <select
+            id="selector-sucursal-activa"
+            class="app-header__branch-select"
+            aria-label="Sucursal activa"
+            [value]="sucursalActivaId() ?? ''"
+            (change)="cambiarSucursal($any($event.target).value)">
+            @for (sucursal of sucursales(); track sucursal.sucursalId) {
+              <option
+                [value]="sucursal.sucursalId"
+                [selected]="sucursal.sucursalId === sucursalActivaId()">
+                {{ etiquetaOpcionSucursal(sucursal) }}
+              </option>
+            }
+          </select>
+        } @else if (sucursalSoloLectura(); as sucursal) {
+          <span class="app-header__branch-badge">
+            {{ sucursal.codigo }} · {{ sucursal.nombre }}
+          </span>
+        }
+      </div>
+
       <div class="app-header__user">
-        <span>{{ usuario.nombre }} {{ usuario.apellidos }}</span>
-        <small>{{ usuario.correo }}</small>
+        <span>{{ u.nombre }} {{ u.apellidos }}</span>
+        <small>{{ u.correo }}</small>
       </div>
       <button type="button" class="app-header__logout" (click)="salir()">Cerrar sesión</button>
     }

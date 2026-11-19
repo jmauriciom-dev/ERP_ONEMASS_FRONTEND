@@ -1,7 +1,15 @@
-import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, signal } from '@angular/core';
-import { catchError, Observable, of, tap } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { catchError, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
 import { API_CONFIG } from '../config/api.config';
+import {
+  AlcanceSucursalUsuarioDto,
+  SucursalActivaGuardada,
+  SucursalAutorizadaDto,
+} from '../models/seguridad/sucursal-contexto';
+
+const CLAVE_SESION = 'erp_sesion';
+const CLAVE_SUCURSAL_ACTIVA = 'erp_sucursal_activa';
 
 export interface UsuarioErp {
   usuarioId: number;
@@ -25,21 +33,179 @@ export class AuthService {
   private readonly url = `${API_CONFIG.baseUrl}/seguridad`;
   readonly token = signal<string | null>(this.leerToken());
   readonly usuario = signal<UsuarioErp | null>(null);
+  readonly alcanceSucursales = signal<AlcanceSucursalUsuarioDto | null>(null);
+  readonly cargandoSucursales = signal(false);
+  readonly sucursalActivaId = signal<number | null>(null);
+
+  readonly sucursales = computed<SucursalAutorizadaDto[]>(
+    () => this.alcanceSucursales()?.sucursales ?? [],
+  );
+  readonly sucursalActiva = computed<SucursalAutorizadaDto | null>(() => {
+    const id = this.sucursalActivaId();
+    if (id == null) return null;
+    return this.sucursales().find(s => s.sucursalId === id) ?? null;
+  });
+  readonly puedeCambiarSucursal = computed(
+    () => this.alcanceSucursales()?.puedeCambiarSucursal ?? false,
+  );
+  readonly tieneAlcanceGlobal = computed(() => {
+    const alcance = this.alcanceSucursales();
+    return !!alcance && (alcance.alcanceGlobalConsulta || alcance.alcanceGlobalOperacion);
+  });
 
   login(correo: string, contrasena: string): Observable<SesionErp> {
-    return this.http.post<SesionErp>(`${this.url}/login`, { correo, contrasena }).pipe(tap(sesion => {
-      this.token.set(sesion.token);
-      this.usuario.set(sesion.usuario);
-      sessionStorage.setItem('erp_sesion', sesion.token);
-    }));
+    return this.http.post<SesionErp>(`${this.url}/login`, { correo, contrasena }).pipe(
+      tap(sesion => {
+        this.token.set(sesion.token);
+        this.usuario.set(sesion.usuario);
+        this.alcanceSucursales.set(null);
+        this.cargandoSucursales.set(false);
+        this.sucursalActivaId.set(null);
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem(CLAVE_SESION, sesion.token);
+        }
+      }),
+      switchMap(sesion => this.cargarAlcanceSucursales().pipe(map(() => sesion))),
+    );
   }
 
   verificar(): Observable<UsuarioErp | null> {
     if (!this.token()) return of(null);
     return this.http.get<UsuarioErp>(`${this.url}/me`).pipe(
       tap(usuario => this.usuario.set(usuario)),
+      switchMap(usuario => {
+        const alcanceActual = this.alcanceSucursales();
+        if (alcanceActual && alcanceActual.usuarioId === usuario.usuarioId) {
+          return of(usuario);
+        }
+        return this.cargarAlcanceSucursales().pipe(map(() => usuario));
+      }),
       catchError(() => { this.limpiar(); return of(null); }),
     );
+  }
+
+  cargarAlcanceSucursales(): Observable<AlcanceSucursalUsuarioDto | null> {
+    if (!this.token()) {
+      this.alcanceSucursales.set(null);
+      this.cargandoSucursales.set(false);
+      this.limpiarSucursalActiva();
+      return of(null);
+    }
+    this.cargandoSucursales.set(true);
+    return this.http.get<AlcanceSucursalUsuarioDto>(`${this.url}/me/sucursales`).pipe(
+      tap(alcance => {
+        this.cargandoSucursales.set(false);
+        this.aplicarAlcance(alcance);
+      }),
+      catchError(err => {
+        this.cargandoSucursales.set(false);
+        if (err instanceof HttpErrorResponse && err.status === 401) {
+          this.limpiar();
+          return throwError(() => err);
+        }
+        this.alcanceSucursales.set(null);
+        this.limpiarSucursalActiva();
+        return of(null);
+      }),
+    );
+  }
+
+  aplicarAlcance(alcance: AlcanceSucursalUsuarioDto): void {
+    this.alcanceSucursales.set(alcance);
+    const disponibles = (alcance.sucursales ?? []).filter(
+      s => Number.isInteger(s.sucursalId) && s.sucursalId > 0,
+    );
+
+    if (disponibles.length === 0) {
+      this.limpiarSucursalActiva();
+      return;
+    }
+
+    if (disponibles.length === 1) {
+      const unicaId = disponibles[0].sucursalId;
+      this.sucursalActivaId.set(unicaId);
+      this.guardarSucursalActiva(alcance.usuarioId, unicaId);
+      return;
+    }
+
+    const guardada = this.leerSucursalActiva();
+    const esGuardadaValida =
+      guardada !== null &&
+      guardada.usuarioId === alcance.usuarioId &&
+      disponibles.some(s => s.sucursalId === guardada.sucursalId);
+
+    const esPrincipalValida =
+      alcance.sucursalPrincipalId != null &&
+      disponibles.some(s => s.sucursalId === alcance.sucursalPrincipalId);
+
+    const seleccionadaId = esGuardadaValida
+      ? guardada.sucursalId
+      : esPrincipalValida
+        ? (alcance.sucursalPrincipalId as number)
+        : disponibles[0].sucursalId;
+
+    this.sucursalActivaId.set(seleccionadaId);
+    this.guardarSucursalActiva(alcance.usuarioId, seleccionadaId);
+  }
+
+  seleccionarSucursal(sucursalId: number): void {
+    const alcance = this.alcanceSucursales();
+    if (!alcance || !Number.isInteger(sucursalId) || sucursalId <= 0) return;
+
+    const disponibles = alcance.sucursales ?? [];
+    const autorizada = disponibles.some(s => s.sucursalId === sucursalId);
+    if (!autorizada) return;
+
+    if (disponibles.length > 1 && !alcance.puedeCambiarSucursal) return;
+
+    this.sucursalActivaId.set(sucursalId);
+    this.guardarSucursalActiva(alcance.usuarioId, sucursalId);
+  }
+
+  leerSucursalActiva(): SucursalActivaGuardada | null {
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(CLAVE_SUCURSAL_ACTIVA);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as Partial<SucursalActivaGuardada> | null;
+      if (
+        !parsed ||
+        typeof parsed.usuarioId !== 'number' ||
+        !Number.isInteger(parsed.usuarioId) ||
+        parsed.usuarioId <= 0 ||
+        typeof parsed.sucursalId !== 'number' ||
+        !Number.isInteger(parsed.sucursalId) ||
+        parsed.sucursalId <= 0
+      ) {
+        return null;
+      }
+      return { usuarioId: parsed.usuarioId, sucursalId: parsed.sucursalId };
+    } catch {
+      return null;
+    }
+  }
+
+  guardarSucursalActiva(usuarioId: number, sucursalId: number): void {
+    if (
+      typeof sessionStorage === 'undefined' ||
+      !Number.isInteger(usuarioId) ||
+      usuarioId <= 0 ||
+      !Number.isInteger(sucursalId) ||
+      sucursalId <= 0
+    ) {
+      return;
+    }
+    sessionStorage.setItem(
+      CLAVE_SUCURSAL_ACTIVA,
+      JSON.stringify({ usuarioId, sucursalId }),
+    );
+  }
+
+  limpiarSucursalActiva(): void {
+    this.sucursalActivaId.set(null);
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(CLAVE_SUCURSAL_ACTIVA);
+    }
   }
 
   salir(): Observable<unknown> {
@@ -59,7 +225,14 @@ export class AuthService {
   }
 
   private limpiar(): void {
-    this.token.set(null); this.usuario.set(null); sessionStorage.removeItem('erp_sesion');
+    this.token.set(null);
+    this.usuario.set(null);
+    this.alcanceSucursales.set(null);
+    this.cargandoSucursales.set(false);
+    this.limpiarSucursalActiva();
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(CLAVE_SESION);
+    }
   }
-  private leerToken(): string | null { return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem('erp_sesion'); }
+  private leerToken(): string | null { return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(CLAVE_SESION); }
 }

@@ -43,7 +43,59 @@ body {
 .app-header__actions {
   display: flex;
   align-items: center;
-  gap: 22px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.app-header__branch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-header__branch-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.app-header__branch-status,
+.app-header__branch-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--fondo01);
+  border: 1px solid var(--borde);
+  color: var(--texto-primario);
+  white-space: nowrap;
+}
+
+.app-header__branch-status--empty {
+  color: var(--texto-secundario);
+  font-weight: 500;
+}
+
+.app-header__branch-select {
+  height: 34px;
+  max-width: 300px;
+  padding: 4px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: var(--fondo02);
+  color: var(--texto-primario);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-header__branch-select:focus {
+  outline: 2px solid var(--color-identidad01);
+  outline-offset: 1px;
+  border-color: var(--color-identidad02);
 }
 
 .app-header__icon-btn {
@@ -111,4 +163,22 @@ body {
 .app-header__user i.fa-caret-down {
   font-size: 12px;
   color: var(--texto-secundario);
+}
+
+@media (max-width: 768px) {
+  .app-header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 16px;
+  }
+
+  .app-header__actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .app-header__branch-select {
+    max-width: 220px;
+  }
 }
