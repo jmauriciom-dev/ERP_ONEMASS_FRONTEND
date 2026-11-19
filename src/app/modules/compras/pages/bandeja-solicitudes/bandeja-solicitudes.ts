@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -10,11 +11,14 @@ import {
 } from '../../../../core/models/compras/estados-compras';
 import { SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
-import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 import { descargarSolicitudPedidoPdf, verSolicitudPedidoPdf } from '../../../../core/utils/solicitud-pedido-pdf';
 import { SOLICITUDES_PERSONALES } from '../../../../core/config/solicitudes.config';
 import { AuthService } from '../../../../core/services/auth';
 import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
+import {
+  MENSAJE_SESION_EXPIRADA,
+  mensajeErrorSolicitudPedido,
+} from '../../../../core/utils/mensaje-error-solicitud-pedido';
 
 @Component({
   selector: 'app-bandeja-solicitudes',
@@ -27,6 +31,7 @@ export class BandejaSolicitudes implements OnInit {
   readonly rutaNueva = this.personal ? '/solicitudes-compra/nueva' : '/compras/solicitudes/nueva';
   private readonly servicio = inject(SolicitudPedidoService);
   readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   readonly puedeSolicitar = () => this.auth.tieneRol('SOLICITANTE_AREA', ROL_GENERAL_PRUEBAS);
   readonly puedeAutorizar = () => this.auth.tieneRol('JEFATURA_AREA', ROL_GENERAL_PRUEBAS);
   readonly puedeCotizar = () => this.auth.tieneRol('ANALISTA_COMPRAS', ROL_GENERAL_PRUEBAS);
@@ -86,7 +91,7 @@ export class BandejaSolicitudes implements OnInit {
         this.cargando.set(false);
       },
       error: (err) => {
-        this.error.set(mensajeDeError(err, 'No se pudieron cargar las solicitudes.'));
+        this.manejarError(err, 'No se pudieron cargar las solicitudes.');
         this.cargando.set(false);
       },
     });
@@ -106,14 +111,46 @@ export class BandejaSolicitudes implements OnInit {
     return claseEstado(this.estados, estado);
   }
 
+  puedeCorregirSolicitud(solicitud: SolicitudPedidoLista): boolean {
+    if (
+      solicitud.estado !== 'RECHAZADA' ||
+      solicitud.sucursalId === null ||
+      !this.puedeSolicitar()
+    ) {
+      return false;
+    }
+    return this.auth.sucursales().some(
+      sucursal => sucursal.sucursalId === solicitud.sucursalId && sucursal.puedeOperar,
+    );
+  }
+
+  esSoloConsulta(solicitud: SolicitudPedidoLista): boolean {
+    if (solicitud.sucursalId === null) return false;
+    return this.auth.sucursales().some(
+      sucursal =>
+        sucursal.sucursalId === solicitud.sucursalId &&
+        sucursal.puedeConsultar &&
+        !sucursal.puedeOperar,
+    );
+  }
+
   pdf(id: number, descargar = false): void {
     const ventana = descargar ? null : window.open('', '_blank');
     if (!descargar && !ventana) { this.error.set('Permite las ventanas emergentes para ver el PDF.'); return; }
     if (ventana) ventana.document.body.textContent = 'Cargando solicitud...';
     this.servicio.obtener(id).subscribe({
       next: solicitud => void (descargar ? descargarSolicitudPedidoPdf(solicitud) : verSolicitudPedidoPdf(solicitud, ventana))
-        .catch(e => this.error.set(mensajeDeError(e, 'No se pudo generar el PDF.'))),
-      error: err => { ventana?.close(); this.error.set(mensajeDeError(err, 'No se pudo cargar la solicitud para el PDF.')); },
+        .catch(e => this.manejarError(e, 'No se pudo generar el PDF.')),
+      error: err => { ventana?.close(); this.manejarError(err, 'No se pudo cargar la solicitud para el PDF.'); },
     });
+  }
+
+  private manejarError(err: unknown, defecto: string): void {
+    if (err instanceof HttpErrorResponse && err.status === 401) {
+      this.error.set(MENSAJE_SESION_EXPIRADA);
+      this.auth.salir().subscribe(() => void this.router.navigate(['/']));
+      return;
+    }
+    this.error.set(mensajeErrorSolicitudPedido(err, defecto));
   }
 }

@@ -543,7 +543,7 @@ describe('Administración de usuarios del ERP', () => {
     httpMock
       .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`)
       .flush(
-        { mensaje: 'El usuario fue modificado por otro usuario.' },
+        { mensaje: 'Conflicto con la sucursal principal.' },
         { status: 409, statusText: 'Conflict' },
       );
     fixture.detectChanges();

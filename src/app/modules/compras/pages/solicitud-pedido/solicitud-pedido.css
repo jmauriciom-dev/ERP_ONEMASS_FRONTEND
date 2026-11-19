@@ -72,7 +72,16 @@ fieldset:disabled button { cursor: default; }
 .mensaje.aviso { color: #825a15; border-color: #eddfa9; background: #fff9e9; }
 .mensaje.exito { display: flex; align-items: start; gap: 13px; color: #25664f; border-color: #c3e7d6; background: #eefaf3; }
 .mensaje.exito > i { font-size: 23px; }
+.territorial { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 18px; padding: 16px 20px; margin: 0 0 20px; border: 1px solid #e2dcef; border-left: 4px solid #6c59a4; border-radius: 10px; background: #fbfaff; }
+.territorial > div:first-child { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.territorial-etiqueta { color: #777187; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.territorial strong { color: #39317e; font-size: 14px; overflow-wrap: anywhere; }
+.territorial small { color: #777187; font-size: 11px; }
+.territorial-estado { padding: 6px 10px; border-radius: 20px; background: #eaf7ef; color: #26734e; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.territorial-estado.solo-consulta { background: #fff5dc; color: #8a641c; }
+.territorial-aviso { grid-column: 1 / -1; margin: 0; color: #825a15; font-size: 12px; line-height: 1.5; }
+.territorial-cambio { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid #e9e4f1; color: #9a5e19; font-size: 12px; }
 .solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 @media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; } .seccion { padding: 20px; } .tipos { grid-template-columns: 1fr; } .tipos button { padding: 13px; } }
 @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } .panel { position: static; } .tipos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .titulo-fila { align-items: flex-start; flex-direction: column; } .tipos, .fila-campos, .agregar, .nuevo-servicio .agregar { grid-template-columns: minmax(0, 1fr); } .seccion, .panel { padding: 18px; } }
+@media (max-width: 560px) { .titulo-fila { align-items: flex-start; flex-direction: column; } .tipos, .fila-campos, .agregar, .nuevo-servicio .agregar { grid-template-columns: minmax(0, 1fr); } .seccion, .panel { padding: 18px; } .territorial-cambio { align-items: flex-start; flex-direction: column; } }

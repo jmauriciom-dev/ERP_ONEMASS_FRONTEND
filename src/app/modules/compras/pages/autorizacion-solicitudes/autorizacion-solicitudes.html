@@ -23,7 +23,7 @@
       @else {
         @for (s of visibles(); track s.id) {
           <button type="button" class="pedido" [class.activo]="seleccionadaId() === s.id" [attr.aria-pressed]="seleccionadaId() === s.id" [disabled]="procesando()" (click)="seleccionar(s.id)">
-            <span><strong>{{ s.numero }}</strong><small>{{ s.areaSolicitante }}</small><small>{{ s.fechaSolicitud | date:'dd/MM/yyyy' }} · {{ s.cantidadItems }} ítems</small></span>
+            <span><strong>{{ s.numero }}</strong><small>{{ s.areaSolicitante }}</small><small>{{ s.sucursalId === null ? 'Sin sucursal histórica' : s.sucursalCodigo + ' - ' + s.sucursalNombre }}</small><small>{{ s.fechaSolicitud | date:'dd/MM/yyyy' }} · {{ s.cantidadItems }} ítems</small></span>
             <i class="bi bi-chevron-right" aria-hidden="true"></i>
           </button>
         } @empty { <p class="vacio">{{ pendientes().length ? 'No hay coincidencias con tu búsqueda.' : 'Todas las solicitudes pendientes han sido atendidas.' }}</p> }
@@ -42,7 +42,15 @@
         <div><dt>Área solicitante</dt><dd>{{ s.areaSolicitante }}</dd></div>
         <div><dt>Tipo</dt><dd>{{ s.tipo === 'MATERIAL' ? 'Material' : s.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</dd></div>
         <div><dt>Fecha de registro</dt><dd>{{ s.fechaSolicitud | date:'dd/MM/yyyy' }}</dd></div>
+        <div><dt>Sucursal</dt><dd>{{ s.sucursalId === null ? 'Sin sucursal histórica' : s.sucursalCodigo + ' - ' + s.sucursalNombre }}</dd>@if (s.sucursalId !== null && s.tipoSucursal) { <small>{{ s.tipoSucursal }}</small> }</div>
       </dl>
+      @if (s.sucursalId === null) {
+        <p class="mensaje aviso" role="status">Solicitud histórica sin sucursal. Solo lectura.</p>
+      } @else if (soloConsultaTerritorial()) {
+        <p class="mensaje aviso" role="status">Solo consulta: puedes revisar la solicitud, pero no aprobarla ni rechazarla.</p>
+      } @else if (!puedeOperarSolicitud() && s.estado === 'PENDIENTE_AUTORIZACION') {
+        <p class="mensaje aviso" role="status">{{ mensajeBloqueoTerritorial() }}</p>
+      }
       @if (s.observacion) { <div class="observacion"><strong>Motivo u observaciones del área</strong><p>{{ s.observacion }}</p></div> }
 
       <h4>Ítems solicitados</h4>
@@ -63,14 +71,14 @@
         } @else {
           <div class="mensaje error" role="status"><strong>Solicitud rechazada</strong><p>{{ r.motivoRechazo }}</p><p>El área solicitante podrá corregirla y reenviarla.</p></div>
         }
-      } @else if (s.estado === 'PENDIENTE_AUTORIZACION') {
+      } @else if (s.estado === 'PENDIENTE_AUTORIZACION' && puedeOperarSolicitud()) {
         <div class="decision">
           <h4>Decisión de jefatura</h4>
           <p>Aprueba para continuar con Compras o indica el motivo de rechazo para que el área corrija su pedido.</p>
           <label class="campo"><span>Motivo de rechazo</span><textarea rows="3" maxlength="500" placeholder="Describe qué debe corregir el área solicitante…" [disabled]="procesando()" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea><small>Obligatorio para rechazar. Mínimo 10 caracteres.</small></label>
           <div class="acciones"><button type="button" class="btn-primario" [disabled]="procesando()" (click)="aprobar()"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ procesando() ? 'Guardando decisión…' : 'Aprobar solicitud' }}</button><button type="button" class="btn-peligro" [disabled]="!puedeRechazar()" (click)="rechazar()">Rechazar solicitud</button></div>
         </div>
-      } @else { <p class="mensaje aviso">Esta solicitud ya tiene una decisión registrada. Consulta su seguimiento para ver el estado actual.</p> }
+      } @else if (s.estado !== 'PENDIENTE_AUTORIZACION') { <p class="mensaje aviso">Esta solicitud ya tiene una decisión registrada. Consulta su seguimiento para ver el estado actual.</p> }
     } @else {
       <div class="sin-seleccion"><i class="bi bi-clipboard-check" aria-hidden="true"></i><h3>Selecciona una solicitud</h3><p>Revisa el área, los ítems y la justificación antes de decidir.</p></div>
     }

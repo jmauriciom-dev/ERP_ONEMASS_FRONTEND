@@ -4,8 +4,9 @@ import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../../config/api.config';
 import {
+  CorregirSolicitudPedidoDto,
+  CrearSolicitudPedidoDto,
   SolicitudPedido,
-  SolicitudPedidoGuardar,
   SolicitudPedidoLista,
 } from '../../models/compras/solicitud-pedido';
 
@@ -23,11 +24,11 @@ export class SolicitudPedidoService {
     return this.http.get<SolicitudPedido>(`${this.url}/${id}`);
   }
 
-  crear(solicitud: SolicitudPedidoGuardar): Observable<SolicitudPedido> {
+  crear(solicitud: CrearSolicitudPedidoDto): Observable<SolicitudPedido> {
     return this.http.post<SolicitudPedido>(this.url, solicitud);
   }
 
-  corregir(id: number, solicitud: SolicitudPedidoGuardar): Observable<SolicitudPedido> {
+  corregir(id: number, solicitud: CorregirSolicitudPedidoDto): Observable<SolicitudPedido> {
     return this.http.put<SolicitudPedido>(`${this.url}/${id}`, solicitud);
   }
 

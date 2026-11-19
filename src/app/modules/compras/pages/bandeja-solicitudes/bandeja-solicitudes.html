@@ -35,10 +35,10 @@
 
   <div class="tabla-contenedor" [attr.aria-busy]="cargando()">
     <table class="tabla">
-      <thead><tr><th>Solicitud</th><th>Área solicitante</th><th>Tipo de pedido</th><th>Estado</th><th>Documentos y gestión</th></tr></thead>
+      <thead><tr><th>Solicitud</th><th>Área solicitante</th><th>Tipo de pedido</th><th>Sucursal</th><th>Estado</th><th>Documentos y gestión</th></tr></thead>
       <tbody>
         @if (cargando()) {
-          <tr><td colspan="5" class="vacio" role="status">Cargando solicitudes…</td></tr>
+          <tr><td colspan="6" class="vacio" role="status">Cargando solicitudes…</td></tr>
         } @else {
           @for (f of filasPagina(); track f.id) {
             <tr>
@@ -48,6 +48,14 @@
               </td>
               <td><span class="area"><i class="bi bi-building" aria-hidden="true"></i> {{ f.areaSolicitante }}</span></td>
               <td>{{ f.tipo === 'MATERIAL' ? 'Material' : f.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}<span class="secundario">{{ f.cantidadItems }} ítems</span></td>
+              <td>
+                @if (f.sucursalId === null) {
+                  <span>Sin sucursal histórica</span>
+                } @else {
+                  <span>{{ f.sucursalCodigo }} - {{ f.sucursalNombre }}</span>
+                  @if (f.tipoSucursal) { <span class="secundario">{{ f.tipoSucursal }}</span> }
+                }
+              </td>
               <td><span [class]="'badge ' + clase(f.estado)">{{ etiqueta(f.estado) }}</span></td>
               <td>
                 <div class="acciones">
@@ -56,13 +64,13 @@
                     <button type="button" class="icono" [attr.aria-label]="'Descargar PDF de ' + f.numero" title="Descargar PDF" (click)="pdf(f.id, true)"><i class="bi bi-download" aria-hidden="true"></i></button>
                   </div>
                   @if (personal) {
-                    @if (f.estado === 'RECHAZADA') {
+                    @if (puedeCorregirSolicitud(f)) {
                       <a class="accion" [routerLink]="rutaNueva" [queryParams]="{ corregir: f.id }">Corregir <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
                     }
                   } @else {
                     @switch (f.estado) {
                       @case ('PENDIENTE_AUTORIZACION') { @if (puedeAutorizar()) { <a class="accion" routerLink="/compras/solicitudes/autorizacion" [queryParams]="{ id: f.id }">Revisar <i class="bi bi-arrow-right" aria-hidden="true"></i></a> } }
-                      @case ('RECHAZADA') { @if (puedeSolicitar()) { <a class="accion" [routerLink]="rutaNueva" [queryParams]="{ corregir: f.id }">Corregir <i class="bi bi-arrow-right" aria-hidden="true"></i></a> } }
+                      @case ('RECHAZADA') { @if (puedeCorregirSolicitud(f)) { <a class="accion" [routerLink]="rutaNueva" [queryParams]="{ corregir: f.id }">Corregir <i class="bi bi-arrow-right" aria-hidden="true"></i></a> } }
                       @case ('APROBADA') { @if (puedeCotizar()) { <a class="accion" routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: f.id }">Consolidar <i class="bi bi-arrow-right" aria-hidden="true"></i></a> } }
                       @case ('EN_COTIZACION') {
                         @if (f.solicitudCotizacionId && puedeCotizar()) { <a class="accion" routerLink="/compras/cotizaciones/registro" [queryParams]="{ id: f.solicitudCotizacionId }">Cotización <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
@@ -72,11 +80,12 @@
                       }
                     }
                   }
+                  @if (esSoloConsulta(f)) { <span class="solo-consulta">Solo consulta</span> }
                 </div>
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="5"><div class="vacio"><i class="bi bi-inbox" aria-hidden="true"></i><strong>{{ solicitudes().length ? 'No hay coincidencias' : 'Aún no hay solicitudes' }}</strong><span>{{ solicitudes().length ? 'Prueba otro código, área o estado.' : 'Registra una solicitud de pedido para iniciar su atención.' }}</span></div></td></tr>
+            <tr><td colspan="6"><div class="vacio"><i class="bi bi-inbox" aria-hidden="true"></i><strong>{{ solicitudes().length ? 'No hay coincidencias' : 'Aún no hay solicitudes' }}</strong><span>{{ solicitudes().length ? 'Prueba otro código, área o estado.' : 'Registra una solicitud de pedido para iniciar su atención.' }}</span></div></td></tr>
           }
         }
       </tbody>
