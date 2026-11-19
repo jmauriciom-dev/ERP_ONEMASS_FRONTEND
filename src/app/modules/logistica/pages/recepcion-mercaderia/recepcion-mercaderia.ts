@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
+import { AuthService } from '../../../../core/services/auth';
 import {
   AlmacenOpcionDto,
   BitacoraItemDto,
@@ -64,6 +65,11 @@ export class RecepcionMercaderia implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly recepcionService = inject(RecepcionService);
+  private readonly auth = inject(AuthService);
+  readonly autorizadorActual = computed(() => {
+    const usuario = this.auth.usuario();
+    return usuario ? `${usuario.nombre} ${usuario.apellidos}`.trim() : '';
+  });
 
   readonly pasos: PasoRecepcion[] = [
     { numero: 1, slug: 'documental', codigo: 'PO.02.01', titulo: 'Validación documental' },
@@ -143,15 +149,21 @@ export class RecepcionMercaderia implements OnInit {
     return 'observada'; // Observada, Rechazada
   }
 
-  iniciarNuevaRecepcion(): void {
+  iniciarNuevaRecepcion(numeroOc: string): void {
     this.reiniciar();
+    this.seleccionarOrdenPendiente(numeroOc);
     this.vistaBandeja.set(false);
   }
 
   volverABandeja(): void {
     this.vistaBandeja.set(true);
-    this.cargarBandeja();
     this.reiniciar();
+    this.actualizarBandeja();
+  }
+
+  actualizarBandeja(): void {
+    this.cargarCatalogosIniciales();
+    this.cargarBandeja();
   }
 
   cargarCatalogosIniciales(): void {
@@ -283,6 +295,7 @@ export class RecepcionMercaderia implements OnInit {
   // PASO 1: PO.02.01 Recepción y validación documental
   // =====================================================================
   ordenCompra = signal<string>('');
+  tipoEntrega = signal<'PROVEEDOR' | 'TERCERO'>('PROVEEDOR');
   placa = signal<string>('');
   transportista = signal<string>('');
   rucTransportista = signal<string>('');
@@ -335,6 +348,15 @@ export class RecepcionMercaderia implements OnInit {
     this.ordenCompra.set(numeroOc);
     const oc = this.ordenesPendientes().find((o) => o.numero === numeroOc);
     this.rucProveedor.set(oc?.rucProveedor ?? '');
+    this.seleccionarTipoEntrega('PROVEEDOR');
+  }
+
+  seleccionarTipoEntrega(tipo: 'PROVEEDOR' | 'TERCERO'): void {
+    if (this.recepcionId()) return;
+    this.tipoEntrega.set(tipo);
+    const oc = this.ordenesPendientes().find((o) => o.numero === this.ordenCompra());
+    this.transportista.set(tipo === 'PROVEEDOR' ? (oc?.proveedor ?? '') : '');
+    this.rucTransportista.set(tipo === 'PROVEEDOR' ? (oc?.rucProveedor ?? '') : '');
   }
 
   registrarLlegada(): void {
@@ -688,7 +710,6 @@ export class RecepcionMercaderia implements OnInit {
   evidenciaCierre = signal<string>('');
   observacionesCierre = signal<string>('');
   almacenId = signal<number>(0);
-  autorizadoPor = signal<string>('');
   ordenEmitida = signal<OrdenIngresoEmitidaDto | null>(null);
 
   // NUEVO: expediente cerrado o con orden ya emitida => solo consulta
@@ -741,7 +762,7 @@ export class RecepcionMercaderia implements OnInit {
       this.recepcionId() !== null &&
       !this.soloLectura() &&
       almacenValido &&
-      this.autorizadoPor().trim().length >= 3 &&
+      this.autorizadorActual().length >= 3 &&
       evidenciaOk
     );
   });
@@ -779,7 +800,7 @@ export class RecepcionMercaderia implements OnInit {
     this.recepcionService
       .emitirOrdenIngreso(id, {
         almacenId: this.almacenId(),
-        autorizadoPor: this.autorizadoPor().trim(),
+        autorizadoPor: this.autorizadorActual(),
       })
       .subscribe({
         next: (orden) => {
@@ -823,7 +844,6 @@ export class RecepcionMercaderia implements OnInit {
     this.resumenDiscrepancias.set(null);
     this.evidenciaCierre.set('');
     this.observacionesCierre.set('');
-    this.autorizadoPor.set('');
     this.ordenEmitida.set(null);
   }
 
@@ -832,6 +852,7 @@ export class RecepcionMercaderia implements OnInit {
     this.bitacora.set([]);
     this.errorApi.set(null);
     this.ordenCompra.set('');
+    this.tipoEntrega.set('PROVEEDOR');
     this.rucProveedor.set('');
     this.placa.set('');
     this.transportista.set('');

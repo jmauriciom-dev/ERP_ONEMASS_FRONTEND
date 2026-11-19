@@ -46,4 +46,30 @@ export const PLANEAMIENTO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/seleccion-modelo/seleccion-modelo').then((m) => m.SeleccionModelo),
   },
+    // PE.01.03.01 - Clasificación ABC y rotación
+  {
+    path: 'clasificacion-abc',
+    loadComponent: () =>
+      import('./pages/clasificacion-abc/clasificacion-abc').then((m) => m.ClasificacionAbcPagina),
+  },
+    // PE.01.03.02 - Políticas de stock
+  {
+    path: 'politicas-stock',
+    loadComponent: () =>
+      import('./pages/politicas-stock/politicas-stock').then((m) => m.PoliticasStock),
+  },
+    // PE.01.04.01 - Necesidades netas de reposición
+  {
+    path: 'necesidades-reposicion',
+    loadComponent: () =>
+      import('./pages/necesidades-reposicion/necesidades-reposicion').then(
+        (m) => m.NecesidadesReposicion,
+      ),
+  },
+    // PE.01.04.02 - Emisión y programación de órdenes
+  {
+    path: 'ordenes-reposicion',
+    loadComponent: () =>
+      import('./pages/ordenes-reposicion/ordenes-reposicion').then((m) => m.OrdenesReposicion),
+  },
 ];

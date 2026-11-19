@@ -14,7 +14,7 @@
 *{
   font-family:'Segoe UI',sans-serif;
 }
-/* ---------- Encabezado (título + buscador) ---------- */
+/* ---------- Encabezado ---------- */
 
 .dashboard__encabezado {
   display: flex;
@@ -30,31 +30,6 @@
   font-size: 30px;
   font-weight: 700;
   color: var(--texto-primario);
-}
-
-.buscador {
-  min-width: 240px;
-}
-
-.buscador__input {
-  width: 100%;
-  padding: 10px 14px;
-  font-size: 13.5px;
-  color: var(--texto-primario);
-  background: var(--fondo02);
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.buscador__input::placeholder {
-  color: var(--texto-secundario);
-}
-
-.buscador__input:focus {
-  border-color: var(--color-identidad02);
-  box-shadow: 0 0 0 3px rgba(64, 59, 150, 0.12);
 }
 
 .dashboard__sinResultados {
@@ -164,4 +139,3 @@
     transition: none;
   }
 }
-.dashboard__seguimiento { color: var(--color-identidad02); text-decoration: none; border: 1px solid var(--borde); background: white; border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; }

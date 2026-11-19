@@ -86,25 +86,10 @@ export const MENU: AppMenu[] = [
           nombre: 'Recepción de mercadería',
           opciones: [
             {
-              nombre: 'Validación documental',
+              nombre: 'Órdenes por recibir y recepciones',
               ruta: '/inventarios/recepcion/documental',
               proceso: 'PO.02.01',
-            },
-            { nombre: 'Conteo físico', ruta: '/inventarios/recepcion/conteo', proceso: 'PO.02.02' },
-            {
-              nombre: 'Calidad y vencimiento',
-              ruta: '/inventarios/recepcion/calidad',
-              proceso: 'PO.02.03',
-            },
-            {
-              nombre: 'Comprobante de pago',
-              ruta: '/inventarios/recepcion/comprobante',
-              proceso: 'PO.02.04',
-            },
-            {
-              nombre: 'Registro y cierre',
-              ruta: '/inventarios/recepcion/cierre',
-              proceso: 'PO.02.05',
+              roles: ['OPERADOR_RECEPCION', 'INSPECTOR_CALIDAD', 'CONTROL_INVENTARIO', 'CONTROL_PATRIMONIAL'],
             },
           ],
         },
@@ -114,81 +99,88 @@ export const MENU: AppMenu[] = [
             {
               nombre: 'Clasificación y Ubicación',
               ruta: '/inventarios/clasificacion',
-              proceso: 'PO.03'
+              proceso: 'PO.03', roles: ['CONTROL_INVENTARIO']
             },
             {
               nombre: 'Monitor de Kardex',
               ruta: '/inventarios/kardex',
-              proceso: 'PO.03'
+              proceso: 'PO.03', roles: ['CONTROL_INVENTARIO', 'OPERADOR_RECEPCION']
             },
             {
               nombre: 'Auditoría y Mermas',
               ruta: '/inventarios/auditoria',
-              proceso: 'PO.03'
+              proceso: 'PO.03', roles: ['CONTROL_INVENTARIO']
             },
             {
               nombre: 'Control de Activos Fijos',
               ruta: '/inventarios/activos',
-              proceso: 'PO.03'
+              proceso: 'PO.03', roles: ['CONTROL_PATRIMONIAL']
             },
             {
               nombre: 'Stock y Reposición',
               ruta: '/inventarios/reposicion',
-              proceso: 'PO.03'
+              proceso: 'PO.03', roles: ['CONTROL_INVENTARIO']
             },
           ],
         },
       {
         nombre: 'Transporte',
         opciones: [
-          { nombre: 'Gestión de viajes', ruta: '/inventarios/transporte/viajes' },
-          { nombre: 'Registro de vehículos', ruta: '/inventarios/transporte/vehiculos' },
-          { nombre: 'Registro de conductores', ruta: '/inventarios/transporte/conductores' },
-          { nombre: 'Registro de rutas', ruta: '/inventarios/transporte/rutas' },
+          { nombre: 'Gestión de viajes', ruta: '/inventarios/transporte/viajes', roles: ['OPERADOR_TIENDA', 'COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR'] },
+          { nombre: 'Registro de vehículos', ruta: '/inventarios/transporte/vehiculos', roles: ['COORDINADOR_DISTRIBUCION'] },
+          { nombre: 'Registro de conductores', ruta: '/inventarios/transporte/conductores', roles: ['COORDINADOR_DISTRIBUCION'] },
+          { nombre: 'Registro de rutas', ruta: '/inventarios/transporte/rutas', roles: ['COORDINADOR_DISTRIBUCION'] },
         ],
       },
       {
         nombre: 'Cadena de frío',
-        opciones: [{ nombre: 'Cámaras, lecturas y alertas', ruta: '/inventarios/cadena-frio' }],
+        opciones: [{ nombre: 'Cámaras, lecturas y alertas', ruta: '/inventarios/cadena-frio', roles: ['CONTROL_INVENTARIO', 'OPERADOR_TIENDA', 'COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR'] }],
       },
       {
         nombre: 'Distribución',
         opciones: [
-          { nombre: 'Panel de distribución', ruta: '/inventarios/distribucion', proceso: 'PO.01' },
+          { nombre: 'Panel de distribución', ruta: '/inventarios/distribucion', proceso: 'PO.01', roles: ['OPERADOR_TIENDA', 'COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR'] },
           {
             nombre: 'Pedido de reposición',
             ruta: '/inventarios/distribucion/pedidos/nuevo',
             proceso: 'PO.01',
+            roles: ['OPERADOR_TIENDA'],
           },
           {
             nombre: 'Validación de stock',
             ruta: '/inventarios/distribucion/pedidos/validacion',
             proceso: 'PO.01',
+            roles: ['COORDINADOR_DISTRIBUCION'],
           },
           {
             nombre: 'Hoja de picking',
             ruta: '/inventarios/distribucion/picking/hoja',
             proceso: 'PO.01',
+            roles: ['OPERARIO_CEDI'],
           },
           {
             nombre: 'Empaque y verificación',
             ruta: '/inventarios/distribucion/picking/packing',
             proceso: 'PO.01',
+            roles: ['OPERARIO_CEDI', 'COORDINADOR_DISTRIBUCION'],
           },
           {
             nombre: 'Guía de remisión',
             ruta: '/inventarios/distribucion/despacho/guia',
             proceso: 'PO.01',
+            roles: ['COORDINADOR_DISTRIBUCION'],
           },
           {
             nombre: 'Despacho y transporte',
             ruta: '/inventarios/distribucion/despacho/transporte',
             proceso: 'PO.01',
+            roles: ['COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR'],
           },
           {
             nombre: 'Recepción en tienda',
             ruta: '/inventarios/distribucion/recepcion/tienda',
             proceso: 'PO.01',
+            roles: ['OPERADOR_TIENDA'],
           },
         ],
       },
@@ -501,6 +493,20 @@ export const MENU: AppMenu[] = [
       opciones: [
         { nombre: 'Modelos de demanda', ruta: '/planeamiento/modelos', proceso: 'PE.01.02.01' },
         { nombre: 'Validación y selección', ruta: '/planeamiento/seleccion', proceso: 'PE.01.02.02' },
+      ],
+    },
+    {
+      nombre: 'Clasificación ABC y rotación',
+      opciones: [
+        { nombre: 'Clasificación ABC', ruta: '/planeamiento/clasificacion-abc', proceso: 'PE.01.03.01' },
+        { nombre: 'Política de stock', ruta: '/planeamiento/politicas-stock', proceso: 'PE.01.03.02' },
+      ],
+    },
+    {
+      nombre: 'Reabastecimiento y compras',
+      opciones: [
+        { nombre: 'Necesidades de reposición', ruta: '/planeamiento/necesidades-reposicion', proceso: 'PE.01.04.01' },
+        { nombre: 'Órdenes de reposición', ruta: '/planeamiento/ordenes-reposicion', proceso: 'PE.01.04.02' },
       ],
     },
   ],

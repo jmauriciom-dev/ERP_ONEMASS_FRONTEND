@@ -24,9 +24,10 @@ function imprimir(ventana: Window, titulo: string, contenido: string): void {
     <style>
       @page { size: A4; margin: 16mm; }
       body { font: 12px Arial, sans-serif; color: #17212d; }
-      header { display: flex; justify-content: space-between; align-items: start; border-bottom: 2px solid #174b78; padding-bottom: 12px; }
+      header { display: flex; justify-content: space-between; align-items: start; border-bottom: 4px solid #ffbb00; padding-bottom: 12px; }
       h1 { font-size: 21px; margin: 0 0 4px; } h2 { font-size: 13px; margin: 20px 0 8px; }
-      .marca { color: #174b78; font-size: 17px; font-weight: bold; }
+      .marca { color: #403b96; font-size: 17px; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+      .marca img { width: 42px; height: 42px; object-fit: contain; }
       .numero { text-align: right; } .numero strong { display: block; font-size: 15px; }
       .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 25px; margin: 20px 0; }
       .datos div { min-height: 28px; } .datos small { display: block; color: #5b6570; margin-bottom: 3px; }
@@ -46,7 +47,7 @@ function imprimir(ventana: Window, titulo: string, contenido: string): void {
 export function imprimirSolicitudPedido(s: SolicitudPedido, ventana: Window): void {
   const filas = s.detalles.map(d => `<tr><td>${d.numeroLinea}</td><td>${escapar(d.productoSku)}</td><td>${escapar(d.descripcion)}</td><td>${escapar(d.unidad)}</td><td class="num">${d.cantidad}</td></tr>`).join('');
   imprimir(ventana, `Solicitud de pedido ${s.numero}`, `
-    <header><div><div class="marca">ERP OneMASS</div><h1>Solicitud de pedido</h1></div><div class="numero">N.º<strong>${escapar(s.numero)}</strong></div></header>
+    <header><div><div class="marca"><img src="/imagenes/logo_ONEMASS.png" alt="OneMASS">ONEMASS · Sistema de Gestión Empresarial</div><h1>Solicitud de pedido</h1></div><div class="numero">N.º<strong>${escapar(s.numero)}</strong></div></header>
     <div class="datos"><div><small>Fecha de solicitud</small>${fecha(s.fechaSolicitud)}</div><div><small>Área solicitante</small>${escapar(s.areaSolicitante)}</div>
     <div><small>Tipo</small>${escapar(s.tipo)}</div><div><small>Estado</small>${escapar(s.estado)}</div></div>
     <h2>Detalle solicitado</h2><table><thead><tr><th>N.º</th><th>SKU</th><th>Descripción</th><th>Unidad</th><th class="num">Cantidad</th></tr></thead><tbody>${filas}</tbody></table>
@@ -57,7 +58,7 @@ export function imprimirSolicitudPedido(s: SolicitudPedido, ventana: Window): vo
 export function imprimirOrdenCompra(o: OrdenCompra, ventana: Window): void {
   const filas = o.detalles.map(d => `<tr><td>${d.numeroLinea}</td><td>${escapar(d.productoSku)}</td><td>${escapar(d.productoNombre)}</td><td class="num">${d.cantidadOrdenada}</td><td class="num">${importe(d.precioUnitario)}</td><td class="num">${importe(d.importeTotal)}</td></tr>`).join('');
   imprimir(ventana, `Orden de compra ${o.numero}`, `
-    <header><div><div class="marca">ERP OneMASS</div><h1>Orden de compra</h1></div><div class="numero">N.º<strong>${escapar(o.numero)}</strong></div></header>
+    <header><div><div class="marca"><img src="/imagenes/logo_ONEMASS.png" alt="OneMASS">ONEMASS · Sistema de Gestión Empresarial</div><h1>Orden de compra</h1></div><div class="numero">N.º<strong>${escapar(o.numero)}</strong></div></header>
     <div class="datos"><div><small>Proveedor</small>${escapar(o.proveedorRazonSocial)}</div><div><small>RUC</small>${escapar(o.proveedorRuc)}</div>
     <div><small>Dirección del proveedor</small>${escapar(o.proveedorDireccion)}</div><div><small>Fecha de emisión</small>${fecha(o.fechaEmision)}</div>
     <div><small>Entrega esperada</small>${fecha(o.fechaEntregaEsperada)}</div><div><small>Moneda</small>${escapar(o.monedaCodigo)}</div>

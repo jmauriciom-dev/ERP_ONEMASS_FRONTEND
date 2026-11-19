@@ -331,7 +331,22 @@ article {
 }
 
 
-td .acciones-catalogo { flex-wrap: wrap; }
+td .acciones-catalogo {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  width: max-content;
+  gap: .4rem;
+}
+.acciones-catalogo button {
+  min-height: 2.25rem;
+  padding: .4rem .6rem;
+  font-size: .8rem;
+}
+.acciones-catalogo .lecturas-camara {
+  background: #efedff;
+  border-color: #dcd7ff;
+}
+.acciones-catalogo .lecturas-camara:hover:enabled { background: #e3deff; }
 .eliminar { color: #932743; }
 .eliminar:hover:enabled { background: #fff0f3; }
 .eliminar-confirmar { color: white; background: #a32944; border-color: #a32944; }

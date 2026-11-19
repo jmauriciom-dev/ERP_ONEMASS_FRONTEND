@@ -1,0 +1,331 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      <h2>Órdenes de reposición</h2>
+      <p>PE.01.04.02 · Emisión y programación de órdenes de compra / transferencia</p>
+    </div>
+
+    <div class="selector-dataset">
+      <label for="selectorCiclo">Ciclo</label>
+      <select
+        id="selectorCiclo"
+        [disabled]="cargando()"
+        (change)="alSeleccionarCiclo($any($event.target).value)">
+        <option value="0">Seleccione un ciclo</option>
+        @for (c of ciclos(); track c.id) {
+          <option [value]="c.id">{{ c.codigo }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando ciclos desde el servidor...</div>
+  } @else if (!cicloId()) {
+    @if (errorMensaje()) {
+      <div class="estado-error">{{ errorMensaje() }}</div>
+    } @else {
+      <div class="estado-mensaje">Seleccione un ciclo para generar o revisar su plan de reabastecimiento.</div>
+    }
+  } @else {
+    @if (errorMensaje()) {
+      <div class="estado-error">{{ errorMensaje() }}</div>
+    }
+    @if (mensajeExito()) {
+      <div class="estado-mensaje">{{ mensajeExito() }}</div>
+    }
+
+    <!-- Parámetros para generar el plan -->
+    <form [formGroup]="parametrosForm" (ngSubmit)="generar()">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="fechaEmision">Fecha de emisión programada</label>
+          <input id="fechaEmision" type="date" formControlName="fechaEmision" />
+        </div>
+
+        <div class="form-group">
+          <label for="diasTransferencia">Días de transferencia</label>
+          <input id="diasTransferencia" type="number" min="0" max="30" formControlName="diasTransferencia" />
+        </div>
+
+        <div class="form-group">
+          <label>
+            <input type="checkbox" formControlName="usarTransferencias" />
+            Cubrir primero con el excedente de los CEDI
+          </label>
+        </div>
+      </div>
+
+      <div class="barra-herramientas">
+        <button type="submit" class="btn-primario" [disabled]="procesando()">
+          {{ procesando() ? 'Procesando...' : 'Generar plan de reabastecimiento' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- SKU que no pudieron asignarse -->
+    @if (sinOrigen().length > 0) {
+      <div class="panel-tabla">
+        <h4>SKU sin proveedor ni excedente ({{ sinOrigen().length }})</h4>
+        <p>Estos SKU requieren reposición pero no entraron en ninguna orden. Revise las listas de precios de proveedor.</p>
+        <div class="tabla-contenedor">
+          <table class="tabla-erp">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Producto</th>
+                <th>Almacén</th>
+                <th class="texto-derecha">Cantidad requerida</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of sinOrigen(); track l.productoSku + l.almacen) {
+                <tr>
+                  <td>{{ l.productoSku }}</td>
+                  <td>{{ l.producto }}</td>
+                  <td>{{ l.almacen }}</td>
+                  <td class="texto-derecha">{{ l.cantidadRequerida | number }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <!-- Planes del ciclo -->
+    @if (cargandoPlanes()) {
+      <div class="estado-mensaje">Cargando planes desde el servidor...</div>
+    } @else {
+      <div class="tabla-contenedor">
+        <table class="tabla-erp">
+          <thead>
+            <tr>
+              <th>Versión</th>
+              <th>Estado</th>
+              <th>Política</th>
+              <th class="texto-derecha">Órdenes</th>
+              <th class="texto-derecha">Líneas</th>
+              <th>Elaborado por</th>
+              <th>Decidido por</th>
+              <th>Creado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of planes(); track p.id) {
+              <tr [class.fila-seleccionada]="p.id === planId()">
+                <td>v{{ p.version }}</td>
+                <td><span [class]="clasePlan(p)">{{ etiquetaPlan(p) }}</span></td>
+                <td>v{{ p.politicaVersion }}</td>
+                <td class="texto-derecha">{{ p.totalOrdenes | number }}</td>
+                <td class="texto-derecha">{{ p.totalLineas | number }}</td>
+                <td>{{ p.elaboradoPorNombre }}</td>
+                <td>{{ p.autorizadoPorNombre ?? '—' }}</td>
+                <td>{{ p.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                  <button type="button" class="btn-secundario" (click)="seleccionarPlan(p)">
+                    {{ p.id === planId() ? 'Seleccionado' : 'Ver órdenes' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="sin-datos">
+                  Este ciclo todavía no tiene planes. Use «Generar plan de reabastecimiento».
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <!-- Plan seleccionado -->
+    @if (planSeleccionado(); as plan) {
+      <div class="barra-herramientas">
+        <h3>Plan v{{ plan.version }} · {{ etiquetaPlan(plan) }}</h3>
+
+        @if (puedeEnviarAutorizacion(plan)) {
+          <button type="button" class="btn-primario" [disabled]="procesando()" (click)="enviarAutorizacion()">
+            Enviar a autorización
+          </button>
+        }
+        @if (puedeDecidir(plan)) {
+          <button type="button" class="btn-primario" [disabled]="procesando()" (click)="abrirDecision('autorizar')">
+            Autorizar
+          </button>
+          <button type="button" class="btn-peligro" [disabled]="procesando()" (click)="abrirDecision('devolver')">
+            Devolver
+          </button>
+        }
+        @if (puedeEnviarPO01(plan)) {
+          <button type="button" class="btn-primario" [disabled]="procesando()" (click)="enviarPO01()">
+            Enviar a PO.01
+          </button>
+        }
+      </div>
+
+      @if (plan.comentarioAutorizacion) {
+        <div class="estado-mensaje">Comentario de la decisión: {{ plan.comentarioAutorizacion }}</div>
+      }
+      @if (plan.fechaEnvioPO01) {
+        <div class="estado-mensaje">
+          Enviado a PO.01 el {{ plan.fechaEnvioPO01 | date: 'dd/MM/yyyy HH:mm' }}.
+        </div>
+      }
+
+      @if (decision(); as d) {
+        <div class="panel-tabla">
+          <h4>{{ d === 'autorizar' ? 'Autorizar plan' : 'Devolver plan' }}</h4>
+          <form [formGroup]="decisionForm" (ngSubmit)="confirmarDecision()">
+            <div class="form-group">
+              <label for="comentario">
+                Comentario {{ d === 'devolver' ? '(obligatorio)' : '(opcional)' }}
+              </label>
+              <textarea id="comentario" rows="3" maxlength="500" formControlName="comentario"></textarea>
+            </div>
+
+            @if (errorDecision()) {
+              <div class="modal-error">{{ errorDecision() }}</div>
+            }
+
+            <div class="modal-acciones">
+              <button type="button" class="btn-secundario" (click)="cerrarDecision()">Cancelar</button>
+              <button type="submit" class="btn-primario" [disabled]="procesando()">
+                {{ procesando() ? 'Procesando...' : 'Confirmar' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      }
+
+      <!-- Órdenes del plan -->
+      @if (cargandoOrdenes()) {
+        <div class="estado-mensaje">Cargando órdenes desde el servidor...</div>
+      } @else {
+        <div class="tabla-contenedor">
+          <table class="tabla-erp">
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Proveedor / Origen</th>
+                <th>Destino</th>
+                <th>Emisión</th>
+                <th>Entrega estimada</th>
+                <th class="texto-centro">Estado</th>
+                <th class="texto-derecha">Líneas</th>
+                <th class="texto-derecha">Sugerido</th>
+                <th class="texto-derecha">Aprobado</th>
+                <th class="texto-derecha">Monto estimado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of ordenes(); track o.id) {
+                <tr>
+                  <td>
+                    <span [class]="esCompra(o) ? 'badge-activo' : 'badge-pendiente'">{{ o.tipo }}</span>
+                  </td>
+                  <td>{{ origenOrden(o) }}</td>
+                  <td>{{ o.almacenDestino }}</td>
+
+                  @if (ordenEditandoId() === o.id) {
+                    <td colspan="2">
+                      <form [formGroup]="programacionForm" (ngSubmit)="guardarProgramacion()">
+                        <input type="date" formControlName="fechaEmision" />
+                        <input type="date" formControlName="fechaEntrega" />
+                        <button type="submit" class="btn-primario" [disabled]="procesando()">Guardar</button>
+                        <button type="button" class="btn-secundario" (click)="cancelarProgramacion()">
+                          Cancelar
+                        </button>
+                      </form>
+                    </td>
+                  } @else {
+                    <td>{{ o.fechaEmisionProgramada | date: 'dd/MM/yyyy' }}</td>
+                    <td>{{ o.fechaEntregaEstimada | date: 'dd/MM/yyyy' }}</td>
+                  }
+
+                  <td class="texto-centro"><span [class]="claseOrden(o)">{{ etiquetaOrden(o) }}</span></td>
+                  <td class="texto-derecha">{{ o.totalLineas | number }}</td>
+                  <td class="texto-derecha">{{ o.unidadesSugeridas | number }}</td>
+                  <td class="texto-derecha">{{ o.unidadesAprobadas | number }}</td>
+                  <td class="texto-derecha">{{ o.montoEstimado | number: '1.2-2' }}</td>
+                  <td>
+                    <button type="button" class="btn-secundario" (click)="verDetalle(o)">
+                      {{ ordenAbiertaId() === o.id ? 'Ocultar' : 'Detalle' }}
+                    </button>
+                    @if (puedeEditar(plan) && ordenActiva(o)) {
+                      <button type="button" class="btn-secundario" (click)="editarProgramacion(o)">Programar</button>
+                      <button type="button" class="btn-peligro" [disabled]="procesando()" (click)="anularOrden(o)">
+                        Anular
+                      </button>
+                    }
+                  </td>
+                </tr>
+
+                @if (ordenAbiertaId() === o.id) {
+                  <tr>
+                    <td colspan="11">
+                      @if (cargandoDetalles()) {
+                        <div class="estado-mensaje">Cargando detalle...</div>
+                      } @else {
+                        <table class="tabla-erp">
+                          <thead>
+                            <tr>
+                              <th>SKU</th>
+                              <th>Producto</th>
+                              <th class="texto-derecha">Cantidad sugerida</th>
+                              <th class="texto-derecha">Cantidad aprobada</th>
+                              <th class="texto-derecha">Costo unitario</th>
+                              <th class="texto-derecha">Subtotal</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (d of detalles(); track d.id) {
+                              <tr>
+                                <td>{{ d.productoSku }}</td>
+                                <td>{{ d.producto }}</td>
+                                <td class="texto-derecha">{{ d.cantidadSugerida | number }}</td>
+                                <td class="texto-derecha">
+                                  @if (puedeDecidir(plan) && ordenActiva(o)) {
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      [value]="d.cantidadAprobada ?? d.cantidadSugerida"
+                                      [disabled]="procesando()"
+                                      (change)="guardarCantidadAprobada(d, $any($event.target).value)" />
+                                  } @else {
+                                    {{ d.cantidadAprobada ?? '—' }}
+                                  }
+                                </td>
+                                <td class="texto-derecha">
+                                  {{ d.costoUnitarioEstimado === null ? '—' : (d.costoUnitarioEstimado | number: '1.2-2') }}
+                                </td>
+                                <td class="texto-derecha">
+                                  {{ d.subtotal === null ? '—' : (d.subtotal | number: '1.2-2') }}
+                                </td>
+                              </tr>
+                            } @empty {
+                              <tr>
+                                <td colspan="6" class="sin-datos">La orden no tiene líneas.</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      }
+                    </td>
+                  </tr>
+                }
+              } @empty {
+                <tr>
+                  <td colspan="11" class="sin-datos">Este plan no tiene órdenes.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</div>

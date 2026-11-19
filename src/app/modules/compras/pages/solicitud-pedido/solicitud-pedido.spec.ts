@@ -48,6 +48,7 @@ function respuestaSolicitud(overrides: Partial<SolicitudPedidoModelo> = {}): Sol
     fechaDecision: null,
     motivoRechazo: null,
     detalles: [],
+    creadoPorUsuarioId: 42,
     ...overrides,
   };
 }
@@ -97,6 +98,7 @@ describe('Formulario de solicitud de pedido', () => {
               () => sucursales().find(sucursal => sucursal.sucursalId === idSucursalActiva()) ?? null,
             ),
             tieneRol: (...permitidos: string[]) => permitidos.some(rol => roles.includes(rol)),
+            usuario: () => ({ usuarioId: 42 }),
             salir,
           },
         },
@@ -284,6 +286,16 @@ describe('Formulario de solicitud de pedido', () => {
     expect(crear).not.toHaveBeenCalled();
     expect(corregir).toHaveBeenCalledTimes(1);
     expect('sucursalId' in corregir.mock.calls[0][1]).toBe(false);
+  });
+
+  it('muestra solo lectura y no envía la corrección de una solicitud ajena', () => {
+    prepararFormulario();
+    pagina.corrigiendoId.set(1);
+    pagina.original.set(respuestaSolicitud({ estado: 'RECHAZADA', creadoPorUsuarioId: 99 }));
+
+    expect(pagina.puedeCorregirSolicitud()).toBe(false);
+    pagina.enviar();
+    expect(corregir).not.toHaveBeenCalled();
   });
 
   it('mantiene solicitudes históricas sin sucursal en modo solo lectura', () => {

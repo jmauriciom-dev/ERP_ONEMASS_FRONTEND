@@ -1,27 +1,11 @@
 import type { OrdenCompra } from '../models/compras/orden-compra';
+import { agregarCabeceraOneMass } from './pdf-cabecera';
 
 async function generarOrdenCompraPdf(orden: OrdenCompra) {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ format: 'a4', unit: 'mm' });
   doc.setProperties({ title: `Orden de compra ${orden.numero}`, author: 'OneMASS' });
-  doc.setFillColor(248, 248, 253);
-  doc.roundedRect(15, 10, 180, 32, 2, 2, 'F');
-  const respuesta = await fetch('/imagenes/logo_ONEMASS.png');
-  if (!respuesta.ok) throw new Error('No se pudo cargar el logo de OneMASS para la orden.');
-  const imagen = await createImageBitmap(await respuesta.blob());
-  const lienzo = document.createElement('canvas');
-  lienzo.width = lienzo.height = 260;
-  const contexto = lienzo.getContext('2d');
-  if (!contexto) throw new Error('No se pudo preparar el logo de la orden.');
-  contexto.drawImage(imagen, 0, 0, 260, 260);
-  imagen.close();
-  doc.addImage(lienzo.toDataURL('image/png'), 'PNG', 18, 12, 25, 25);
-  doc.setTextColor(64, 59, 150);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text('ONEMASS', 46, 21);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text('Sistema de Gestión Empresarial', 46, 27);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('ORDEN DE COMPRA', 192, 21, { align: 'right' });
-  doc.setFontSize(9); doc.text(orden.numero, 192, 29, { align: 'right' });
-  doc.setDrawColor(255, 187, 0); doc.setLineWidth(1.2); doc.line(15, 43, 195, 43);
+  await agregarCabeceraOneMass(doc, 'ORDEN DE COMPRA', orden.numero);
 
   autoTable(doc, {
     startY: 49, margin: { left: 15, right: 15 }, theme: 'plain',

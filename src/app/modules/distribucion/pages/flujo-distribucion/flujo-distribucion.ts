@@ -9,6 +9,8 @@ import { CatalogosService } from '../../../../core/services/compras/catalogos.se
 import { DistribucionService } from '../../../../core/services/distribucion/distribucion.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 import { descargarGuiaPdf } from '../../../../core/utils/guia-pdf';
+import { AuthService } from '../../../../core/services/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 
 @Component({
   selector: 'app-flujo-distribucion',
@@ -22,6 +24,8 @@ export class FlujoDistribucion implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly cd = inject(ChangeDetectorRef);
+  private readonly auth = inject(AuthService);
+  puede(rol: string): boolean { return this.auth.tieneRol(rol, ROL_GENERAL_PRUEBAS); }
 
   pedidos: PedidoReposicionLista[] = [];
   pedido: PedidoReposicion | null = null;
@@ -225,11 +229,19 @@ export class FlujoDistribucion implements OnInit {
     const p = this.productos.find(x => x.id === id);
     return p ? `${p.sku} · ${p.nombre}` : String(id);
   }
+  esCantidadEnteraPositiva(valor: number | null): boolean {
+    return valor !== null && Number.isSafeInteger(valor) && valor > 0;
+  }
   agregarLinea(): void {
-    if (!this.productoId || !this.cantidad || this.cantidad <= 0 || !Number.isFinite(this.cantidad)) return;
+    if (!this.productoId || !this.esCantidadEnteraPositiva(this.cantidad)) {
+      this.error = 'La cantidad debe ser un número entero de unidades mayor que cero.';
+      return;
+    }
+    const cantidad = this.cantidad!;
+    this.error = '';
     const linea = this.lineas.find(l => l.productoId === this.productoId);
-    if (linea) linea.cantidad += this.cantidad;
-    else this.lineas = [...this.lineas, { productoId: this.productoId, cantidad: this.cantidad }];
+    if (linea) linea.cantidad += cantidad;
+    else this.lineas = [...this.lineas, { productoId: this.productoId, cantidad }];
     this.productoId = 0; this.cantidad = null;
   }
   crear(): void {
