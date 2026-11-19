@@ -456,6 +456,12 @@ export const MENU: AppMenu[] = [
         { nombre: 'Validación y selección', ruta: '/planeamiento/seleccion', proceso: 'PE.01.02.02' },
       ],
     },
+    {
+      nombre: 'Clasificación ABC y rotación',
+      opciones: [
+        { nombre: 'Clasificación ABC', ruta: '/planeamiento/clasificacion-abc', proceso: 'PE.01.03.01' },
+      ],
+    },
   ],
 },
 ];

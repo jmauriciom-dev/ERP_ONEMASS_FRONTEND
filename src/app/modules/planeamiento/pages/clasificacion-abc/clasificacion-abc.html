@@ -1,0 +1,202 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      <h2>Clasificación ABC</h2>
+      <p>PE.01.03.01 · Clasificación ABC y análisis de rotación de SKU</p>
+    </div>
+
+    <div class="selector-dataset">
+      <label for="selectorCiclo">Ciclo</label>
+      <select
+        id="selectorCiclo"
+        [disabled]="cargando()"
+        (change)="alSeleccionarCiclo($any($event.target).value)">
+        <option value="0">Seleccione un ciclo</option>
+        @for (c of ciclos(); track c.id) {
+          <option [value]="c.id">{{ c.codigo }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando ciclos desde el servidor...</div>
+  } @else if (!cicloId()) {
+    @if (errorMensaje()) {
+      <div class="estado-error">{{ errorMensaje() }}</div>
+    } @else {
+      <div class="estado-mensaje">Seleccione un ciclo para ver o generar su clasificación ABC.</div>
+    }
+  } @else {
+    @if (errorMensaje()) {
+      <div class="estado-error">{{ errorMensaje() }}</div>
+    }
+    @if (mensajeExito()) {
+      <div class="estado-mensaje">{{ mensajeExito() }}</div>
+    }
+
+    <!-- Parámetros de la clasificación -->
+    <form [formGroup]="parametrosForm" (ngSubmit)="generar()">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="criterioId">Criterio</label>
+          <select id="criterioId" formControlName="criterioId">
+            @for (c of criterios(); track c.id) {
+              <option [ngValue]="c.id">{{ c.nombre }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="mesesAnalisis">Meses de análisis</label>
+          <input id="mesesAnalisis" type="number" min="1" max="36" formControlName="mesesAnalisis" />
+        </div>
+
+        <div class="form-group">
+          <label for="umbralA">Umbral A (%)</label>
+          <input id="umbralA" type="number" step="0.01" formControlName="umbralA" />
+        </div>
+
+        <div class="form-group">
+          <label for="umbralB">Umbral B (%)</label>
+          <input id="umbralB" type="number" step="0.01" formControlName="umbralB" />
+        </div>
+
+        <div class="form-group">
+          <label for="diasBajaRotacion">Baja rotación (días de inventario)</label>
+          <input id="diasBajaRotacion" type="number" min="1" formControlName="diasBajaRotacion" />
+        </div>
+      </div>
+
+      <div class="barra-herramientas">
+        <button type="submit" class="btn-primario" [disabled]="generando()">
+          {{ generando() ? 'Generando...' : 'Generar clasificación' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Resumen -->
+    @if (resumen(); as r) {
+      @if (r.totalSku > 0) {
+        <div class="tarjetas-resumen">
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.totalSku | number }}</span>
+            <span class="etiqueta">SKU clasificados</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.claseA | number }}</span>
+            <span class="etiqueta">Clase A ({{ porcentajeClase(r.claseA) | number: '1.0-1' }}% de los SKU)</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.claseB | number }}</span>
+            <span class="etiqueta">Clase B ({{ porcentajeClase(r.claseB) | number: '1.0-1' }}%)</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.claseC | number }}</span>
+            <span class="etiqueta">Clase C ({{ porcentajeClase(r.claseC) | number: '1.0-1' }}%)</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.bajaRotacion | number }}</span>
+            <span class="etiqueta">Baja rotación</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor valor-texto">{{ r.criterio }} · {{ r.mesesAnalisis }} meses</span>
+            <span class="etiqueta">
+              Umbrales {{ r.umbralA | number: '1.0-2' }}% / {{ r.umbralB | number: '1.0-2' }}%
+              @if (r.fechaGeneracion) {
+                · {{ r.fechaGeneracion | date: 'dd/MM/yyyy HH:mm' }}
+              }
+            </span>
+          </div>
+        </div>
+      }
+    }
+
+    <!-- Filtros -->
+    <div class="barra-herramientas">
+      <div class="selector-dataset">
+        <label for="filtroClase">Clase</label>
+        <select id="filtroClase" (change)="alFiltrarClase($any($event.target).value)">
+          <option value="0">Todas</option>
+          <option value="1">A</option>
+          <option value="2">B</option>
+          <option value="3">C</option>
+        </select>
+      </div>
+
+      <label>
+        <input
+          type="checkbox"
+          [checked]="soloBajaRotacion()"
+          (change)="alCambiarBajaRotacion($any($event.target).checked)" />
+        Solo baja rotación
+      </label>
+    </div>
+
+    <!-- Tabla -->
+    @if (pagina(); as p) {
+      <div class="tabla-contenedor">
+        <table class="tabla-erp">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Producto</th>
+              <th>Categoría</th>
+              <th class="texto-derecha">Valor base</th>
+              <th class="texto-derecha">Particip. %</th>
+              <th class="texto-derecha">Acumulada %</th>
+              <th class="texto-centro">Clase</th>
+              <th class="texto-derecha">Rotación</th>
+              <th class="texto-derecha">Días inventario</th>
+              <th class="texto-centro">Baja rotación</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of p.items; track f.id) {
+              <tr>
+                <td>{{ f.productoSku }}</td>
+                <td>{{ f.producto }}</td>
+                <td>{{ f.categoria }}</td>
+                <td class="texto-derecha">{{ f.valorBase | number: '1.2-2' }}</td>
+                <td class="texto-derecha">{{ f.participacionPct | number: '1.2-4' }}</td>
+                <td class="texto-derecha">{{ f.participacionAcumuladaPct | number: '1.2-4' }}</td>
+                <td class="texto-centro">
+                  <span [class]="claseBadge(f.claseId)">{{ f.clase }}</span>
+                </td>
+                <td class="texto-derecha">{{ f.rotacion | number: '1.2-4' }}</td>
+                <td class="texto-derecha">{{ f.diasInventario | number: '1.0-2' }}</td>
+                <td class="texto-centro">{{ f.esBajaRotacion ? 'Sí' : '-' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="10" class="sin-datos">
+                  Este ciclo todavía no tiene clasificación ABC. Use «Generar clasificación».
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="paginacion">
+        <button
+          type="button"
+          class="btn-secundario"
+          [disabled]="p.pagina <= 1 || cargandoDatos()"
+          (click)="cargarPagina(p.pagina - 1)">
+          Anterior
+        </button>
+        <span>Página {{ p.pagina }} de {{ totalPaginas(p) }} · {{ p.total | number }} registros</span>
+        <button
+          type="button"
+          class="btn-secundario"
+          [disabled]="p.pagina >= totalPaginas(p) || cargandoDatos()"
+          (click)="cargarPagina(p.pagina + 1)">
+          Siguiente
+        </button>
+      </div>
+    } @else if (cargandoDatos()) {
+      <div class="estado-mensaje">Cargando clasificación desde el servidor...</div>
+    }
+  }
+</div>

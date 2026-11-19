@@ -46,4 +46,10 @@ export const PLANEAMIENTO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/seleccion-modelo/seleccion-modelo').then((m) => m.SeleccionModelo),
   },
+    // PE.01.03.01 - Clasificación ABC y rotación
+  {
+    path: 'clasificacion-abc',
+    loadComponent: () =>
+      import('./pages/clasificacion-abc/clasificacion-abc').then((m) => m.ClasificacionAbcPagina),
+  },
 ];
