@@ -1,9 +1,9 @@
 <div class="maestro-pagina">
   <header class="cabecera">
     <div>
-      <p class="miga">{{ esConsultaVentas ? 'Ventas' : 'Compras' }} › Datos maestros</p>
+      <p class="miga">{{ esConsultaVentas ? 'Ventas' : 'Maestros' }} › Productos y servicios</p>
       <h2>{{ esConsultaVentas ? 'Productos' : 'Productos y servicios' }}</h2>
-      <p>{{ esConsultaVentas ? 'Consulta los artículos disponibles del catálogo empresarial.' : 'Administra los artículos que se podrán elegir en una solicitud de pedido.' }}</p>
+      <p>{{ esConsultaVentas ? 'Consulta los artículos disponibles del catálogo empresarial.' : 'Administra materiales, activos y servicios para los procesos del ERP.' }}</p>
     </div>
     @if (puedeAdministrar()) {
       <button type="button" class="primario" (click)="nuevo()">

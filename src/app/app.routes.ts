@@ -213,7 +213,7 @@ export const routes: Routes = [
       {
         path: 'maestros/productos',
         loadComponent: () =>
-          import('./modules/compras/pages/maestro-productos/maestro-productos').then((m) => m.MaestroProductos),
+          import('./modules/maestros/pages/maestro-productos/maestro-productos').then((m) => m.MaestroProductos),
       },
       {
         path: 'maestros/series',

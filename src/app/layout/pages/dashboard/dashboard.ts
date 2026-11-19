@@ -105,7 +105,7 @@ export class Dashboard {
     {
       id: 'maestros',
       titulo: 'Maestros',
-      grupos: 1,
+      grupos: 2,
       ruta: '/maestros/sucursales',
       imagen: '/imagenes/inventario.png'
     },

@@ -184,6 +184,7 @@ export class MaestroProductos implements OnInit {
         next: servicio => {
           this.servicios.update(lista => [...lista.filter(s => s.id !== servicio.id), servicio]
             .sort((a, b) => a.nombre.localeCompare(b.nombre)));
+          if (id === null) { this.busqueda.set(''); this.estadoFiltro.set('ACTIVOS'); }
           this.aviso.set(id === null ? 'Servicio registrado en el catálogo.' : 'Servicio actualizado.');
           this.guardando.set(false);
           this.cerrarEditor();
@@ -220,6 +221,7 @@ export class MaestroProductos implements OnInit {
       next: producto => {
         this.productos.update(lista => [...lista.filter(p => p.id !== producto.id), producto]
           .sort((a, b) => a.sku.localeCompare(b.sku)));
+        if (id === null) { this.busqueda.set(''); this.estadoFiltro.set('ACTIVOS'); }
         this.aviso.set(id === null ? 'Producto registrado en el catálogo.' : 'Producto actualizado.');
         this.guardando.set(false);
         this.cerrarEditor();
