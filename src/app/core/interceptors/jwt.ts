@@ -6,6 +6,8 @@ import { AuthService } from '../services/auth';
 export const sesionInterceptor: HttpInterceptorFn = (request, next) => {
   const token = inject(AuthService).token();
   const solicitudLocal = /^\/api\/solicitudes-area(?:[/?]|$)/.test(request.url);
-  if (!token || (!request.url.startsWith(API_CONFIG.baseUrl) && !solicitudLocal)) return next(request);
+  if (!token || (!request.url.startsWith(API_CONFIG.baseUrl) && !solicitudLocal)
+      || request.url === `${API_CONFIG.baseUrl}/seguridad/login`)
+    return next(request);
   return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
 };
