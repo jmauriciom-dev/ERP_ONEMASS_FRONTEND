@@ -23,6 +23,11 @@ describe('Maestro de productos y servicios', () => {
     crear: ReturnType<typeof vi.fn>;
     editar: ReturnType<typeof vi.fn>;
   };
+  let serviciosApi: {
+    listar: ReturnType<typeof vi.fn>;
+    crear: ReturnType<typeof vi.fn>;
+    editar: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     puedeEditar = true;
@@ -33,13 +38,18 @@ describe('Maestro de productos y servicios', () => {
       crear: vi.fn(dto => of({ ...dto, id: 3 })),
       editar: vi.fn(),
     };
+    serviciosApi = {
+      listar: vi.fn(() => of([{ id: 10, codigo: 'SERV-001', nombre: 'Limpieza', activo: true }])),
+      crear: vi.fn((codigo: string, nombre: string) => of({ id: 11, codigo, nombre, activo: true })),
+      editar: vi.fn(),
+    };
     await TestBed.configureTestingModule({
       imports: [MaestroProductos],
       providers: [
         { provide: ProductoService, useValue: productosApi },
-        { provide: CatalogoServicioService, useValue: { listar: () => of([{ id: 10, codigo: 'SERV-001', nombre: 'Limpieza', activo: true }]) } },
+        { provide: CatalogoServicioService, useValue: serviciosApi },
         { provide: AuthService, useValue: { tieneRol: () => puedeEditar } },
-        { provide: Router, useValue: { url: '/compras/maestros/productos' } },
+        { provide: Router, useValue: { url: '/maestros/productos' } },
       ],
     }).overrideComponent(MaestroProductos, { set: { template: '' } }).compileComponents();
   });
@@ -63,11 +73,25 @@ describe('Maestro de productos y servicios', () => {
     pagina.formProducto.nombre = 'Congeladora';
     pagina.formProducto.categoriaProductoId = 1;
     pagina.formProducto.unidadMedidaId = 1;
+    pagina.busqueda.set('Arroz');
     pagina.guardar();
     expect(productosApi.crear).toHaveBeenCalledWith(expect.objectContaining({
       sku: 'ACT-002', tipoCatalogo: 'ACTIVO', categoriaProductoId: 1, unidadMedidaId: 1,
     }));
     expect(pagina.productos().some(p => p.sku === 'ACT-002')).toBe(true);
+    expect(pagina.filasProductos().some(p => p.sku === 'ACT-002')).toBe(true);
+  });
+
+  it('muestra un servicio recién creado en el catálogo', () => {
+    const pagina = TestBed.createComponent(MaestroProductos).componentInstance;
+    pagina.ngOnInit();
+    pagina.cambiarTipo('SERVICIO');
+    pagina.nuevo();
+    pagina.formServicio = { codigo: 'SERV-002', nombre: 'Mantenimiento', activo: true };
+    pagina.busqueda.set('Limpieza');
+    pagina.guardar();
+    expect(serviciosApi.crear).toHaveBeenCalledWith('SERV-002', 'Mantenimiento');
+    expect(pagina.filasServicios().some(s => s.codigo === 'SERV-002')).toBe(true);
   });
 
   it('impide abrir el formulario cuando la cuenta solo consulta', () => {

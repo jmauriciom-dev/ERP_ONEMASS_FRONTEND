@@ -13,8 +13,7 @@ export const COMPRAS_ROUTES: Routes = [
   },
   {
     path: 'maestros/productos',
-    loadComponent: () =>
-      import('./pages/maestro-productos/maestro-productos').then((m) => m.MaestroProductos),
+    redirectTo: '/maestros/productos',
   },
   {
     path: 'solicitudes/bandeja',

@@ -14,4 +14,8 @@ export const MAESTROS_ROUTES: Routes = [
     path: 'almacenes',
     loadComponent: () => import('./pages/almacenes/almacenes').then((m) => m.Almacenes),
   },
+  {
+    path: 'productos',
+    loadComponent: () => import('./pages/maestro-productos/maestro-productos').then((m) => m.MaestroProductos),
+  },
 ];
