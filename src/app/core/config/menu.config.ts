@@ -467,6 +467,7 @@ export const MENU: AppMenu[] = [
       nombre: 'Reabastecimiento y compras',
       opciones: [
         { nombre: 'Necesidades de reposición', ruta: '/planeamiento/necesidades-reposicion', proceso: 'PE.01.04.01' },
+        { nombre: 'Órdenes de reposición', ruta: '/planeamiento/ordenes-reposicion', proceso: 'PE.01.04.02' },
       ],
     },
   ],
