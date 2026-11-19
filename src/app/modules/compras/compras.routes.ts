@@ -8,8 +8,7 @@ export const COMPRAS_ROUTES: Routes = [
   },
   {
     path: 'proveedores',
-    loadComponent: () =>
-      import('./pages/proveedores/proveedor-list').then((m) => m.ProveedorListComponent),
+    redirectTo: '/maestros/proveedores',
   },
   {
     path: 'maestros/productos',
