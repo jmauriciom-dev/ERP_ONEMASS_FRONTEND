@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { GuiaRemision, RecepcionTienda } from '../../../core/models/distribucion/distribucion';
 import { descargarGuiaPdf } from '../../../core/utils/guia-pdf';
+import { AuthService } from '../../../core/services/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../../core/config/acceso.config';
 import { LogisticaApi } from './logistica-api';
 import { generarConstanciaEntregaPdf } from './constancia-entrega-pdf';
 
@@ -117,6 +119,8 @@ type AccionRegistro = 'registrar' | 'editar' | 'ver' | 'eliminar';
 })
 export class OperacionLogistica {
   private readonly api = inject(LogisticaApi);
+  private readonly auth = inject(AuthService);
+  puede(rol: string): boolean { return this.auth.tieneRol(rol, ROL_GENERAL_PRUEBAS); }
   private readonly injector = inject(Injector);
   private readonly dialogoRegistro = viewChild.required<ElementRef<HTMLDialogElement>>('dialogoRegistro');
   private readonly dialogoViaje = viewChild.required<ElementRef<HTMLDialogElement>>('dialogoViaje');

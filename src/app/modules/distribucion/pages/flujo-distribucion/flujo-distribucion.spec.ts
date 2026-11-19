@@ -6,9 +6,11 @@ import { CatalogosService } from '../../../../core/services/compras/catalogos.se
 import { PedidoReposicionLista } from '../../../../core/models/distribucion/distribucion';
 import { DistribucionService } from '../../../../core/services/distribucion/distribucion.service';
 import { FlujoDistribucion } from './flujo-distribucion';
+import { AuthService } from '../../../../core/services/auth';
 
 describe('Navegación del flujo de distribución', () => {
   const navigate = vi.fn().mockResolvedValue(true);
+  let rolesActivos: string[];
   const api = {
     listar: vi.fn(() => of([] as PedidoReposicionLista[])),
     obtener: vi.fn(() => of({ id: 7, estado: 'REGISTRADO' })),
@@ -27,11 +29,13 @@ describe('Navegación del flujo de distribución', () => {
 
   beforeEach(async () => {
     navigate.mockClear();
+    rolesActivos = ['ACCESO_GENERAL_PRUEBAS'];
     await TestBed.configureTestingModule({
       imports: [FlujoDistribucion],
       providers: [
         { provide: DistribucionService, useValue: api },
         { provide: CatalogosService, useValue: catalogos },
+        { provide: AuthService, useValue: { tieneRol: (...roles: string[]) => roles.some(rol => rolesActivos.includes(rol)) } },
         { provide: Router, useValue: { navigate } },
         { provide: ActivatedRoute, useValue: {
           snapshot: { routeConfig: { path: '' } },
@@ -46,6 +50,17 @@ describe('Navegación del flujo de distribución', () => {
     fixture.detectChanges();
     return fixture.componentInstance;
   }
+
+  it('habilita las acciones de cada etapa solo al rol operativo correspondiente', () => {
+    const flujo = componente();
+    const roles = ['OPERADOR_TIENDA', 'COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR'];
+    for (const rol of roles) {
+      rolesActivos = [rol];
+      for (const accion of roles) expect(flujo.puede(accion)).toBe(rol === accion);
+    }
+    rolesActivos = ['ACCESO_GENERAL_PRUEBAS'];
+    expect(roles.every(rol => flujo.puede(rol))).toBe(true);
+  });
 
   it('abre la etapa correspondiente al estado de un pedido seleccionado', () => {
     const flujo = componente();
@@ -118,6 +133,7 @@ describe('Navegación del flujo de distribución', () => {
         provideRouter([]),
         { provide: DistribucionService, useValue: api },
         { provide: CatalogosService, useValue: catalogos },
+        { provide: AuthService, useValue: { tieneRol: (...roles: string[]) => roles.includes('ACCESO_GENERAL_PRUEBAS') } },
         { provide: ActivatedRoute, useValue: {
           snapshot: { routeConfig: { path: 'picking/hoja' } },
           queryParamMap: of(convertToParamMap({ id: 7 })),
@@ -146,6 +162,7 @@ describe('Navegación del flujo de distribución', () => {
         provideRouter([]),
         { provide: DistribucionService, useValue: api },
         { provide: CatalogosService, useValue: catalogos },
+        { provide: AuthService, useValue: { tieneRol: (...roles: string[]) => roles.includes('ACCESO_GENERAL_PRUEBAS') } },
         { provide: ActivatedRoute, useValue: {
           snapshot: { routeConfig: { path: 'picking/hoja' } },
           queryParamMap: of(convertToParamMap({})),

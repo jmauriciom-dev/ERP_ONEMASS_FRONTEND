@@ -10,7 +10,7 @@
 @if (error) { <div class="mensaje error" role="alert">{{ error }}</div> }
 @if (aviso) { <div class="mensaje exito" role="status">{{ aviso }}</div> }
 
-@if (etapa === 'pedidos/nuevo') {
+@if (etapa === 'pedidos/nuevo' && puede('OPERADOR_TIENDA')) {
 <details class="tarjeta nuevo" [open]="nuevoAbierto">
   <summary>Registrar nuevo pedido de reposición</summary>
   <div class="campos">
@@ -103,7 +103,7 @@
     <section class="tarjeta detalle">
       <h3>1. Validar stock en CEDI</h3>
       <p>La validación consulta el stock disponible y actualiza el estado del pedido.</p>
-      <button type="button" class="btn-primario" [disabled]="ocupado" (click)="validar()">Validar stock</button>
+      @if (puede('COORDINADOR_DISTRIBUCION')) { <button type="button" class="btn-primario" [disabled]="ocupado" (click)="validar()">Validar stock</button> }
       @if (stock; as s) {
         <table class="tabla"><thead><tr><th>Producto</th><th>Solicitado</th><th>Disponible</th><th>Faltante</th></tr></thead>
           <tbody>@for (l of s.lineas; track l.productoId) {
@@ -119,11 +119,11 @@
   }
 
   @if (etapa === 'pedidos/validacion' && p.estado === 'STOCK_CONFIRMADO') {
-    <section class="tarjeta detalle">
+    @if (puede('COORDINADOR_DISTRIBUCION')) { <section class="tarjeta detalle">
       <h3>2. Generar hoja de picking</h3>
       <label class="campo">Operario <input type="text" maxlength="100" [(ngModel)]="operario"></label>
       <button type="button" class="btn-primario" [disabled]="ocupado || !operario.trim()" (click)="generarHoja()">Generar hoja</button>
-    </section>
+    </section> }
   }
 
   @if (etapa === 'picking/hoja' && hoja; as h) {
@@ -135,10 +135,10 @@
         <tbody>@for (l of h.detalles; track l.id) {
           <tr><td>{{ l.codigoUbicacion }}</td><td>{{ l.productoNombre }}</td><td>{{ l.codigoBarras }}</td>
             <td>{{ l.cantidadSolicitada }}</td><td><input type="number" min="0" [max]="l.cantidadSolicitada" step="any"
-              [disabled]="p.estado !== 'EN_PICKING'" [(ngModel)]="recolectado[l.id]"></td></tr>
+              [disabled]="p.estado !== 'EN_PICKING' || !puede('OPERARIO_CEDI')" [(ngModel)]="recolectado[l.id]"></td></tr>
         }</tbody>
       </table></div>
-      @if (p.estado === 'EN_PICKING') {
+      @if (p.estado === 'EN_PICKING' && puede('OPERARIO_CEDI')) {
         <div class="acciones">
           <button type="button" class="btn-secundario" [disabled]="ocupado" (click)="guardarRecoleccion()">Guardar cantidades</button>
           <button type="button" class="btn-primario" [disabled]="ocupado || !recoleccionCompleta || h.porcentajeAvance < 100"
@@ -154,13 +154,13 @@
       <h3>3. Empaque y verificación</h3>
       @if (empaque; as e) { <p>{{ e.cantidadBultos }} bultos · {{ e.tipoEmbalaje }} · {{ e.pesoTotalKg }} kg · {{ e.verificado ? 'Verificado' : 'Pendiente de verificar' }}</p> }
       @if (p.estado === 'EN_EMPAQUE') {
-        <div class="campos">
+        @if (puede('OPERARIO_CEDI')) { <div class="campos">
           <label class="campo">Tipo de embalaje <input [(ngModel)]="tipoEmbalaje" maxlength="50"></label>
           <label class="campo">Bultos <input type="number" min="1" step="1" [(ngModel)]="cantidadBultos"></label>
-        </div>
+        </div> }
         <div class="acciones">
-          <button type="button" class="btn-secundario" [disabled]="ocupado || !tipoEmbalaje.trim() || !cantidadBultos || cantidadBultos < 1" (click)="registrarEmpaque()">Registrar empaque</button>
-          <button type="button" class="btn-primario" [disabled]="ocupado || !empaque" (click)="verificarEmpaque()">Verificar pedido</button>
+          @if (puede('OPERARIO_CEDI')) { <button type="button" class="btn-secundario" [disabled]="ocupado || !tipoEmbalaje.trim() || !cantidadBultos || cantidadBultos < 1" (click)="registrarEmpaque()">Registrar empaque</button> }
+          @if (puede('COORDINADOR_DISTRIBUCION')) { <button type="button" class="btn-primario" [disabled]="ocupado || !empaque" (click)="verificarEmpaque()">Verificar pedido</button> }
         </div>
       }
     </section>
@@ -174,8 +174,10 @@
         <button type="button" class="btn-secundario" (click)="descargarGuia(g, p.numero)">Descargar PDF</button>
         <a [routerLink]="['/inventarios/distribucion/despacho/transporte']" [queryParams]="{ id: p.id }">Continuar a transporte</a>
       } @else {
-        <label class="campo">Motivo de traslado <input [(ngModel)]="motivoTraslado" maxlength="100"></label>
-        <button type="button" class="btn-primario" [disabled]="ocupado || !motivoTraslado.trim()" (click)="emitirGuia()">Emitir guía</button>
+        @if (puede('COORDINADOR_DISTRIBUCION')) {
+          <label class="campo">Motivo de traslado <input [(ngModel)]="motivoTraslado" maxlength="100"></label>
+          <button type="button" class="btn-primario" [disabled]="ocupado || !motivoTraslado.trim()" (click)="emitirGuia()">Emitir guía</button>
+        }
       }
     </section>
   }
@@ -191,9 +193,9 @@
       <h3>5. Asignar transporte y despachar</h3>
       @if (transporte; as t) {
         <p>{{ t.placa }} · {{ t.conductor }} · {{ t.ruta }} · {{ t.estado }}</p>
-        <button type="button" class="btn-primario" [disabled]="ocupado" (click)="despachar()">Confirmar despacho</button>
+        @if (puede('OPERARIO_CEDI')) { <button type="button" class="btn-primario" [disabled]="ocupado" (click)="despachar()">Confirmar despacho</button> }
       } @else {
-        <div class="campos">
+        @if (puede('COORDINADOR_DISTRIBUCION')) { <div class="campos">
           <label class="campo">Vehículo
             <select [(ngModel)]="vehiculoId"><option [ngValue]="0">Selecciona</option>
               @for (v of vehiculos; track v.id) { <option [ngValue]="v.id" [disabled]="v.estado !== 'Disponible' || v.capacidadKg < guia.pesoBrutoTotalKg">{{ v.placa }} · {{ v.capacidadKg }} kg · {{ v.estado }}</option> }
@@ -210,7 +212,7 @@
             </select>
           </label>
         </div>
-        <button type="button" class="btn-primario" [disabled]="ocupado || !vehiculoId || !conductorId || !rutaId" (click)="asignar()">Asignar camión</button>
+        <button type="button" class="btn-primario" [disabled]="ocupado || !vehiculoId || !conductorId || !rutaId" (click)="asignar()">Asignar camión</button> }
       }
     </section>
   }
@@ -221,7 +223,7 @@
       @if (transporte; as t) {
         <p>{{ t.placa }} · {{ t.conductor }} · {{ t.ruta }} · {{ t.estado }}</p>
         <p>Salida real: {{ t.fechaSalidaReal || 'Pendiente' }} · Llegada real: {{ t.fechaLlegadaReal || 'Pendiente' }}</p>
-        @if (p.estado === 'EN_RUTA' && !t.fechaLlegadaReal) {
+        @if (p.estado === 'EN_RUTA' && !t.fechaLlegadaReal && puede('CONDUCTOR')) {
           <button type="button" class="btn-primario" [disabled]="ocupado" (click)="llegada()">Registrar llegada a tienda</button>
         }
         @if (p.estado === 'EN_RUTA' && t.fechaLlegadaReal) {
@@ -231,7 +233,7 @@
     </section>
   }
 
-  @if (etapa === 'recepcion/tienda' && p.estado === 'EN_RUTA' && transporte?.fechaLlegadaReal && guia) {
+  @if (etapa === 'recepcion/tienda' && p.estado === 'EN_RUTA' && transporte?.fechaLlegadaReal && guia && puede('OPERADOR_TIENDA')) {
     <section class="tarjeta detalle">
       <h3>6. Recepción en tienda</h3>
       <button type="button" class="btn-secundario" [disabled]="ocupado" (click)="todoConforme()">Marcar todo conforme</button>

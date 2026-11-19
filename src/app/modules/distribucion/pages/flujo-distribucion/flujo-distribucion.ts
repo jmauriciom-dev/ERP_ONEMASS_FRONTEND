@@ -9,6 +9,8 @@ import { CatalogosService } from '../../../../core/services/compras/catalogos.se
 import { DistribucionService } from '../../../../core/services/distribucion/distribucion.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 import { descargarGuiaPdf } from '../../../../core/utils/guia-pdf';
+import { AuthService } from '../../../../core/services/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 
 @Component({
   selector: 'app-flujo-distribucion',
@@ -22,6 +24,8 @@ export class FlujoDistribucion implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly cd = inject(ChangeDetectorRef);
+  private readonly auth = inject(AuthService);
+  puede(rol: string): boolean { return this.auth.tieneRol(rol, ROL_GENERAL_PRUEBAS); }
 
   pedidos: PedidoReposicionLista[] = [];
   pedido: PedidoReposicion | null = null;
