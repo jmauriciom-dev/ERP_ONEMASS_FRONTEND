@@ -78,6 +78,7 @@ export class PanelInventario implements OnInit {
     saldoIniCant: true, saldoIniSoles: true, cantMov: true,
     costoUnit: true, costoTotal: true, saldoFinCant: true,
     saldoFinSoles: true, accion: true
+    
   };
   readonly definicionColsKardex = [
     { key: 'fecha', label: 'Fecha' },
@@ -214,6 +215,35 @@ export class PanelInventario implements OnInit {
     'Sala de Ventas / Góndolas Centrales'
   ];
 
+  sucursalesConAlmacenes: { id: string; nombre: string; almacenes: { id: number; nombre: string }[] }[] = [
+    {
+      id: 'SUC-01',
+      nombre: 'CEDI Huacho (Sede Principal)',
+      almacenes: [
+        { id: 1, nombre: 'Almacén Central CEDI (ALM-MASS01)' },
+        { id: 2, nombre: 'Cámara de Frío Central (ALM-FRIO01)' }
+      ]
+    },
+    {
+      id: 'SUC-02',
+      nombre: 'Tienda Mass Huacho Centro',
+      almacenes: [
+        { id: 3, nombre: 'Almacén Trastienda Huacho 01' },
+        { id: 4, nombre: 'Sala de Ventas / Góndolas Huacho 01' }
+      ]
+    },
+    {
+      id: 'SUC-03',
+      nombre: 'Tienda Mass Huaura',
+      almacenes: [
+        { id: 5, nombre: 'Almacén Trastienda Huaura' },
+        { id: 6, nombre: 'Sala de Ventas / Cajas Huaura' }
+      ]
+    }
+  ];
+
+  almacenesDisponiblesTab1: { id: number; nombre: string }[] = [];
+
   constructor(
     private fb: FormBuilder,
     private router: Router,
@@ -225,6 +255,8 @@ export class PanelInventario implements OnInit {
   ) {
     this.ubicacionForm = this.fb.group({
       ordenCompra: ['', Validators.required],
+      sucursalId: ['SUC-01', Validators.required],
+      almacenDestinoId: [1, Validators.required],
       sku: ['', Validators.required],
       cantidad: [null, [Validators.required, Validators.min(1)]],
       costoUnitario: [null, [Validators.required, Validators.min(0.01)]],
@@ -232,6 +264,8 @@ export class PanelInventario implements OnInit {
       vencimiento: ['', Validators.required],
       zona: ['', Validators.required]
     });
+
+    this.almacenesDisponiblesTab1 = this.sucursalesConAlmacenes[0].almacenes;
 
     this.activoFijoForm = this.fb.group({
       nombre: ['', Validators.required],
@@ -853,6 +887,14 @@ private clasificarOrdenesPendientesYCompletadas(): void {
     }
   }
 
+  alCambiarSucursalTab1(event: Event): void {
+    const sucursalId = (event.target as HTMLSelectElement).value;
+    const sucursal = this.sucursalesConAlmacenes.find(s => s.id === sucursalId);
+    this.almacenesDisponiblesTab1 = sucursal ? sucursal.almacenes : [];
+    const primerAlmacen = this.almacenesDisponiblesTab1[0]?.id ?? null;
+    this.ubicacionForm.patchValue({ almacenDestinoId: primerAlmacen });
+  }
+
   alCambiarProductoSku(event: Event): void {
     const skuSeleccionado = (event.target as HTMLSelectElement).value;
     const prod = this.listaProductosSelect.find(p => p.sku === skuSeleccionado);
@@ -1345,9 +1387,13 @@ private clasificarOrdenesPendientesYCompletadas(): void {
       }
     }
 
+    const almacenDestinoNombre =
+      this.almacenesDisponiblesTab1.find(a => a.id === Number(formVal.almacenDestinoId))?.nombre ||
+      'ALM-MASS01';
+
     const payload = {
       ordenIngresoId: Number(ocEncontrada?.ordenIngresoId ?? ocEncontrada?.id ?? 1),
-      observacion: `Ingreso según ${formVal.ordenCompra} - Lote ${formVal.lote}`,
+      observacion: `Ingreso ${formVal.ordenCompra} | Lote ${formVal.lote} | Destino: ${almacenDestinoNombre}`,
       lineas: [
         {
           ordenIngresoDetalleId: Number(ocEncontrada?.ordenIngresoDetalleId ?? 1),
@@ -1365,7 +1411,6 @@ private clasificarOrdenesPendientesYCompletadas(): void {
 
     this.inventarioService.registrarUbicacion(payload).subscribe({
       next: (res) => {
-        // Remueve únicamente la línea ubicada; si la OC tenía más productos, siguen en el desplegable
         if (ocEncontrada?.uidLinea) {
           this.ordenesCompraDisponibles = this.ordenesCompraDisponibles.filter(
             x => x.uidLinea !== ocEncontrada.uidLinea
@@ -1387,7 +1432,15 @@ private clasificarOrdenesPendientesYCompletadas(): void {
           zona: formVal.zona
         };
         const zonaActual = formVal.zona;
-        this.ubicacionForm.reset({ ordenCompra: '', sku: '', lote: '', zona: zonaActual, costoUnitario: null });
+        this.ubicacionForm.reset({
+          ordenCompra: '',
+          sucursalId: formVal.sucursalId,
+          almacenDestinoId: formVal.almacenDestinoId,
+          sku: '',
+          lote: '',
+          zona: zonaActual,
+          costoUnitario: null
+        });
         this.cargarKardex();
         this.cargarProductos();
       },
@@ -2415,8 +2468,13 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
     const opcionesCustodio = this.listaCustodiosDisponibles
       .map(c => `<option value="${c}" ${c === af.custodio ? 'selected' : ''}>${c}</option>`)
       .join('');
-    const opcionesUbicacion = this.listaUbicacionesActivo
-      .map(u => `<option value="${u}" ${u === af.areaUbicacion ? 'selected' : ''}>${u}</option>`)
+
+    const opcionesSucursal = this.sucursalesConAlmacenes
+      .map(s => `<option value="${s.id}">${s.nombre}</option>`)
+      .join('');
+
+    const opcionesAlmacenInicial = this.sucursalesConAlmacenes[0].almacenes
+      .map(a => `<option value="${a.nombre}">${a.nombre}</option>`)
       .join('');
 
     const overlay = document.createElement('div');
@@ -2433,10 +2491,10 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
         <div style="background: linear-gradient(135deg, #1e296b 0%, #3730a3 100%); color: #ffffff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
           <div>
             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
-              TIENDAS MASS • CONTROL PATRIMONIAL (DESPLAZAMIENTO)
+              CONTROL PATRIMONIAL
             </div>
             <h3 style="margin: 4px 0 0; font-size: 17px; font-weight: 700;">
-              📍 Transferir Custodio y Ubicación — ${af.codigoPatrimonial}
+              📍 Transferir Activo — ${af.codigoPatrimonial}
             </h3>
           </div>
           <button id="btn-x-transf" style="background: rgba(255,255,255,0.18); color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-weight: bold;">✕</button>
@@ -2444,8 +2502,8 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
 
         <div style="padding: 22px; color: #1e293b; font-size: 13.5px;">
           <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 12.5px;">
-            <strong>Bien:</strong> ${af.nombre} (${af.marca})<br>
-            <span style="color: #64748b;">Asignación actual: ${af.areaUbicacion} — ${af.custodio}</span>
+            <strong>Bien:</strong> ${af.nombre}<br>
+            <span style="color: #64748b;">Actual: ${af.areaUbicacion} — ${af.custodio}</span>
           </div>
 
           <div style="margin-bottom: 14px;">
@@ -2459,18 +2517,27 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
 
           <div style="margin-bottom: 14px;">
             <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
-              Nueva Sede / Ubicación Física <span style="color: #dc2626;">*</span>
+              Sucursal Destino <span style="color: #dc2626;">*</span>
+            </label>
+            <select id="sel-sucursal-transf" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; font-weight: 600;">
+              ${opcionesSucursal}
+            </select>
+          </div>
+
+          <div style="margin-bottom: 14px;">
+            <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Almacén / Ubicación de la Sucursal <span style="color: #dc2626;">*</span>
             </label>
             <select id="sel-ubicacion-transf" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; font-weight: 600;">
-              ${opcionesUbicacion}
+              ${opcionesAlmacenInicial}
             </select>
           </div>
 
           <div>
             <label style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
-              Motivo del Traslado / Acta de Entrega
+              Motivo del Traslado
             </label>
-            <input id="inp-motivo-transf" type="text" value="Reasignación operativa de custodio y ubicación en tienda"
+            <input id="inp-motivo-transf" type="text" value="Reasignación de ubicación y custodio"
               style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px;">
           </div>
         </div>
@@ -2487,9 +2554,22 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
     overlay.querySelector('#btn-x-transf')?.addEventListener('click', cerrar);
     overlay.querySelector('#btn-cancel-transf')?.addEventListener('click', cerrar);
 
+    const selSucursal = overlay.querySelector('#sel-sucursal-transf') as HTMLSelectElement;
+    const selUbicacion = overlay.querySelector('#sel-ubicacion-transf') as HTMLSelectElement;
+    selSucursal?.addEventListener('change', () => {
+      const suc = this.sucursalesConAlmacenes.find(s => s.id === selSucursal.value);
+      if (suc && selUbicacion) {
+        selUbicacion.innerHTML = suc.almacenes
+          .map(a => `<option value="${a.nombre}">${a.nombre}</option>`)
+          .join('');
+      }
+    });
+
     overlay.querySelector('#btn-ok-transf')?.addEventListener('click', () => {
       const nuevoCustodio = (overlay.querySelector('#sel-custodio-transf') as HTMLSelectElement)?.value || af.custodio;
-      const nuevaArea = (overlay.querySelector('#sel-ubicacion-transf') as HTMLSelectElement)?.value || af.areaUbicacion;
+      const sucursalNombre = this.sucursalesConAlmacenes.find(s => s.id === selSucursal?.value)?.nombre || '';
+      const almacenNombre = selUbicacion?.value || af.areaUbicacion;
+      const nuevaArea = sucursalNombre ? `${sucursalNombre} - ${almacenNombre}` : almacenNombre;
       const motivo = (overlay.querySelector('#inp-motivo-transf') as HTMLInputElement)?.value || 'Reasignación operativa';
 
       this.activoFijoService.transferir(af.id, nuevoCustodio, nuevaArea, motivo).subscribe({
