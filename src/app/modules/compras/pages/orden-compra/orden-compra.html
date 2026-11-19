@@ -1,7 +1,8 @@
-<div class="titulo"><p class="miga">Compras › Órdenes de compra</p><h2>{{ puedeGestionar() ? 'Generar y emitir orden de compra' : 'Conformidad de servicios' }}</h2><p class="bpmn">{{ puedeGestionar() ? 'Selecciona una cotización aprobada, crea el borrador y después emite y registra el envío de la orden.' : 'Revisa la orden enviada y confirma el servicio recibido.' }}</p></div>
+<div class="titulo"><p class="miga">Compras › Órdenes de compra</p><h2>{{ esDetalle ? 'Detalle de orden de compra' : 'Generar orden de compra' }}</h2><p class="bpmn">{{ esDetalle ? 'Consulta el documento, revisa su estado y continúa la gestión que corresponda.' : 'Selecciona una cotización aprobada con saldo pendiente y crea la orden en borrador.' }}</p></div>
 @if (error()) { <div class="mensaje error arriba">{{ error() }}</div> }
+<a class="volver-bandeja" routerLink="/compras/ordenes/bandeja">← Volver a la bandeja de órdenes</a>
 
-@if (puedeGestionar()) {
+@if (!esDetalle && puedeGestionar()) {
 <div class="form">
   <h3>1. Elegir cotización aprobada</h3>
   <p class="nota">Aquí aparecen las solicitudes de cotización aprobadas por el comité. El sistema conserva la referencia a las solicitudes de pedido originales.</p>
@@ -11,7 +12,8 @@
       @for (s of solicitudesCotizacion(); track s.id) { <option [ngValue]="s.id">{{ s.numero }} · {{ s.estado }} · {{ s.cantidadCotizaciones }} cotizaciones</option> }
     </select>
   </label>
-  @if (!solicitudesCotizacion().length) { <p class="mensaje aviso">Todavía no hay cotizaciones aprobadas por el comité. Completa primero el cuadro comparativo.</p> }
+  @if (cargandoCotizaciones()) { <p class="nota">Comprobando cantidades pendientes…</p> }
+  @else if (!solicitudesCotizacion().length && !error()) { <p class="mensaje aviso">No hay cotizaciones aprobadas con cantidades pendientes. Consulta las órdenes existentes en la bandeja.</p> }
   @if (saldo(); as s) {
     @if (cotizacion(); as c) {
       <div class="resumen-origen"><strong>{{ c.numero }} · {{ s.tipoCompra }}</strong><span>Solicitudes de pedido: {{ c.solicitudes.join(', ') }}</span><span>Proveedor aprobado: {{ proveedorGanador?.proveedorRazonSocial || 'Pendiente de selección' }}</span></div>
@@ -24,7 +26,7 @@
           <td><input type="number" min="0" [max]="l.cantidadPendiente" [step]="l.unidad.toUpperCase() === 'UND' ? 1 : 0.01" [ngModel]="cantidades[l.solicitudCotizacionItemId]" (ngModelChange)="cantidades[l.solicitudCotizacionItemId] = +$event" /></td></tr>
       }
     </tbody></table>
-    @if (sinSaldo()) { <p class="mensaje exito">No queda cantidad pendiente para una nueva OC. Lo comprado se conserva en la orden creada y se puede consultar abajo.</p> }
+    @if (sinSaldo()) { <p class="mensaje exito">No queda cantidad pendiente para una nueva OC. Consulta la orden creada en la bandeja.</p> }
     @else {
       <div class="acciones">
         <label class="campo">Condición de pago <select [ngModel]="condicionId()" (ngModelChange)="condicionId.set(+$event)"><option [ngValue]="null">Selecciona una condición</option>@for (c of condiciones(); track c.condicionPagoId) { <option [ngValue]="c.condicionPagoId">{{ c.nombre }}</option> }</select></label>
@@ -36,8 +38,8 @@
 </div>
 }
 
-<div class="form"><h3>{{ puedeGestionar() ? '3. Revisar, emitir y registrar envío' : 'Seleccionar orden de servicio' }}</h3><label class="campo"><span>Órdenes registradas</span><select [ngModel]="orden()?.ordenCompraId ?? 0" (ngModelChange)="cargar(+$event)"><option [value]="0">Selecciona una orden por su número</option>@for (o of ordenes(); track o.ordenCompraId) { @if (puedeGestionar() || o.tipoCompra === 'SERVICIO') { <option [value]="o.ordenCompraId">{{ o.numero }} · {{ o.proveedorRazonSocial }} · {{ o.estado }}</option> } }</select></label></div>
-
+@if (esDetalle) {
+@if (cargandoOrden()) { <p class="mensaje aviso" role="status">Cargando orden de compra…</p> }
 @if (orden(); as o) {
   <div class="layout"><div class="apilado"><div class="tarjeta">
     <h3>{{ o.numero }} · {{ o.estado }}</h3>
@@ -67,4 +69,5 @@
       @else { <p class="mensaje aviso">Pendiente de conformidad por jefatura.</p> }
     } @else if (o.estado === 'ENVIADA') { <div class="mensaje exito"><strong>Orden enviada al proveedor.</strong><br>Compras terminó esta etapa. El Operador de recepción registrará la llegada, comprobará cantidades y documentos, y continuará con Inventario. El envío registrado aquí no crea stock automáticamente.</div> }
   </aside></div>
+}
 }
