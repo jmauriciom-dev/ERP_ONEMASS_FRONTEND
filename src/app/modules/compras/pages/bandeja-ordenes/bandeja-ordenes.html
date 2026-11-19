@@ -1,0 +1,48 @@
+<div class="titulo">
+  <div>
+    <p class="miga">Compras › Órdenes de compra</p>
+    <h2>Bandeja de órdenes de compra</h2>
+    <p>Consulta las órdenes registradas y abre una para revisar el documento o continuar su gestión.</p>
+  </div>
+  <div class="acciones-cabecera">
+    <button type="button" class="btn-secundario" [disabled]="cargando()" (click)="cargar()">Actualizar</button>
+    @if (puedeGestionar()) { <a class="btn-primario" routerLink="/compras/ordenes/emision">Generar orden</a> }
+  </div>
+</div>
+
+<section class="tarjeta" aria-label="Órdenes de compra registradas">
+  <div class="herramientas">
+    <label class="buscador">Buscar por número, proveedor o tipo
+      <input type="search" placeholder="Buscar orden…" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
+    </label>
+    <label class="filtro">Estado
+      <select [ngModel]="estado()" (ngModelChange)="estado.set($event)">
+        @for (e of estados; track e) { <option [value]="e">{{ e === 'TODAS' ? 'Todos los estados' : e }}</option> }
+      </select>
+    </label>
+  </div>
+
+  @if (error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
+  <div class="tabla-contenedor" [attr.aria-busy]="cargando()">
+    <table>
+      <thead><tr><th>Orden</th><th>Proveedor</th><th>Tipo</th><th>Emisión</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        @if (cargando()) { <tr><td colspan="7" class="vacio">Cargando órdenes…</td></tr> }
+        @else {
+          @for (o of visibles(); track o.ordenCompraId) {
+            <tr>
+              <td><strong>{{ o.numero }}</strong></td>
+              <td>{{ o.proveedorRazonSocial }}</td>
+              <td>{{ o.tipoCompra === 'ACTIVO' ? 'Activo fijo' : o.tipoCompra === 'SERVICIO' ? 'Servicio' : 'Material' }}</td>
+              <td>{{ o.fechaEmision | date:'dd/MM/yyyy' }}</td>
+              <td>{{ o.monedaCodigo }} {{ o.importeTotal | number:'1.2-2' }}</td>
+              <td><span class="estado" [class.pendiente]="o.estado === 'BORRADOR' || o.estado === 'EMITIDA'">{{ o.estado }}</span></td>
+              <td><a class="abrir" routerLink="/compras/ordenes/detalle" [queryParams]="{ ordenId: o.ordenCompraId }">Ver orden</a></td>
+            </tr>
+          } @empty { <tr><td colspan="7" class="vacio">{{ ordenes().length ? 'No hay órdenes que coincidan con el filtro.' : 'Todavía no se registraron órdenes de compra.' }}</td></tr> }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (!cargando()) { <p class="conteo">{{ visibles().length }} de {{ ordenes().length }} órdenes</p> }
+</section>

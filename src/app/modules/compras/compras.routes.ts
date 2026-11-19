@@ -60,7 +60,19 @@ export const COMPRAS_ROUTES: Routes = [
       import('./pages/cuadro-comparativo/cuadro-comparativo').then((m) => m.CuadroComparativo),
   },
   {
+    path: 'ordenes/bandeja',
+    ...solo('ANALISTA_COMPRAS', 'JEFATURA_AREA'),
+    loadComponent: () =>
+      import('./pages/bandeja-ordenes/bandeja-ordenes').then((m) => m.BandejaOrdenes),
+  },
+  {
     path: 'ordenes/emision',
+    ...solo('ANALISTA_COMPRAS'),
+    loadComponent: () =>
+      import('./pages/orden-compra/orden-compra').then((m) => m.OrdenCompra),
+  },
+  {
+    path: 'ordenes/detalle',
     ...solo('ANALISTA_COMPRAS', 'JEFATURA_AREA'),
     loadComponent: () =>
       import('./pages/orden-compra/orden-compra').then((m) => m.OrdenCompra),

@@ -134,5 +134,7 @@ h2 { margin: 0; color: var(--color-identidad02); font-size: 24px; }
 .panel .linea.total { border-top: 2px solid var(--color-identidad02); margin-top: 8px; padding-top: 12px; font-weight: 700; }
 .acciones-pdf { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .acciones-pdf button { flex: 1 1 130px; }
+.volver-bandeja { display: inline-block; margin: 0 0 18px; color: var(--color-identidad02); font-size: 14px; font-weight: 600; text-decoration: none; }
+.volver-bandeja:hover { text-decoration: underline; }
 .tarjeta { overflow-x: auto; }
 @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }

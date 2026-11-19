@@ -68,7 +68,7 @@
                         @if (f.solicitudCotizacionId && puedeCotizar()) { <a class="accion" routerLink="/compras/cotizaciones/registro" [queryParams]="{ id: f.solicitudCotizacionId }">Cotización <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
                       }
                       @default {
-                        @if (f.ordenCompraId && (puedeCotizar() || puedeAutorizar())) { <a class="accion" routerLink="/compras/ordenes/emision" [queryParams]="{ ordenId: f.ordenCompraId }">Ver orden <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                        @if (f.ordenCompraId && (puedeCotizar() || puedeAutorizar())) { <a class="accion" routerLink="/compras/ordenes/detalle" [queryParams]="{ ordenId: f.ordenCompraId }">Ver orden <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
                       }
                     }
                   }
