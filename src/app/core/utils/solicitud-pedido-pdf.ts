@@ -10,20 +10,41 @@ async function generarSolicitudPedidoPdf(solicitud: SolicitudPedido) {
   const fecha = new Intl.DateTimeFormat('es-PE', { timeZone: 'UTC' }).format(new Date(solicitud.fechaSolicitud));
 
   doc.setProperties({ title: `Solicitud de pedido ${solicitud.numero}`, author: 'OneMASS' });
+  doc.setFillColor(248, 248, 253);
+  doc.roundedRect(margen, 10, 180, 32, 2, 2, 'F');
+  try {
+    const respuesta = await fetch('/imagenes/logo_ONEMASS.png');
+    if (respuesta.ok) {
+      const imagen = await createImageBitmap(await respuesta.blob());
+      const lienzo = document.createElement('canvas');
+      lienzo.width = 260;
+      lienzo.height = 260;
+      lienzo.getContext('2d')?.drawImage(imagen, 0, 0, 260, 260);
+      imagen.close();
+      doc.addImage(lienzo.toDataURL('image/png'), 'PNG', margen + 3, 12, 25, 25);
+    }
+  } catch {
+    // El documento sigue disponible si falla la carga del recurso gráfico.
+  }
   doc.setTextColor(64, 59, 150);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('OneMASS', margen, 16);
-  doc.setFontSize(20);
-  doc.text('Solicitud de pedido', margen, 27);
+  doc.setFontSize(17);
+  doc.text('ONEMASS', margen + 31, 21);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text('Sistema de Gestión Empresarial', margen + 31, 27);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text('SOLICITUD DE PEDIDO', 192, 21, { align: 'right' });
   doc.setTextColor(35, 37, 55);
-  doc.setFontSize(10);
-  doc.text(`N.º ${solicitud.numero}`, margen, 35);
-  doc.setDrawColor(64, 59, 150);
-  doc.line(margen, 39, 195, 39);
+  doc.setFontSize(9);
+  doc.text(`N.º ${solicitud.numero}`, 192, 29, { align: 'right' });
+  doc.setDrawColor(255, 187, 0);
+  doc.setLineWidth(1.2);
+  doc.line(margen, 43, 195, 43);
 
   autoTable(doc, {
-    startY: 45,
+    startY: 49,
     margin: { left: margen, right: margen },
     theme: 'grid',
     styles: { fontSize: 9, cellPadding: 2.5, overflow: 'linebreak' },
@@ -34,7 +55,7 @@ async function generarSolicitudPedidoPdf(solicitud: SolicitudPedido) {
     ],
   });
   autoTable(doc, {
-    startY: 67,
+    startY: ((doc as typeof doc & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 66) + 7,
     margin: { left: margen, right: margen, bottom: 32 },
     head: [['N.º', 'SKU', 'Descripción', 'Unidad', 'Cantidad']],
     body: solicitud.detalles.map(d => [String(d.numeroLinea), d.productoSku ?? '—', d.descripcion, d.unidad, String(d.cantidad)]),
