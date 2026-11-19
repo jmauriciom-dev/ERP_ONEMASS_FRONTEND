@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
+import { AuthService } from '../../../../core/services/auth';
 import {
   AlmacenOpcionDto,
   BitacoraItemDto,
@@ -64,6 +65,11 @@ export class RecepcionMercaderia implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly recepcionService = inject(RecepcionService);
+  private readonly auth = inject(AuthService);
+  readonly autorizadorActual = computed(() => {
+    const usuario = this.auth.usuario();
+    return usuario ? `${usuario.nombre} ${usuario.apellidos}`.trim() : '';
+  });
 
   readonly pasos: PasoRecepcion[] = [
     { numero: 1, slug: 'documental', codigo: 'PO.02.01', titulo: 'Validación documental' },
@@ -704,7 +710,6 @@ export class RecepcionMercaderia implements OnInit {
   evidenciaCierre = signal<string>('');
   observacionesCierre = signal<string>('');
   almacenId = signal<number>(0);
-  autorizadoPor = signal<string>('');
   ordenEmitida = signal<OrdenIngresoEmitidaDto | null>(null);
 
   // NUEVO: expediente cerrado o con orden ya emitida => solo consulta
@@ -757,7 +762,7 @@ export class RecepcionMercaderia implements OnInit {
       this.recepcionId() !== null &&
       !this.soloLectura() &&
       almacenValido &&
-      this.autorizadoPor().trim().length >= 3 &&
+      this.autorizadorActual().length >= 3 &&
       evidenciaOk
     );
   });
@@ -795,7 +800,7 @@ export class RecepcionMercaderia implements OnInit {
     this.recepcionService
       .emitirOrdenIngreso(id, {
         almacenId: this.almacenId(),
-        autorizadoPor: this.autorizadoPor().trim(),
+        autorizadoPor: this.autorizadorActual(),
       })
       .subscribe({
         next: (orden) => {
@@ -839,7 +844,6 @@ export class RecepcionMercaderia implements OnInit {
     this.resumenDiscrepancias.set(null);
     this.evidenciaCierre.set('');
     this.observacionesCierre.set('');
-    this.autorizadoPor.set('');
     this.ordenEmitida.set(null);
   }
 
