@@ -1,194 +1,175 @@
-<section class="pagina-cuentas">
-  <header class="encabezado-pagina">
+<section class="container-fluid py-3 pagina-cuentas">
+  <header class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-      <p class="ruta-pagina">
-        Contabilidad y Finanzas / Cuentas por pagar
-      </p>
-      <h1>Cuentas por pagar</h1>
-      <p class="descripcion">
-        Consulta las obligaciones registradas y su saldo pendiente.
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a routerLink="/contabilidad">Contabilidad y Finanzas</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Cuentas por pagar</li>
+        </ol>
+      </nav>
+      <h1 class="h3 text-dark fw-bold mb-1">Cuentas por pagar</h1>
+      <p class="text-muted small mb-0">
+        Consulta de obligaciones, saldos pendientes y estado de cuotas por proveedor.
       </p>
     </div>
 
     <button
       type="button"
-      class="btn btn-outline-primary"
+      class="btn btn-outline-primary d-flex align-items-center"
       [disabled]="cargando"
       (click)="listar()"
+      aria-label="Actualizar listado de cuentas por pagar"
     >
-      <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>
-      {{ cargando ? 'Actualizando...' : 'Actualizar' }}
+      <i class="bi bi-arrow-clockwise me-1" [class.spin]="cargando" aria-hidden="true"></i>
+      {{ cargando ? 'Cargando...' : 'Actualizar' }}
     </button>
   </header>
 
-  <section class="panel-filtros" aria-label="Filtros de cuentas">
-    <div class="row g-3">
-      <div class="col-lg-5">
-        <label class="form-label" for="textoFiltro">Buscar</label>
-        <input
-          id="textoFiltro"
-          type="search"
-          class="form-control"
-          [(ngModel)]="textoFiltro"
-          placeholder="Código, proveedor, RUC o comprobante"
-        />
-      </div>
-      <div class="col-md-6 col-lg-3">
-        <label class="form-label" for="estadoFiltro">Estado</label>
-        <select
-          id="estadoFiltro"
-          class="form-select"
-          [(ngModel)]="estadoFiltro"
-        >
-          <option value="">Todos los estados</option>
-          <option *ngFor="let estado of estados" [value]="estado">
-            {{ formatearEstado(estado) }}
-          </option>
-        </select>
-      </div>
-      <div class="col-md-6 col-lg-3">
-        <label class="form-label" for="vencimientoFiltro">
-          Vencimiento
-        </label>
-        <select
-          id="vencimientoFiltro"
-          class="form-select"
-          [(ngModel)]="vencimientoFiltro"
-        >
-          <option value="todas">Todas</option>
-          <option value="vencidas">Vencidas</option>
-          <option value="proximas">Próximas a vencer (7 días)</option>
-        </select>
+  <!-- Panel de Filtros -->
+  <section class="card border-0 shadow-sm mb-4" aria-label="Filtros de cuentas">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <label class="form-label small fw-semibold" for="textoFiltro">Buscar obligación</label>
+          <div class="input-group">
+            <span class="input-group-text bg-white text-muted"><i class="bi bi-search" aria-hidden="true"></i></span>
+            <input
+              id="textoFiltro"
+              type="search"
+              class="form-control"
+              [(ngModel)]="textoFiltro"
+              placeholder="Buscar por código, proveedor, RUC o comprobante..."
+              aria-label="Buscar por código, proveedor, RUC o comprobante"
+            />
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <label class="form-label small fw-semibold" for="estadoFiltro">Estado</label>
+          <select id="estadoFiltro" class="form-select" [(ngModel)]="estadoFiltro" aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>
+            <option *ngFor="let estado of estados" [value]="estado">
+              {{ estado }}
+            </option>
+          </select>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <label class="form-label small fw-semibold" for="vencimientoFiltro">Vencimiento</label>
+          <select id="vencimientoFiltro" class="form-select" [(ngModel)]="vencimientoFiltro" aria-label="Filtrar por vencimiento">
+            <option value="todas">Todas las fechas</option>
+            <option value="vencidas">Vencidas</option>
+            <option value="proximas">Próximas a vencer (7 días)</option>
+          </select>
+        </div>
       </div>
     </div>
   </section>
 
-  <section *ngIf="cargando && cuentas.length === 0" class="estado-panel">
-    <div class="spinner-border spinner-morado" role="status">
-      <span class="visually-hidden">Cargando cuentas</span>
+  <!-- Mensajes de estado -->
+  <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center mb-3" role="alert">
+    <div class="d-flex align-items-center">
+      <i class="bi bi-exclamation-triangle-fill fs-5 me-2" aria-hidden="true"></i>
+      <span>{{ mensajeError }}</span>
     </div>
-    <p>Cargando cuentas por pagar...</p>
-  </section>
-
-  <div *ngIf="cargando && cuentas.length > 0" class="alert alert-info py-2">
-    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
-    Actualizando bandeja...
+    <div class="d-flex gap-2 mt-2 mt-sm-0">
+      <button *ngIf="requiereRecargar" type="button" class="btn btn-sm btn-warning" (click)="listar()">
+        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Recargar
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-danger" (click)="listar()">
+        Reintentar
+      </button>
+    </div>
   </div>
 
-  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
-    {{ mensajeError }}
-    <button
-      type="button"
-      class="btn btn-sm btn-outline-danger ms-3"
-      [disabled]="cargando"
-      (click)="listar()"
-    >
-      Reintentar
-    </button>
+  <!-- Estado de carga -->
+  <div *ngIf="cargando && cuentas.length === 0" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando cuentas por pagar...</span>
+    </div>
+    <p class="text-muted mt-2">Cargando cuentas por pagar...</p>
   </div>
 
-  <section
-    *ngIf="!cargando && !mensajeError && cuentas.length === 0"
-    class="estado-panel"
-  >
-    <i class="bi bi-wallet2 estado-panel__icono" aria-hidden="true"></i>
-    <h2>No hay cuentas por pagar</h2>
-    <p>Las cuentas generadas desde la validación aparecerán aquí.</p>
-  </section>
+  <!-- Estado vacío -->
+  <div *ngIf="!cargando && !mensajeError && cuentas.length === 0" class="card text-center p-5 border-0 shadow-sm">
+    <div class="card-body">
+      <i class="bi bi-wallet2 text-secondary display-4" aria-hidden="true"></i>
+      <h2 class="h5 mt-3 fw-bold">No hay cuentas por pagar</h2>
+      <p class="text-muted">Las obligaciones generadas desde la validación de comprobantes aparecerán aquí.</p>
+    </div>
+  </div>
 
-  <section
-    *ngIf="!mensajeError && cuentas.length > 0 && cuentasFiltradas.length === 0"
-    class="estado-panel"
-  >
-    <i class="bi bi-search estado-panel__icono" aria-hidden="true"></i>
-    <h2>No hay resultados</h2>
-    <p>Ninguna cuenta coincide con los filtros seleccionados.</p>
-  </section>
-
-  <section
-    *ngIf="!mensajeError && cuentasFiltradas.length > 0"
-    class="tabla-panel"
-  >
-    <div class="tabla-panel__encabezado">
-      <div>
-        <h2>Cuentas registradas</h2>
-        <p>{{ cuentasFiltradas.length }} cuenta(s) encontrada(s)</p>
-      </div>
+  <!-- Tabla de Cuentas por Pagar -->
+  <div *ngIf="cuentas.length > 0" class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <span class="fw-semibold text-secondary">
+        Cuentas encontradas: <strong>{{ cuentasFiltradas.length }}</strong> de {{ cuentas.length }}
+      </span>
     </div>
 
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
+      <table class="table table-hover align-middle mb-0" aria-label="Tabla de cuentas por pagar">
+        <thead class="table-light">
           <tr>
-            <th>Código</th>
-            <th>Proveedor</th>
-            <th>Comprobante</th>
-            <th>Registro</th>
-            <th>Vencimiento</th>
-            <th>Moneda</th>
-            <th class="text-end">Importe original</th>
-            <th class="text-end">Saldo pendiente</th>
-            <th class="text-center">Cuotas</th>
-            <th>Estado</th>
-            <th>Bloqueo</th>
-            <th class="text-end">Acción</th>
+            <th scope="col">Código</th>
+            <th scope="col">Proveedor / RUC</th>
+            <th scope="col">Comprobante</th>
+            <th scope="col">Vencimiento</th>
+            <th scope="col" class="text-end">Importe Original</th>
+            <th scope="col" class="text-end">Saldo Pendiente</th>
+            <th scope="col" class="text-center">Cuotas</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Acción</th>
           </tr>
         </thead>
         <tbody>
-          <tr
-            *ngFor="
-              let cuenta of cuentasFiltradas;
-              trackBy: identificarCuenta
-            "
-          >
-            <td class="dato-principal">{{ cuenta.codigo }}</td>
+          <tr *ngFor="let c of cuentasFiltradas; trackBy: identificarCuenta">
             <td>
-              <span class="dato-principal">{{ cuenta.proveedorNombre }}</span>
-              <small class="dato-secundario">{{ cuenta.proveedorRuc }}</small>
+              <span class="font-monospace fw-bold text-primary">{{ c.codigo }}</span>
+              <small class="d-block text-muted">Reg: {{ c.fechaRegistro | date: 'dd/MM/yyyy' }}</small>
             </td>
-            <td>{{ cuenta.comprobante }}</td>
-            <td>{{ cuenta.fechaRegistro | date:'dd/MM/yyyy' }}</td>
-            <td [class.text-danger]="esVencida(cuenta)">
-              {{ cuenta.fechaVencimiento | date:'dd/MM/yyyy' }}
-            </td>
-            <td><span class="etiqueta-moneda">{{ cuenta.monedaCodigo }}</span></td>
-            <td class="text-end">
-              {{ cuenta.importeOriginal | number:'1.2-2' }}
-            </td>
-            <td class="text-end fw-semibold">
-              {{ cuenta.saldoPendiente | number:'1.2-2' }}
-            </td>
-            <td class="text-center">{{ cuenta.cantidadCuotas }}</td>
             <td>
-              <span class="estado estado--activo">
-                {{ formatearEstado(cuenta.estado) }}
+              <div class="fw-semibold text-dark">{{ c.proveedorNombre }}</div>
+              <small class="text-muted">RUC: {{ c.proveedorRuc }}</small>
+            </td>
+            <td>
+              <span class="badge bg-light text-dark border">{{ c.comprobante }}</span>
+            </td>
+            <td>
+              <span [class.text-danger]="esVencida(c)" [class.fw-bold]="esVencida(c)">
+                {{ c.fechaVencimiento | date: 'dd/MM/yyyy' }}
+              </span>
+              <small *ngIf="esVencida(c)" class="d-block text-danger fw-semibold">¡Vencida!</small>
+            </td>
+            <td class="text-end fw-semibold text-nowrap">
+              {{ c.monedaCodigo === 'PEN' ? 'S/' : c.monedaCodigo }} {{ c.importeOriginal | number: '1.2-2' }}
+            </td>
+            <td class="text-end fw-bold text-nowrap" [class.text-danger]="c.saldoPendiente > 0">
+              {{ c.monedaCodigo === 'PEN' ? 'S/' : c.monedaCodigo }} {{ c.saldoPendiente | number: '1.2-2' }}
+            </td>
+            <td class="text-center">
+              <span class="badge bg-secondary-subtle text-secondary">{{ c.cantidadCuotas }}</span>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="claseEstado(c.estado, c.bloqueada)">
+                {{ c.bloqueada ? 'Bloqueada' : c.estado }}
               </span>
             </td>
-            <td>
-              <span
-                class="estado"
-                [ngClass]="cuenta.bloqueada
-                  ? 'estado--bloqueado'
-                  : 'estado--inactivo'"
-              >
-                {{ cuenta.bloqueada ? 'Bloqueada' : 'Sin bloqueo' }}
-              </span>
-            </td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
               <a
                 class="btn btn-sm btn-outline-primary"
-                [routerLink]="[
-                  '/contabilidad/cuentas-por-pagar/cuentas',
-                  cuenta.cuentaPorPagarId
-                ]"
+                [routerLink]="['/contabilidad/cuentas-por-pagar/cuentas', c.cuentaPorPagarId]"
+                aria-label="Ver detalle de la cuenta por pagar"
               >
-                <i class="bi bi-eye me-1" aria-hidden="true"></i>
-                Ver detalle
+                <i class="bi bi-eye me-1" aria-hidden="true"></i> Detalle
               </a>
+            </td>
+          </tr>
+          <tr *ngIf="cuentasFiltradas.length === 0">
+            <td colspan="9" class="text-center py-4 text-muted">
+              No hay cuentas que coincidan con los filtros seleccionados.
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-  </section>
+  </div>
 </section>

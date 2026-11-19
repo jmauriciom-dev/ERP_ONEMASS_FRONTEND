@@ -1,151 +1,130 @@
 import { CommonModule } from '@angular/common';
-import {
-  ChangeDetectorRef,
-  Component,
-  inject,
-  OnInit
-} from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import {
-  RouterLink
-} from '@angular/router';
-
-import {
-  FacturaRecibidaLista
-} from '../../models/factura-recibida';
-
-import {
-  FacturaRecibidaService
-} from '../../services/factura-recibida.service';
+import { ComprobanteProveedorListaDto } from '../../../../core/models/finanzas';
+import { ComprobantesProveedorService, ErrorFinanzasService } from '../../../../core/services/finanzas';
+import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
 
 @Component({
   selector: 'app-comprobantes-proveedor',
   standalone: true,
-  imports: [
-    CommonModule,
-    RouterLink
-  ],
+  imports: [CommonModule, RouterLink, TieneRolDirective],
   templateUrl: './comprobantes-proveedor.html',
   styleUrl: './comprobantes-proveedor.css',
 })
 export class ComprobantesProveedor implements OnInit {
-  private readonly facturaService =
-    inject(FacturaRecibidaService);
+  private readonly comprobantesService = inject(ComprobantesProveedorService);
+  private readonly errorService = inject(ErrorFinanzasService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
-
-
-  private readonly cdr =
-    inject(ChangeDetectorRef);
-
-  facturas: FacturaRecibidaLista[] = [];
-
+  comprobantes: ComprobanteProveedorListaDto[] = [];
   cargando = false;
+  procesandoId: number | null = null;
   mensajeError = '';
+  mensajeExito = '';
+  requiereRecargar = false;
 
   ngOnInit(): void {
     this.listar();
   }
 
   listar(): void {
-    if (this.cargando) {
-      return;
-    }
+    if (this.cargando) return;
 
     this.cargando = true;
     this.mensajeError = '';
+    this.requiereRecargar = false;
 
-    this.facturaService
+    this.comprobantesService
       .listar()
       .pipe(
         finalize(() => {
           this.cargando = false;
           this.cdr.detectChanges();
-        })
+        }),
       )
       .subscribe({
         next: respuesta => {
-          console.log(
-            'Respuesta de facturas:',
-            respuesta
-          );
-
-          this.facturas =
-            Array.isArray(respuesta)
-              ? respuesta
-              : [];
-
+          this.comprobantes = Array.isArray(respuesta) ? respuesta : [];
           this.cdr.detectChanges();
         },
         error: error => {
-          console.error(
-            'Error al listar facturas:',
-            error
-          );
-
-          if (error.name === 'TimeoutError') {
-            this.mensajeError =
-              'El backend tardó demasiado en responder. ' +
-              'Presiona Actualizar para intentarlo nuevamente.';
-          } else {
-            this.mensajeError =
-              error.error?.mensaje ??
-              'No fue posible cargar las facturas recibidas.';
-          }
-
+          const det = this.errorService.procesarError(error);
+          this.mensajeError = det.mensaje;
+          this.requiereRecargar = det.requiereRecargar;
           this.cdr.detectChanges();
         },
       });
   }
 
-  
+  validarDocumento(id: number): void {
+    if (this.procesandoId !== null) return;
 
-  formatearEstado(estado: string): string {
-    switch (estado) {
-      case 'PendienteAsociacion':
-        return 'Pendiente de asociación';
+    this.procesandoId = id;
+    this.mensajeError = '';
+    this.mensajeExito = '';
 
-      case 'ProveedorNoIdentificado':
-        return 'Proveedor no identificado';
-
-      case 'XmlInvalido':
-        return 'XML inválido';
-
-      case 'ErrorProcesamiento':
-        return 'Error de procesamiento';
-
-      case 'Procesado':
-        return 'Procesado';
-
-      case 'Recibido':
-        return 'Recibido';
-
-      default:
-        return estado;
-    }
+    this.comprobantesService
+      .validar(id)
+      .pipe(
+        finalize(() => {
+          this.procesandoId = null;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: val => {
+          this.mensajeExito = `Validación ejecutada exitosamente para el comprobante #${id}. Resultado: ${val.resultadoCodigo}`;
+          this.listar();
+        },
+        error: error => {
+          const det = this.errorService.procesarError(error);
+          this.mensajeError = det.mensaje;
+          this.requiereRecargar = det.requiereRecargar;
+          this.cdr.detectChanges();
+        },
+      });
   }
 
-  claseEstado(estado: string): string {
-    switch (estado) {
-      case 'PendienteAsociacion':
-        return 'estado-pendiente';
-
-      case 'Procesado':
-        return 'estado-procesado';
-
-      case 'ProveedorNoIdentificado':
-      case 'XmlInvalido':
-      case 'ErrorProcesamiento':
-        return 'estado-error';
-
-      default:
-        return 'estado-recibido';
-    }
+  puedeGenerarCuentaPorPagar(c: ComprobanteProveedorListaDto): boolean {
+    return (
+      c.estadoValidacion === 'Validado' &&
+      !c.tieneCuentaPorPagar &&
+      this.procesandoId !== c.comprobanteProveedorId
+    );
   }
 
-  identificarFactura(
-    _indice: number,
-    factura: FacturaRecibidaLista
-  ): number {
-    return factura.documentoProveedorRecibidoId;
+  generarCxP(id: number): void {
+    if (this.procesandoId !== null) return;
+
+    this.procesandoId = id;
+    this.mensajeError = '';
+    this.mensajeExito = '';
+
+    this.comprobantesService
+      .generarCuentaPorPagar(id)
+      .pipe(
+        finalize(() => {
+          this.procesandoId = null;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: res => {
+          this.mensajeExito = `Cuenta por pagar generada con éxito (Código: ${res.codigo}).`;
+          this.listar();
+        },
+        error: error => {
+          const det = this.errorService.procesarError(error);
+          this.mensajeError = det.mensaje;
+          this.requiereRecargar = det.requiereRecargar;
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  identificarComprobante(_indice: number, item: ComprobanteProveedorListaDto): number {
+    return item.comprobanteProveedorId;
   }
 }

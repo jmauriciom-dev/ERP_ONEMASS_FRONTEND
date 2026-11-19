@@ -1,0 +1,328 @@
+<section class="pagina-autorizaciones container-fluid py-3">
+  <header class="mb-4 pb-2 border-bottom d-flex flex-wrap justify-content-between align-items-center">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Tesorería / Pagos / Autorizaciones</p>
+      <h1 class="h3 fw-bold mb-1">Bandeja de Autorización de Pagos</h1>
+      <p class="text-muted mb-0">Revisión y aprobación colegiada de programaciones de pago según nivel jerárquico.</p>
+    </div>
+    <div class="mt-2 mt-md-0">
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        [disabled]="cargandoLista"
+        (click)="cargarBandeja()"
+      >
+        <i class="bi bi-arrow-clockwise me-1" [class.spin]="cargandoLista"></i>
+        Actualizar bandeja
+      </button>
+    </div>
+  </header>
+
+  <!-- Mensajes Globales -->
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    <i class="bi bi-shield-x me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button
+      *ngIf="errorConcurrencia && programacionSeleccionada"
+      type="button"
+      class="btn btn-sm btn-outline-danger ms-3"
+      (click)="recargarDetalle()"
+    >
+      <i class="bi bi-arrow-clockwise me-1"></i>
+      Recargar autorización
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="alert">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <div class="row g-4">
+    <!-- Lista de Programaciones para Autorizar -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0">Programaciones</h2>
+          <div class="btn-group btn-group-sm" role="group">
+            <button
+              type="button"
+              class="btn"
+              [ngClass]="filtroEstado === 'Pendientes' ? 'btn-primary' : 'btn-outline-secondary'"
+              (click)="filtroEstado = 'Pendientes'"
+            >
+              Pendientes
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [ngClass]="filtroEstado === 'Todas' ? 'btn-primary' : 'btn-outline-secondary'"
+              (click)="filtroEstado = 'Todas'"
+            >
+              Todas
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="cargandoLista" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="text-muted small mt-2">Cargando programaciones...</p>
+        </div>
+
+        <div *ngIf="!cargandoLista && programacionesFiltradas.length === 0" class="text-center py-5 text-muted">
+          <i class="bi bi-inbox fs-2"></i>
+          <p class="mt-2 mb-0">No hay programaciones en esta categoría.</p>
+        </div>
+
+        <div class="list-group list-group-flush overflow-auto" style="max-height: 600px;" *ngIf="!cargandoLista && programacionesFiltradas.length > 0">
+          <button
+            *ngFor="let prog of programacionesFiltradas"
+            type="button"
+            class="list-group-item list-group-item-action p-3"
+            [class.active]="programacionSeleccionada?.programacionPagoId === prog.programacionPagoId"
+            (click)="seleccionarProgramacion(prog)"
+          >
+            <div class="d-flex w-100 justify-content-between align-items-center mb-1">
+              <strong class="fs-6">{{ prog.codigo }}</strong>
+              <span
+                class="badge"
+                [ngClass]="{
+                  'bg-warning text-dark': prog.estado === 'PendienteAprobacion' || prog.estado === 'EnAutorizacion' || prog.estado === 'Observada',
+                  'bg-success text-white': prog.estado === 'Aprobada' || prog.estado === 'Pagada',
+                  'bg-danger text-white': prog.estado === 'Rechazada',
+                  'bg-secondary text-white': prog.estado === 'Borrador'
+                }"
+              >
+                {{ prog.estado }}
+              </span>
+            </div>
+            <div class="d-flex justify-content-between text-muted small">
+              <span>Propuesta: {{ prog.fechaPropuestaPago | date:'dd/MM/yyyy' }}</span>
+              <span class="fw-bold text-dark font-monospace">{{ prog.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detalle y Panel de Decisión -->
+    <div class="col-lg-7">
+      <div *ngIf="!programacionSeleccionada && !cargandoDetalle" class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+          <i class="bi bi-file-earmark-check fs-1 text-muted"></i>
+          <h3 class="h5 mt-3 text-secondary">Selecciona una programación</h3>
+          <p class="text-muted small">Selecciona una programación del panel izquierdo para revisar sus autorizaciones y emitir tu voto.</p>
+        </div>
+      </div>
+
+      <div *ngIf="cargandoDetalle" class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="text-muted small mt-2">Cargando detalles de la programación...</p>
+        </div>
+      </div>
+
+      <div *ngIf="programacionSeleccionada && !cargandoDetalle" class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="text-muted small">Programación seleccionada</span>
+            <h2 class="h5 fw-bold mb-0">{{ programacionSeleccionada.codigo }}</h2>
+          </div>
+          <span
+            class="badge"
+            [ngClass]="{
+              'bg-warning text-dark': programacionSeleccionada.estado === 'PendienteAprobacion' || programacionSeleccionada.estado === 'EnAutorizacion' || programacionSeleccionada.estado === 'Observada',
+              'bg-success text-white': programacionSeleccionada.estado === 'Aprobada' || programacionSeleccionada.estado === 'Pagada',
+              'bg-danger text-white': programacionSeleccionada.estado === 'Rechazada'
+            }"
+          >
+            {{ programacionSeleccionada.estado }}
+          </span>
+        </div>
+
+        <div class="card-body">
+          <div class="row g-3 mb-4">
+            <div class="col-sm-6">
+              <span class="text-muted small d-block">Fecha de programación</span>
+              <strong>{{ programacionSeleccionada.fechaProgramacion | date:'dd/MM/yyyy' }}</strong>
+            </div>
+            <div class="col-sm-6">
+              <span class="text-muted small d-block">Fecha propuesta de pago</span>
+              <strong>{{ programacionSeleccionada.fechaPropuestaPago | date:'dd/MM/yyyy' }}</strong>
+            </div>
+            <div class="col-sm-6">
+              <span class="text-muted small d-block">Moneda</span>
+              <strong>{{ programacionSeleccionada.monedaCodigo }}</strong>
+            </div>
+            <div class="col-sm-6">
+              <span class="text-muted small d-block">Importe total</span>
+              <strong class="text-primary font-monospace fs-5">{{ programacionSeleccionada.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            </div>
+          </div>
+
+          <!-- Cuotas asociadas -->
+          <h3 class="h6 fw-bold mb-2">Cuotas y proveedores incluidos</h3>
+          <div class="table-responsive mb-4">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Proveedor</th>
+                  <th>Factura</th>
+                  <th>Cuota</th>
+                  <th class="text-end">Importe</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let det of programacionSeleccionada.detalles">
+                  <td>{{ det.proveedor.nombre }}</td>
+                  <td>{{ det.factura.serie }}-{{ det.factura.numero }}</td>
+                  <td>#{{ det.cuota.numeroCuota }}</td>
+                  <td class="text-end font-monospace">{{ det.importeProgramado | currency:'PEN':'symbol':'1.2-2' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Autorizaciones y Decisiones -->
+          <h3 class="h6 fw-bold mb-2">Historial y estado de autorizaciones</h3>
+          <div class="table-responsive mb-3">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Nivel</th>
+                  <th>Autorizador asignado</th>
+                  <th>Decisión</th>
+                  <th>Fecha</th>
+                  <th class="text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let aut of autorizaciones">
+                  <td class="fw-semibold">Nivel {{ aut.nivelAutorizacion }}</td>
+                  <td>{{ aut.usuarioAutorizador || ('Usuario #' + aut.usuarioAutorizadorId) }}</td>
+                  <td>
+                    <span
+                      class="badge"
+                      [ngClass]="{
+                        'bg-warning text-dark': aut.decision === 'Pendiente' || aut.decision === 'Observada',
+                        'bg-success text-white': aut.decision === 'Aprobada',
+                        'bg-danger text-white': aut.decision === 'Rechazada'
+                      }"
+                    >
+                      {{ aut.decision }}
+                    </span>
+                  </td>
+                  <td class="small">{{ aut.fechaDecision ? (aut.fechaDecision | date:'dd/MM/yyyy HH:mm') : 'Pendiente' }}</td>
+                  <td class="text-end">
+                    <ng-container *appTieneRol="['AUTORIZADOR_PAGOS']; requiereEscritura: true">
+                      <div class="btn-group btn-group-sm" *ngIf="aut.decision === 'Pendiente'">
+                        <button
+                          type="button"
+                          class="btn btn-outline-success"
+                          title="Aprobar"
+                          (click)="iniciarDecision(aut, 'Aprobada')"
+                        >
+                          <i class="bi bi-check-lg"></i> Aprobar
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-outline-warning"
+                          title="Observar"
+                          (click)="iniciarDecision(aut, 'Observada')"
+                        >
+                          <i class="bi bi-pencil"></i> Observar
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-outline-danger"
+                          title="Rechazar"
+                          (click)="iniciarDecision(aut, 'Rechazada')"
+                        >
+                          <i class="bi bi-x-lg"></i> Rechazar
+                        </button>
+                      </div>
+                    </ng-container>
+                  </td>
+                </tr>
+                <tr *ngIf="autorizaciones.length === 0">
+                  <td colspan="5" class="text-center text-muted py-3">No hay autorizaciones configuradas.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Formulario / Modal Inline de Decisión -->
+          <div *ngIf="confirmandoDecision && autorizacionParaDecidir" class="card border border-2 mt-4" [ngClass]="{
+            'border-success': decisionSeleccionada === 'Aprobada',
+            'border-warning': decisionSeleccionada === 'Observada',
+            'border-danger': decisionSeleccionada === 'Rechazada'
+          }">
+            <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+              <strong class="fs-6">
+                Confirmar decisión:
+                <span class="badge" [ngClass]="{
+                  'bg-success text-white': decisionSeleccionada === 'Aprobada',
+                  'bg-warning text-dark': decisionSeleccionada === 'Observada',
+                  'bg-danger text-white': decisionSeleccionada === 'Rechazada'
+                }">
+                  {{ decisionSeleccionada }}
+                </span>
+                (Nivel {{ autorizacionParaDecidir.nivelAutorizacion }})
+              </strong>
+              <button type="button" class="btn-close" (click)="cancelarDecision()"></button>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted mb-2">
+                {{ decisionSeleccionada === 'Aprobada' ? 'El comentario es opcional.' : 'El comentario u observación es obligatorio (máximo 500 caracteres).' }}
+              </p>
+              <div class="mb-3">
+                <label for="comentarioDecision" class="form-label fw-semibold">
+                  Comentario / Justificación {{ decisionSeleccionada !== 'Aprobada' ? '*' : '' }}
+                </label>
+                <textarea
+                  id="comentarioDecision"
+                  class="form-control"
+                  rows="3"
+                  maxlength="500"
+                  [(ngModel)]="comentario"
+                  placeholder="Ingrese el motivo o comentario de la decisión..."
+                ></textarea>
+                <div class="d-flex justify-content-between small text-muted mt-1">
+                  <span>{{ comentario.length }}/500 caracteres</span>
+                  <span *ngIf="decisionSeleccionada !== 'Aprobada' && comentario.trim().length === 0" class="text-danger">
+                    Obligatorio para {{ decisionSeleccionada }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  [disabled]="procesandoDecision"
+                  (click)="cancelarDecision()"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  [ngClass]="{
+                    'btn-success': decisionSeleccionada === 'Aprobada',
+                    'btn-warning': decisionSeleccionada === 'Observada',
+                    'btn-danger': decisionSeleccionada === 'Rechazada'
+                  }"
+                  [disabled]="procesandoDecision || !esComentarioValido"
+                  (click)="ejecutarDecision()"
+                >
+                  <span *ngIf="procesandoDecision" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                  Confirmar {{ decisionSeleccionada }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

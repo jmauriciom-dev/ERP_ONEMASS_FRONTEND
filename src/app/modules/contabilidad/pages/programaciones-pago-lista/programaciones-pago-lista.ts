@@ -3,27 +3,30 @@ import {
   ChangeDetectorRef,
   Component,
   inject,
-  OnInit
+  OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
-import { ProgramacionPagoLista } from '../../models/programacion-pago';
-import { ProgramacionPagoService } from '../../services/programacion-pago.service';
+import { ProgramacionPagoListaDto } from '../../../../core/models/finanzas/programacion-pago';
+import { ProgramacionesPagoService } from '../../../../core/services/finanzas/programaciones-pago.service';
+import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
+import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
 
 @Component({
   selector: 'app-programaciones-pago-lista',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, TieneRolDirective],
   templateUrl: './programaciones-pago-lista.html',
   styleUrl: './programaciones-pago-lista.css',
 })
 export class ProgramacionesPagoLista implements OnInit {
-  private readonly service = inject(ProgramacionPagoService);
+  private readonly service = inject(ProgramacionesPagoService);
+  private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  programaciones: ProgramacionPagoLista[] = [];
+  programaciones: ProgramacionPagoListaDto[] = [];
   textoFiltro = '';
   estadoFiltro = '';
   cargando = false;
@@ -47,23 +50,15 @@ export class ProgramacionesPagoLista implements OnInit {
         finalize(() => {
           this.cargando = false;
           this.cdr.detectChanges();
-        })
+        }),
       )
       .subscribe({
         next: respuesta => {
-          this.programaciones = Array.isArray(respuesta)
-            ? respuesta
-            : [];
+          this.programaciones = Array.isArray(respuesta) ? respuesta : [];
           this.cdr.detectChanges();
         },
         error: error => {
-          console.error(
-            'Error al listar programaciones de pago:',
-            error
-          );
-          this.mensajeError =
-            error.error?.mensaje ??
-            'No fue posible cargar las programaciones de pago.';
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
           this.cdr.detectChanges();
         },
       });
@@ -72,12 +67,12 @@ export class ProgramacionesPagoLista implements OnInit {
   get estados(): string[] {
     return [
       ...new Set(
-        this.programaciones.map(programacion => programacion.estado)
+        this.programaciones.map(programacion => programacion.estado),
       ),
     ];
   }
 
-  get programacionesFiltradas(): ProgramacionPagoLista[] {
+  get programacionesFiltradas(): ProgramacionPagoListaDto[] {
     const texto = this.textoFiltro.trim().toLowerCase();
 
     return this.programaciones.filter(programacion => {
@@ -95,7 +90,7 @@ export class ProgramacionesPagoLista implements OnInit {
 
   identificarProgramacion(
     _indice: number,
-    programacion: ProgramacionPagoLista
+    programacion: ProgramacionPagoListaDto,
   ): number {
     return programacion.programacionPagoId;
   }

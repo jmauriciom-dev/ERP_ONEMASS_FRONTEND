@@ -27,6 +27,61 @@ export interface CrearUsuarioErp {
   tipoDocumento: string; numeroDocumento: string; roles: string[];
 }
 
+export interface JwtClaimsErp {
+  nameIdentifier?: string;
+  correo?: string;
+  roles?: string[];
+  sucursalId?: number;
+  exp?: number;
+  [key: string]: unknown;
+}
+
+export function decodificarJwtPayload(token: string): JwtClaimsErp | null {
+  if (!token || typeof token !== 'string') return null;
+  const partes = token.split('.');
+  if (partes.length < 2) return null;
+  try {
+    const base64Url = partes[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    const parsed = JSON.parse(jsonPayload);
+    const nameIdentifier =
+      parsed['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ||
+      parsed['nameid'] ||
+      parsed['sub'] ||
+      parsed['UsuarioId'];
+
+    let roles: string[] = [];
+    const rawRoles =
+      parsed['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ||
+      parsed['role'] ||
+      parsed['roles'];
+    if (Array.isArray(rawRoles)) {
+      roles = rawRoles.map(String);
+    } else if (typeof rawRoles === 'string') {
+      roles = [rawRoles];
+    }
+
+    const sucursalId = parsed['sucursalId'] ? Number(parsed['sucursalId']) : undefined;
+    const exp = typeof parsed['exp'] === 'number' ? parsed['exp'] : undefined;
+
+    return {
+      ...parsed,
+      nameIdentifier: nameIdentifier ? String(nameIdentifier) : undefined,
+      roles,
+      sucursalId,
+      exp,
+    };
+  } catch {
+    return null;
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -52,6 +107,23 @@ export class AuthService {
     const alcance = this.alcanceSucursales();
     return !!alcance && (alcance.alcanceGlobalConsulta || alcance.alcanceGlobalOperacion);
   });
+  readonly claims = computed<JwtClaimsErp | null>(() => {
+    const tok = this.token();
+    return tok ? decodificarJwtPayload(tok) : null;
+  });
+  readonly usuarioIdDesdeToken = computed<string | null>(() => {
+    return this.claims()?.nameIdentifier ?? null;
+  });
+
+  esTokenExpirado(): boolean {
+    const claims = this.claims();
+    if (!claims?.exp) return false;
+    return claims.exp < Math.floor(Date.now() / 1000);
+  }
+
+  cerrarSesionLocal(): void {
+    this.limpiar();
+  }
 
   login(correo: string, contrasena: string): Observable<SesionErp> {
     return this.http.post<SesionErp>(`${this.url}/login`, { correo, contrasena }).pipe(
@@ -70,7 +142,10 @@ export class AuthService {
   }
 
   verificar(): Observable<UsuarioErp | null> {
-    if (!this.token()) return of(null);
+    if (!this.token() || this.esTokenExpirado()) {
+      this.limpiar();
+      return of(null);
+    }
     return this.http.get<UsuarioErp>(`${this.url}/me`).pipe(
       tap(usuario => this.usuario.set(usuario)),
       switchMap(usuario => {

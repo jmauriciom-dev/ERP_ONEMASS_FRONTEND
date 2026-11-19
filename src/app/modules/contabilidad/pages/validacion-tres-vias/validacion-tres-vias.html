@@ -488,55 +488,57 @@
         Volver
       </a>
 
-      <button
-        *ngIf="validacion.resultadoCodigo === 'PENDIENTE'"
-        type="button"
-        class="btn btn-primary"
-        [disabled]="!puedeEjecutarValidacion"
-        (click)="ejecutarValidacion()"
-      >
-        <span
-          *ngIf="ejecutandoValidacion"
-          class="spinner-border spinner-border-sm me-2"
-          role="status"
-          aria-hidden="true"
-        ></span>
+      <ng-container *appTieneRol="['ANALISTA_CXP']; requiereEscritura: true">
+        <button
+          *ngIf="validacion.resultadoCodigo === 'PENDIENTE'"
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!puedeEjecutarValidacion"
+          (click)="ejecutarValidacion()"
+        >
+          <span
+            *ngIf="ejecutandoValidacion"
+            class="spinner-border spinner-border-sm me-2"
+            role="status"
+            aria-hidden="true"
+          ></span>
 
-        <i
-          *ngIf="!ejecutandoValidacion"
-          class="bi bi-arrow-repeat me-2"
-          aria-hidden="true"
-        ></i>
+          <i
+            *ngIf="!ejecutandoValidacion"
+            class="bi bi-arrow-repeat me-2"
+            aria-hidden="true"
+          ></i>
 
-        {{
-          ejecutandoValidacion
-            ? 'Validando...'
-            : 'Ejecutar validación de tres vías'
-        }}
-      </button>
+          {{
+            ejecutandoValidacion
+              ? 'Validando...'
+              : 'Ejecutar validación de tres vías'
+          }}
+        </button>
 
-      <button
-        *ngIf="
-  validacion.resultadoCodigo === 'CONFORME' &&
-  !cuentaGenerada &&
-  !consultandoCuenta
-"
-        type="button"
-        class="btn btn-primary"
-        [disabled]="generandoCuenta"
-        (click)="generarCuentaPorPagar()"
-      >
-        <span
-          *ngIf="generandoCuenta"
-          class="spinner-border spinner-border-sm me-2"
-          role="status"
-          aria-hidden="true"
-        ></span>
+        <button
+          *ngIf="
+    validacion.resultadoCodigo === 'CONFORME' &&
+    !cuentaGenerada &&
+    !consultandoCuenta
+  "
+          type="button"
+          class="btn btn-primary"
+          [disabled]="generandoCuenta"
+          (click)="generarCuentaPorPagar()"
+        >
+          <span
+            *ngIf="generandoCuenta"
+            class="spinner-border spinner-border-sm me-2"
+            role="status"
+            aria-hidden="true"
+          ></span>
 
-        <i *ngIf="!generandoCuenta" class="bi bi-cash-coin me-2" aria-hidden="true"></i>
+          <i *ngIf="!generandoCuenta" class="bi bi-cash-coin me-2" aria-hidden="true"></i>
 
-        {{ generandoCuenta ? 'Generando cuenta...' : 'Aprobar y generar cuenta por pagar' }}
-      </button>
+          {{ generandoCuenta ? 'Generando cuenta...' : 'Aprobar y generar cuenta por pagar' }}
+        </button>
+      </ng-container>
     </section>
   </ng-container>
 </section>

@@ -1,76 +1,97 @@
 <section class="pagina-programaciones">
-  <header class="encabezado-pagina">
+  <header class="encabezado-pagina d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
     <div>
-      <p class="ruta-pagina">
+      <p class="text-muted small mb-1">
         Contabilidad y Finanzas / Cuentas por pagar / Programaciones
       </p>
-      <h1>Programación de pagos</h1>
-      <p class="descripcion">
-        Consulta las programaciones de pago creadas para proveedores.
+      <h1 class="h3 fw-bold mb-1">Programación de pagos</h1>
+      <p class="text-muted mb-0">
+        Consulta y gestiona las programaciones de pago a proveedores.
       </p>
     </div>
-    <button
-      type="button"
-      class="btn btn-outline-primary"
-      [disabled]="cargando"
-      (click)="listar()"
-    >
-      <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>
-      {{ cargando ? 'Actualizando...' : 'Actualizar' }}
-    </button>
+    <div class="d-flex gap-2 align-items-center mt-2 mt-md-0">
+      <ng-container *appTieneRol="['PROGRAMADOR_PAGOS']; requiereEscritura: true">
+        <a
+          routerLink="/contabilidad/cuentas-por-pagar/cuentas"
+          class="btn btn-primary"
+        >
+          <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+          Nueva programación
+        </a>
+      </ng-container>
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        [disabled]="cargando"
+        (click)="listar()"
+      >
+        <i class="bi bi-arrow-clockwise me-1" [class.spin]="cargando" aria-hidden="true"></i>
+        {{ cargando ? 'Actualizando...' : 'Actualizar' }}
+      </button>
+    </div>
   </header>
 
-  <section class="panel-filtros">
-    <div class="row g-3">
-      <div class="col-md-7">
-        <label class="form-label" for="textoProgramacion">
-          Buscar
-        </label>
-        <input
-          id="textoProgramacion"
-          type="search"
-          class="form-control"
-          [(ngModel)]="textoFiltro"
-          placeholder="Código o moneda"
-        />
-      </div>
-      <div class="col-md-5">
-        <label class="form-label" for="estadoProgramacion">
-          Estado
-        </label>
-        <select
-          id="estadoProgramacion"
-          class="form-select"
-          [(ngModel)]="estadoFiltro"
-        >
-          <option value="">Todos los estados</option>
-          <option *ngFor="let estado of estados" [value]="estado">
-            {{ estado }}
-          </option>
-        </select>
+  <section class="panel-filtros card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-7">
+          <label class="form-label fw-semibold" for="textoProgramacion">
+            Buscar
+          </label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input
+              id="textoProgramacion"
+              type="search"
+              class="form-control"
+              [(ngModel)]="textoFiltro"
+              placeholder="Código o moneda"
+              aria-label="Buscar programación por código o moneda"
+            />
+          </div>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label fw-semibold" for="estadoProgramacion">
+            Estado
+          </label>
+          <select
+            id="estadoProgramacion"
+            class="form-select"
+            [(ngModel)]="estadoFiltro"
+            aria-label="Filtrar por estado"
+          >
+            <option value="">Todos los estados</option>
+            <option *ngFor="let estado of estados" [value]="estado">
+              {{ estado }}
+            </option>
+          </select>
+        </div>
       </div>
     </div>
   </section>
 
   <section
     *ngIf="cargando && programaciones.length === 0"
-    class="estado-panel"
+    class="estado-panel text-center py-5"
+    aria-live="polite"
   >
-    <div class="spinner-border spinner-morado" role="status">
+    <div class="spinner-border text-primary" role="status">
       <span class="visually-hidden">Cargando programaciones</span>
     </div>
-    <p>Cargando programaciones de pago...</p>
+    <p class="mt-2 text-muted">Cargando programaciones de pago...</p>
   </section>
 
   <div
     *ngIf="cargando && programaciones.length > 0"
     class="alert alert-info py-2"
+    role="status"
   >
     <span class="spinner-border spinner-border-sm me-2" role="status"></span>
     Actualizando bandeja...
   </div>
 
   <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
     {{ mensajeError }}
     <button
       type="button"
@@ -83,52 +104,44 @@
   </div>
 
   <section
-    *ngIf="
-      !cargando &&
-      !mensajeError &&
-      programaciones.length === 0
-    "
-    class="estado-panel"
+    *ngIf="!cargando && !mensajeError && programaciones.length === 0"
+    class="estado-panel text-center py-5"
   >
-    <i class="bi bi-calendar-x estado-panel__icono" aria-hidden="true"></i>
-    <h2>No hay programaciones de pago</h2>
-    <p>Las programaciones creadas aparecerán en esta bandeja.</p>
+    <i class="bi bi-calendar-x fs-1 text-muted" aria-hidden="true"></i>
+    <h2 class="h4 mt-3">No hay programaciones de pago</h2>
+    <p class="text-muted">Las programaciones creadas aparecerán en esta bandeja.</p>
   </section>
 
   <section
-    *ngIf="
-      !mensajeError &&
-      programaciones.length > 0 &&
-      programacionesFiltradas.length === 0
-    "
-    class="estado-panel"
+    *ngIf="!mensajeError && programaciones.length > 0 && programacionesFiltradas.length === 0"
+    class="estado-panel text-center py-5"
   >
-    <i class="bi bi-search estado-panel__icono" aria-hidden="true"></i>
-    <h2>No hay resultados</h2>
-    <p>Ninguna programación coincide con los filtros seleccionados.</p>
+    <i class="bi bi-search fs-1 text-muted" aria-hidden="true"></i>
+    <h2 class="h4 mt-3">No hay resultados</h2>
+    <p class="text-muted">Ninguna programación coincide con los filtros seleccionados.</p>
   </section>
 
   <section
     *ngIf="!mensajeError && programacionesFiltradas.length > 0"
-    class="tabla-panel"
+    class="card border-0 shadow-sm"
   >
-    <div class="tabla-panel__encabezado">
-      <h2>Programaciones registradas</h2>
-      <p>{{ programacionesFiltradas.length }} programación(es)</p>
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h5 fw-bold mb-0">Programaciones registradas</h2>
+      <span class="badge bg-light text-dark border">{{ programacionesFiltradas.length }} registro(s)</span>
     </div>
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
-        <thead>
+        <thead class="table-light">
           <tr>
-            <th>Código</th>
-            <th>Fecha programación</th>
-            <th>Fecha propuesta</th>
-            <th>Moneda</th>
-            <th class="text-end">Importe total</th>
-            <th>Estado</th>
-            <th class="text-center">Detalles</th>
-            <th class="text-center">Proveedores</th>
-            <th class="text-end">Acción</th>
+            <th scope="col">Código</th>
+            <th scope="col">Fecha programación</th>
+            <th scope="col">Fecha propuesta</th>
+            <th scope="col">Moneda</th>
+            <th scope="col" class="text-end">Importe total</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-center">Detalles</th>
+            <th scope="col" class="text-center">Proveedores</th>
+            <th scope="col" class="text-end">Acción</th>
           </tr>
         </thead>
         <tbody>
@@ -138,12 +151,25 @@
               trackBy: identificarProgramacion
             "
           >
-            <td class="dato-principal">{{ programacion.codigo }}</td>
+            <td class="fw-semibold">{{ programacion.codigo }}</td>
             <td>{{ programacion.fechaProgramacion | date:'dd/MM/yyyy' }}</td>
             <td>{{ programacion.fechaPropuestaPago | date:'dd/MM/yyyy' }}</td>
-            <td><span class="etiqueta-moneda">{{ programacion.monedaCodigo }}</span></td>
-            <td class="text-end">{{ programacion.importeTotal | number:'1.2-2' }}</td>
-            <td><span class="estado estado--activo">{{ programacion.estado }}</span></td>
+            <td><span class="badge bg-secondary">{{ programacion.monedaCodigo }}</span></td>
+            <td class="text-end font-monospace fw-bold">{{ programacion.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</td>
+            <td>
+              <span
+                class="badge"
+                [ngClass]="{
+                  'bg-secondary text-white': programacion.estado === 'Borrador',
+                  'bg-warning text-dark': programacion.estado === 'PendienteAprobacion' || programacion.estado === 'EnAutorizacion' || programacion.estado === 'Observada',
+                  'bg-success text-white': programacion.estado === 'Aprobada' || programacion.estado === 'Pagada',
+                  'bg-danger text-white': programacion.estado === 'Rechazada',
+                  'bg-info text-dark': programacion.estado === 'EnEjecucion'
+                }"
+              >
+                {{ programacion.estado }}
+              </span>
+            </td>
             <td class="text-center">{{ programacion.cantidadDetalles }}</td>
             <td class="text-center">{{ programacion.cantidadProveedores }}</td>
             <td class="text-end">

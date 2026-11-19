@@ -1,16 +1,10 @@
 import { CommonModule } from '@angular/common';
-import {
-  ChangeDetectorRef,
-  Component,
-  inject,
-  OnInit
-} from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-
-import { CuentaPorPagarLista } from '../../models/cuenta-por-pagar';
-import { CuentaPorPagarService } from '../../services/cuenta-por-pagar.service';
+import { CuentaPorPagarListaDto } from '../../../../core/models/finanzas';
+import { CuentasPorPagarService, ErrorFinanzasService } from '../../../../core/services/finanzas';
 
 @Component({
   selector: 'app-cuentas-por-pagar-lista',
@@ -20,27 +14,28 @@ import { CuentaPorPagarService } from '../../services/cuenta-por-pagar.service';
   styleUrl: './cuentas-por-pagar-lista.css',
 })
 export class CuentasPorPagarLista implements OnInit {
-  private readonly service = inject(CuentaPorPagarService);
+  private readonly service = inject(CuentasPorPagarService);
+  private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  cuentas: CuentaPorPagarLista[] = [];
+  cuentas: CuentaPorPagarListaDto[] = [];
   textoFiltro = '';
   estadoFiltro = '';
   vencimientoFiltro = 'todas';
   cargando = false;
   mensajeError = '';
+  requiereRecargar = false;
 
   ngOnInit(): void {
     this.listar();
   }
 
   listar(): void {
-    if (this.cargando) {
-      return;
-    }
+    if (this.cargando) return;
 
     this.cargando = true;
     this.mensajeError = '';
+    this.requiereRecargar = false;
 
     this.service
       .listar()
@@ -48,7 +43,7 @@ export class CuentasPorPagarLista implements OnInit {
         finalize(() => {
           this.cargando = false;
           this.cdr.detectChanges();
-        })
+        }),
       )
       .subscribe({
         next: respuesta => {
@@ -56,16 +51,15 @@ export class CuentasPorPagarLista implements OnInit {
           this.cdr.detectChanges();
         },
         error: error => {
-          console.error('Error al listar cuentas por pagar:', error);
-          this.mensajeError =
-            error.error?.mensaje ??
-            'No fue posible cargar las cuentas por pagar.';
+          const det = this.errorService.procesarError(error);
+          this.mensajeError = det.mensaje;
+          this.requiereRecargar = det.requiereRecargar;
           this.cdr.detectChanges();
         },
       });
   }
 
-  get cuentasFiltradas(): CuentaPorPagarLista[] {
+  get cuentasFiltradas(): CuentaPorPagarListaDto[] {
     const texto = this.textoFiltro.trim().toLowerCase();
     const hoy = this.inicioDelDia(new Date());
     const limite = new Date(hoy);
@@ -79,20 +73,13 @@ export class CuentasPorPagarLista implements OnInit {
         cuenta.proveedorRuc.toLowerCase().includes(texto) ||
         cuenta.comprobante.toLowerCase().includes(texto);
 
-      const coincideEstado =
-        !this.estadoFiltro ||
-        cuenta.estado === this.estadoFiltro;
+      const coincideEstado = !this.estadoFiltro || cuenta.estado === this.estadoFiltro;
 
-      const vencimiento = this.inicioDelDia(
-        new Date(cuenta.fechaVencimiento)
-      );
+      const vencimiento = this.inicioDelDia(new Date(cuenta.fechaVencimiento));
       const coincideVencimiento =
         this.vencimientoFiltro === 'todas' ||
-        (this.vencimientoFiltro === 'vencidas' &&
-          vencimiento < hoy) ||
-        (this.vencimientoFiltro === 'proximas' &&
-          vencimiento >= hoy &&
-          vencimiento <= limite);
+        (this.vencimientoFiltro === 'vencidas' && vencimiento < hoy) ||
+        (this.vencimientoFiltro === 'proximas' && vencimiento >= hoy && vencimiento <= limite);
 
       return coincideTexto && coincideEstado && coincideVencimiento;
     });
@@ -102,26 +89,31 @@ export class CuentasPorPagarLista implements OnInit {
     return [...new Set(this.cuentas.map(cuenta => cuenta.estado))];
   }
 
-  esVencida(cuenta: CuentaPorPagarLista): boolean {
-    return (
-      this.inicioDelDia(new Date(cuenta.fechaVencimiento)) <
-      this.inicioDelDia(new Date())
-    );
+  esVencida(cuenta: CuentaPorPagarListaDto): boolean {
+    return this.inicioDelDia(new Date(cuenta.fechaVencimiento)) < this.inicioDelDia(new Date());
   }
 
-  identificarCuenta(
-    _indice: number,
-    cuenta: CuentaPorPagarLista
-  ): number {
+  identificarCuenta(_indice: number, cuenta: CuentaPorPagarListaDto): number {
     return cuenta.cuentaPorPagarId;
   }
 
-  formatearEstado(estado: string): string {
-    return estado || 'Sin estado';
+  claseEstado(estado: string, bloqueada: boolean): string {
+    if (bloqueada) return 'bg-danger-subtle text-danger border border-danger-subtle';
+    switch (estado) {
+      case 'Pendiente':
+        return 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+      case 'ParcialmentePagada':
+        return 'bg-info-subtle text-info-emphasis border border-info-subtle';
+      case 'Pagada':
+        return 'bg-success-subtle text-success border border-success-subtle';
+      default:
+        return 'bg-secondary-subtle text-secondary';
+    }
   }
 
   private inicioDelDia(fecha: Date): Date {
-    fecha.setHours(0, 0, 0, 0);
-    return fecha;
+    const f = new Date(fecha);
+    f.setHours(0, 0, 0, 0);
+    return f;
   }
 }

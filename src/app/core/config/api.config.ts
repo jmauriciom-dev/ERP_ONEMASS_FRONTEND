@@ -1,7 +1,5 @@
-import { isDevMode } from '@angular/core';
+import { environment } from '../../../environments/environment';
 
 export const API_CONFIG = {
-  baseUrl: isDevMode()
-    ? '/api'
-    : 'https://erp-onemass-backend-2026-cjdbfbhmbmdhbmg3.chilecentral-01.azurewebsites.net/api',
+  baseUrl: environment.apiUrl,
 } as const;

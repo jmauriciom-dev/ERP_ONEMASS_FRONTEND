@@ -1,0 +1,202 @@
+<section class="pagina-asientos-contables container-fluid py-3">
+  <header class="mb-4 pb-2 border-bottom d-flex flex-wrap justify-content-between align-items-center">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Contabilidad / Asientos</p>
+      <h1 class="h3 fw-bold mb-1">Asientos Contables de Tesorería</h1>
+      <p class="text-muted mb-0">Generación y contabilización de asientos contables derivados de pagos aplicados.</p>
+    </div>
+  </header>
+
+  <!-- Mensajes -->
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    <i class="bi bi-shield-x me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button
+      *ngIf="errorConcurrencia && asiento"
+      type="button"
+      class="btn btn-sm btn-outline-danger ms-3"
+      (click)="recargar()"
+    >
+      <i class="bi bi-arrow-clockwise me-1"></i>
+      Recargar
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="alert">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Búsqueda y Generación -->
+  <div class="row g-4 mb-4">
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <label for="asientoIdInput" class="form-label fw-semibold">Consultar Asiento por ID</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-journal-text"></i></span>
+            <input
+              id="asientoIdInput"
+              type="number"
+              class="form-control"
+              [(ngModel)]="asientoIdInput"
+              placeholder="Ej. 101"
+            />
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="cargando || !asientoIdInput"
+              (click)="consultarAsiento(asientoIdInput!)"
+            >
+              Consultar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <label for="pagoIdInput" class="form-label fw-semibold">Generar desde Pago Aplicado</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-cash-stack"></i></span>
+            <input
+              id="pagoIdInput"
+              type="number"
+              class="form-control"
+              [(ngModel)]="pagoIdInput"
+              placeholder="ID de Pago Proveedor"
+            />
+            <ng-container *appTieneRol="['CONTADOR']; requiereEscritura: true">
+              <button
+                type="button"
+                class="btn btn-outline-success"
+                [disabled]="generando || !pagoIdInput"
+                (click)="generarDesdePago()"
+              >
+                <span *ngIf="generando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                <i *ngIf="!generando" class="bi bi-magic me-1"></i>
+                Generar Asiento
+              </button>
+            </ng-container>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-muted small mt-2">Cargando asiento contable...</p>
+  </div>
+
+  <!-- Detalle del Asiento -->
+  <div *ngIf="asiento && !cargando" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <div>
+        <span class="text-muted small">Asiento Contable</span>
+        <h2 class="h5 fw-bold mb-0">{{ asiento.numeroAsiento }}</h2>
+      </div>
+      <span
+        class="badge fs-6"
+        [ngClass]="{
+          'bg-warning text-dark': asiento.estado === 'Propuesto',
+          'bg-success text-white': asiento.estado === 'Contabilizado',
+          'bg-danger text-white': asiento.estado === 'Anulado'
+        }"
+      >
+        {{ asiento.estado }}
+      </span>
+    </div>
+
+    <div class="card-body">
+      <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Fecha Contable</span>
+          <strong>{{ asiento.fechaContable | date:'dd/MM/yyyy' }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Periodo Contable</span>
+          <strong>Periodo #{{ asiento.periodoContableId }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Pago Asociado</span>
+          <strong>{{ asiento.pagoProveedorId ? ('Pago #' + asiento.pagoProveedorId) : 'Sin ref.' }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Cuadre Contable</span>
+          <span class="badge" [ngClass]="estaCuadrado ? 'bg-success text-white' : 'bg-danger text-white'">
+            {{ estaCuadrado ? 'Cuadrado (Debe = Haber)' : 'Descuadrado' }}
+          </span>
+        </div>
+        <div class="col-12">
+          <span class="text-muted small d-block">Glosa</span>
+          <p class="mb-0 bg-light p-2 rounded small">{{ asiento.glosa }}</p>
+        </div>
+      </div>
+
+      <!-- Tabla de Líneas de Asiento -->
+      <h3 class="h6 fw-bold mb-2">Líneas del Asiento</h3>
+      <div class="table-responsive mb-4">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Cuenta</th>
+              <th scope="col">Código</th>
+              <th scope="col">Descripción</th>
+              <th scope="col" class="text-end">Debe</th>
+              <th scope="col" class="text-end">Haber</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let linea of asiento.lineas">
+              <td class="fw-semibold">{{ linea.cuentaContableNombre }}</td>
+              <td><code>{{ linea.cuentaContableCodigo }}</code></td>
+              <td class="small">{{ linea.descripcion }}</td>
+              <td class="text-end font-monospace">{{ linea.debe | currency:'PEN':'symbol':'1.2-2' }}</td>
+              <td class="text-end font-monospace">{{ linea.haber | currency:'PEN':'symbol':'1.2-2' }}</td>
+            </tr>
+          </tbody>
+          <tfoot class="table-light fw-bold">
+            <tr>
+              <td colspan="3" class="text-end">TOTALES:</td>
+              <td class="text-end font-monospace text-primary">{{ asiento.totalDebe | currency:'PEN':'symbol':'1.2-2' }}</td>
+              <td class="text-end font-monospace text-primary">{{ asiento.totalHaber | currency:'PEN':'symbol':'1.2-2' }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Confirmación de Contabilización -->
+      <div *ngIf="confirmandoContabilizacion" class="alert alert-warning p-3 mb-3">
+        <h4 class="h6 fw-bold mb-1"><i class="bi bi-question-circle me-1"></i> ¿Confirmar Contabilización Definitiva?</h4>
+        <p class="small mb-2">Al contabilizar este asiento, quedará registrado de forma oficial e inmutable en el libro diario. Solo el rol CONTADOR puede autorizar esta acción.</p>
+        <div class="d-flex gap-2 justify-content-end">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelarContabilizacion()">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-sm btn-success" [disabled]="contabilizando" (click)="ejecutarContabilizacion()">
+            <span *ngIf="contabilizando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            Confirmar y Contabilizar
+          </button>
+        </div>
+      </div>
+
+      <!-- Acciones -->
+      <div class="d-flex justify-content-between align-items-center pt-3 border-top" *ngIf="!confirmandoContabilizacion">
+        <span class="text-muted small">Estado de asiento: <strong>{{ asiento.estado }}</strong></span>
+        <ng-container *appTieneRol="['CONTADOR']; requiereEscritura: true">
+          <button
+            type="button"
+            class="btn btn-success"
+            [disabled]="!puedeContabilizar || contabilizando"
+            (click)="iniciarContabilizacion()"
+          >
+            <i class="bi bi-check-all me-1"></i> Contabilizar Asiento
+          </button>
+        </ng-container>
+      </div>
+    </div>
+  </div>
+</section>

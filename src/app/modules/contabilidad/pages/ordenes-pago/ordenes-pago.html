@@ -1,0 +1,261 @@
+<section class="pagina-ordenes-pago container-fluid py-3">
+  <header class="mb-4 pb-2 border-bottom d-flex flex-wrap justify-content-between align-items-center">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Tesorería / Pagos / Órdenes de Pago</p>
+      <h1 class="h3 fw-bold mb-1">Órdenes de Pago y Ejecución Tesorería</h1>
+      <p class="text-muted mb-0">Generación de órdenes a partir de programaciones aprobadas y ejecución bancaria académica.</p>
+    </div>
+    <div class="mt-2 mt-md-0">
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        [disabled]="cargando"
+        (click)="cargarDatos()"
+      >
+        <i class="bi bi-arrow-clockwise me-1" [class.spin]="cargando"></i>
+        Actualizar datos
+      </button>
+    </div>
+  </header>
+
+  <!-- Mensajes de estado -->
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    <i class="bi bi-shield-x me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button
+      *ngIf="errorConcurrencia"
+      type="button"
+      class="btn btn-sm btn-outline-danger ms-3"
+      (click)="recargar()"
+    >
+      <i class="bi bi-arrow-clockwise me-1"></i>
+      Recargar
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="alert">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <div class="row g-4">
+    <!-- Panel Izquierdo: Programaciones Aprobadas -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0">Programaciones Aprobadas</h2>
+          <span class="badge bg-success">{{ programacionesAprobadas.length }}</span>
+        </div>
+
+        <div *ngIf="cargando" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="text-muted small mt-2">Cargando programaciones...</p>
+        </div>
+
+        <div *ngIf="!cargando && programacionesAprobadas.length === 0" class="text-center py-5 text-muted">
+          <i class="bi bi-check2-all fs-2"></i>
+          <p class="mt-2 mb-0">No hay programaciones aprobadas pendientes de orden.</p>
+        </div>
+
+        <div class="list-group list-group-flush overflow-auto" style="max-height: 550px;" *ngIf="!cargando && programacionesAprobadas.length > 0">
+          <button
+            *ngFor="let prog of programacionesAprobadas"
+            type="button"
+            class="list-group-item list-group-item-action p-3"
+            [class.active]="programacionSeleccionada?.programacionPagoId === prog.programacionPagoId"
+            (click)="seleccionarProgramacion(prog)"
+          >
+            <div class="d-flex w-100 justify-content-between align-items-center mb-1">
+              <strong class="fs-6">{{ prog.codigo }}</strong>
+              <span class="badge bg-success">{{ prog.estado }}</span>
+            </div>
+            <div class="d-flex justify-content-between text-muted small">
+              <span>Propuesta: {{ prog.fechaPropuestaPago | date:'dd/MM/yyyy' }}</span>
+              <span class="fw-bold text-dark font-monospace">{{ prog.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel Derecho: Generación y Ejecución -->
+    <div class="col-lg-7">
+      <div *ngIf="!programacionSeleccionada" class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+          <i class="bi bi-credit-card fs-1 text-muted"></i>
+          <h3 class="h5 mt-3 text-secondary">Selecciona una programación</h3>
+          <p class="text-muted small">Selecciona una programación aprobada del listado izquierdo para asignarle cuenta origen y generar su orden de pago.</p>
+        </div>
+      </div>
+
+      <div *ngIf="programacionSeleccionada" class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="text-muted small">Programación seleccionada</span>
+            <h2 class="h5 fw-bold mb-0">{{ programacionSeleccionada.codigo }}</h2>
+          </div>
+          <span class="fs-5 fw-bold text-primary font-monospace">
+            {{ programacionSeleccionada.importeTotal | currency:'PEN':'symbol':'1.2-2' }}
+          </span>
+        </div>
+
+        <div class="card-body">
+          <!-- Paso 1: Generación de Orden de Pago -->
+          <div class="border rounded p-3 mb-4 bg-light">
+            <h3 class="h6 fw-bold mb-3 text-secondary">
+              <i class="bi bi-1-circle me-1"></i> Generar Orden de Pago
+            </h3>
+
+            <div class="mb-3">
+              <label for="cuentaBancariaSelect" class="form-label fw-semibold">
+                Cuenta Bancaria Origen (Tesorería) <span class="text-danger">*</span>
+              </label>
+              <select
+                id="cuentaBancariaSelect"
+                class="form-select"
+                [(ngModel)]="cuentaBancariaSeleccionadaId"
+                [disabled]="ordenGenerada !== null || generandoOrden"
+              >
+                <option *ngFor="let cb of cuentasBancarias" [value]="cb.cuentaBancariaId">
+                  {{ cb.entidadBancariaNombre || 'Banco #' + cb.entidadBancariaId }} — {{ cb.tipoCuentaCodigo }} ({{ cb.monedaCodigo }}) Cuenta: {{ cb.numeroCuentaEnmascarado }} | CCI: {{ cb.cciEnmascarado || 'N/A' }}
+                </option>
+              </select>
+              <div class="form-text small">Números de cuenta y CCI se encuentran protegidos y enmascarados por seguridad.</div>
+            </div>
+
+            <ng-container *appTieneRol="['EJECUTOR_TESORERIA']; requiereEscritura: true">
+              <button
+                type="button"
+                class="btn btn-primary"
+                *ngIf="!ordenGenerada"
+                [disabled]="generandoOrden || !cuentaBancariaSeleccionadaId"
+                (click)="generarOrden()"
+              >
+                <span *ngIf="generandoOrden" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                <i *ngIf="!generandoOrden" class="bi bi-file-earmark-plus me-1"></i>
+                Generar Orden de Pago
+              </button>
+            </ng-container>
+
+            <div *ngIf="ordenGenerada" class="alert alert-info mt-3 mb-0 py-2 d-flex justify-content-between align-items-center">
+              <div>
+                <strong>Orden activa:</strong> {{ ordenGenerada.codigo }}
+                <span class="badge bg-secondary ms-2">{{ ordenGenerada.estado }}</span>
+              </div>
+              <span class="badge bg-light text-dark border">RowVersion disponible</span>
+            </div>
+          </div>
+
+          <!-- Paso 2: Ejecución Bancaria Académica -->
+          <div *ngIf="ordenGenerada" class="border rounded p-3 border-primary">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h3 class="h6 fw-bold mb-0 text-primary">
+                <i class="bi bi-2-circle me-1"></i> Ejecución Bancaria
+              </h3>
+              <span class="badge bg-warning text-dark border border-dark">
+                <i class="bi bi-mortarboard-fill me-1"></i> Simulador bancario académico
+              </span>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="resultadoSimulacion" class="form-label fw-semibold">
+                  Resultado de la Transacción <span class="text-danger">*</span>
+                </label>
+                <select
+                  id="resultadoSimulacion"
+                  class="form-select"
+                  [(ngModel)]="resultadoSimulacion"
+                  [disabled]="ejecucionResultado !== null || ejecutandoBancario"
+                >
+                  <option value="Confirmado">Confirmado (Éxito)</option>
+                  <option value="Rechazado">Rechazado (Fondos insuficientes)</option>
+                  <option value="Error">Error (Falla de red / comunicación)</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="referenciaBancaria" class="form-label fw-semibold">
+                  Referencia Bancaria Única <span class="text-danger">*</span>
+                </label>
+                <input
+                  id="referenciaBancaria"
+                  type="text"
+                  class="form-control font-monospace"
+                  [(ngModel)]="referenciaBancaria"
+                  placeholder="BANCO-OP-YYYYMMDD-XXXX"
+                  [disabled]="ejecucionResultado !== null || ejecutandoBancario"
+                />
+                <div class="form-text small">Se normaliza automáticamente a mayúsculas y sin espacios.</div>
+              </div>
+
+              <div class="col-md-4">
+                <label for="codigoRespuesta" class="form-label fw-semibold">Código Respuesta</label>
+                <input
+                  id="codigoRespuesta"
+                  type="text"
+                  class="form-control"
+                  [(ngModel)]="codigoRespuesta"
+                  [disabled]="ejecucionResultado !== null || ejecutandoBancario"
+                />
+              </div>
+
+              <div class="col-md-8">
+                <label for="mensajeRespuesta" class="form-label fw-semibold">Mensaje de Respuesta</label>
+                <input
+                  id="mensajeRespuesta"
+                  type="text"
+                  class="form-control"
+                  [(ngModel)]="mensajeRespuesta"
+                  [disabled]="ejecucionResultado !== null || ejecutandoBancario"
+                />
+              </div>
+
+              <div class="col-12">
+                <label for="importeConfirmado" class="form-label fw-semibold">Importe Confirmado</label>
+                <div class="input-group">
+                  <span class="input-group-text">S/</span>
+                  <input
+                    id="importeConfirmado"
+                    type="number"
+                    step="0.01"
+                    class="form-control font-monospace fw-bold"
+                    [(ngModel)]="importeConfirmado"
+                    [disabled]="ejecucionResultado !== null || ejecutandoBancario"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-2 border-top d-flex justify-content-between align-items-center">
+              <span class="text-muted small">Idempotencia protegida por referencia y RowVersion.</span>
+              <ng-container *appTieneRol="['EJECUTOR_TESORERIA']; requiereEscritura: true">
+                <button
+                  type="button"
+                  class="btn btn-success"
+                  *ngIf="!ejecucionResultado"
+                  [disabled]="ejecutandoBancario || !referenciaBancaria.trim() || importeConfirmado <= 0"
+                  (click)="ejecutarBancario()"
+                >
+                  <span *ngIf="ejecutandoBancario" class="spinner-border spinner-border-sm me-1" role="status"></span>
+                  <i *ngIf="!ejecutandoBancario" class="bi bi-bank me-1"></i>
+                  Ejecutar en Simulador
+                </button>
+              </ng-container>
+            </div>
+
+            <div *ngIf="ejecucionResultado" class="alert alert-success mt-3 mb-0">
+              <h4 class="h6 fw-bold mb-1"><i class="bi bi-check-circle me-1"></i> Resultado de Ejecución:</h4>
+              <p class="mb-1">{{ ejecucionResultado.mensaje }}</p>
+              <div class="small">
+                <span>Estado de Orden: <strong>{{ ejecucionResultado.estadoOrden }}</strong></span> |
+                <span>Referencia: <strong class="font-monospace">{{ ejecucionResultado.referenciaBancaria }}</strong></span>
+                <span *ngIf="ejecucionResultado.pagoProveedorId"> | Pago Proveedor ID: <strong>#{{ ejecucionResultado.pagoProveedorId }}</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
