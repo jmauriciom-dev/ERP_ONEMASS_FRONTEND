@@ -21,7 +21,7 @@ export class InventarioService {
   }
 
   listarOrdenesYRecepcionesBD(): Observable<any[]> {
-    return this.http.get<any[]>(`${this.baseUrl}/ordenes-compra`);
+    return this.http.get<any[]>(`${this.apiUrl}/ordenes-pendientes`);
   }
 
   listarRecepcionesMercaderiaBD(): Observable<any[]> {
@@ -41,7 +41,6 @@ export class InventarioService {
   }
 
   registrarPedidoReposicion(payload: any): Observable<any> {
-    // Ajusta this.apiUrl si tu variable base se llama distinto (ej. API_CONFIG.baseUrl)
     return this.http.post(`${this.apiUrl}/pedidos-reposicion`, payload);
   }
 }

@@ -313,38 +313,43 @@ export class PanelInventario implements OnInit {
           ordenes.forEach(o => {
             const detalles = o.lineas || o.detalles || o.items || [o];
             const totalItems = detalles.length;
-            const nroOc = o.numeroOrdenCompra || o.numero || o.codigo || o.ordenCompra || `OC-${o.id || 1}`;
-            const nroGuia = o.numeroOrdenIngreso || o.guiaRemision || o.guia || 'S/G';
+            const nroOc = o.ocNumero || o.numeroOrdenCompra || o.ordenCompra || o.numero || `OC-${o.id || 1}`;
+            const nroGuia = o.numero || o.numeroOrdenIngreso || o.guiaRemision || o.guia || 'S/G';
 
             detalles.forEach((det: any, idx: number) => {
-              const skuProd = det.productoSku || det.sku || '';
-              const detalleId = det.ordenIngresoDetalleId || det.id || (idx + 1);
+              const skuProd = det.sku || det.productoSku || '';
+              const detalleId = det.id || det.ordenIngresoDetalleId || (idx + 1);
+              const condicionRaw = String(det.condicion || det.condicionAlmacenamiento || det.zona || 'seco').toLowerCase();
+
               mapeadas.push({
                 uidLinea: `${nroOc}_${skuProd}_${detalleId}_${idx}`,
-                id: o.ordenIngresoId || o.id || 1,
-                ordenIngresoId: o.ordenIngresoId || o.id || 1,
+                id: o.id || o.ordenIngresoId || 1,
+                ordenIngresoId: o.id || o.ordenIngresoId || 1,
                 ordenIngresoDetalleId: detalleId,
                 ordenCompra: nroOc,
                 guia: nroGuia,
                 etiquetaItem: totalItems > 1 ? `[Ítem ${idx + 1}/${totalItems}] ` : '',
                 sku: skuProd,
-                producto: det.productoNombre || det.producto || det.descripcion || det.nombre || 'Producto BD',
-                cantidad: det.cantidadAceptada || det.cantidad || det.cantidadSolicitada || 10,
-                costoUnitario: det.costoUnitario || det.precioUnitario || det.precio || 4.50,
+                producto: det.producto || det.productoNombre || det.descripcion || det.nombre || 'Producto BD',
+                cantidad: Number(det.cantidadAceptada ?? det.cantidad ?? det.cantidadSolicitada ?? 0),
+                costoUnitario: Number(det.costoUnitario ?? det.precioUnitario ?? det.precio ?? 0),
                 lote: det.codigoLote || det.lote || `L-${new Date().getFullYear()}`,
                 vencimiento: (det.fechaVencimiento || det.vencimiento || '2027-06-30').toString().split('T')[0],
-                zona: (det.condicionAlmacenamiento || det.zona || 'seco').toString().toLowerCase().includes('frio') ? 'frio' : 'seco'
+                zona: condicionRaw.includes('frio') || condicionRaw.includes('refrig') ? 'frio' : 'seco'
               });
             });
           });
 
-          if (mapeadas.length > 0) {
-            this.todasLasOrdenesBD = mapeadas;
-            this.clasificarOrdenesPendientesYCompletadas();
-          }
+          this.todasLasOrdenesBD = mapeadas;
+          this.clasificarOrdenesPendientesYCompletadas();
+        } else {
+          this.todasLasOrdenesBD = [];
+          this.clasificarOrdenesPendientesYCompletadas();
         }
       },
-      error: () => {}
+      error: (err) => {
+        console.error('Error al cargar órdenes de ingreso pendientes:', err);
+      }
     });
   }
 
@@ -788,20 +793,25 @@ private clasificarOrdenesPendientesYCompletadas(): void {
         });
       }
     });
-
-    this.productosCatalogo.forEach((p: any) => {
-      const codigoSku = (p.sku || p.SKU || '').trim().toUpperCase();
-      if (codigoSku) {
-        const existente = mapaProd.get(codigoSku);
-        const precioCatalogo = Number(p.precioVentaBase || p.PrecioVentaBase || p.precioCompra || p.PrecioCompra || 0);
-        mapaProd.set(codigoSku, {
-          sku: codigoSku,
-          nombre: p.nombre || p.Nombre || existente?.nombre || codigoSku,
-          precioBase: precioCatalogo > 0 ? precioCatalogo : (existente?.precioBase || 0),
-          zona: existente?.zona || 'seco'
-        });
-      }
-    });
+    
+    this.productosCatalogo
+      .filter((p: any) => {
+        const tipo = String(p.tipoCatalogo || p.TipoCatalogo || '').trim().toUpperCase();
+        return tipo !== 'ACTIVO' && tipo !== 'SERVICIO';
+      })
+      .forEach((p: any) => {
+        const codigoSku = (p.sku || p.SKU || '').trim().toUpperCase();
+        if (codigoSku) {
+          const existente = mapaProd.get(codigoSku);
+          const precioCatalogo = Number(p.precioVentaBase || p.PrecioVentaBase || p.precioCompra || p.PrecioCompra || 0);
+          mapaProd.set(codigoSku, {
+            sku: codigoSku,
+            nombre: p.nombre || p.Nombre || existente?.nombre || codigoSku,
+            precioBase: precioCatalogo > 0 ? precioCatalogo : (existente?.precioBase || 0),
+            zona: existente?.zona || 'seco'
+          });
+        }
+      });
 
     this.listaProductosSelect = Array.from(mapaProd.values());
 
@@ -1341,7 +1351,7 @@ private clasificarOrdenesPendientesYCompletadas(): void {
       lineas: [
         {
           ordenIngresoDetalleId: Number(ocEncontrada?.ordenIngresoDetalleId ?? 1),
-          ubicacionAnaquelId: formVal.zona === 'frio' ? 2 : 1
+          ubicacionAnaquelId: formVal.zona === 'frio' ? 1 : 2
         }
       ],
       ordenCompra: String(formVal.ordenCompra || '').trim(),
@@ -1880,26 +1890,61 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
   // SUBMÓDULO DE ACTIVOS FIJOS (PESTAÑA 4)
   // =========================================================================
   inicializarRecepcionesActivosFijos(): void {
-    const palabrasActivo = [
-      'CAMARA', 'FRIGORIFIC', 'CONGELADOR', 'EXHIBIDOR', 'COMPUTADOR',
-      'POS', 'LAPTOP', 'SERVIDOR', 'IMPRESORA', 'RACK', 'GONDOLA',
-      'ANAQUEL', 'MONTACARGA', 'BALANZA', 'AIRE', 'EQUIPO', 'MOBILIARIO'
-    ];
+    this.activoFijoService.listarPendientes().subscribe({
+      next: (ordenes: any[]) => {
+        const candidatas: any[] = [];
+        (ordenes || []).forEach(o => {
+          const nroOc = o.ocNumero || o.numeroOrdenCompra || o.numero || `OC-${o.id}`;
+          const nroOi = o.numero || '';
+          const lineas = o.lineas || o.detalles || [];
 
-    this.recepcionesCandidatasActivo = this.ordenesCompraDisponibles
-      .filter(o => palabrasActivo.some(pal => (o.producto || '').toUpperCase().includes(pal)))
-      .map(o => ({
-        documentoOrigen: o.ordenCompra,
-        nombre: o.producto,
-        marca: this.obtenerMarcaModeloReal(o.producto, o.sku, o.zona),
-        claseActivoId: (o.producto || '').toUpperCase().includes('POS') || (o.producto || '').toUpperCase().includes('COMPUT') ? 2 : 1,
-        custodioResponsable: 'Jefe de Tienda Mass - Sede Huacho',
-        areaUbicacion: 'Cámara de Frío - Tienda Mass',
-        valorAdquisicion: Number(o.cantidad * o.costoUnitario),
-        valorResidual: 0
-      }));
+          lineas.forEach((l: any) => {
+            const pendientes = Number(l.pendientes ?? l.cantidadPendiente ?? l.cantidadAceptada ?? 1);
+            if (pendientes <= 0) return;
+
+            const skuBien = l.sku || l.productoSku || '';
+            const prodCatalogo = this.productosCatalogo.find(
+              (p: any) => String(p.sku || p.SKU || '').toUpperCase() === String(skuBien).toUpperCase()
+            );
+            const nombreBien =
+              l.nombre ||
+              l.productoNombre ||
+              l.nombreProducto ||
+              l.producto ||
+              l.descripcion ||
+              l.productoDescripcion ||
+              (prodCatalogo as any)?.nombre ||
+              (prodCatalogo as any)?.Nombre ||
+              'Activo Fijo';
+
+            const esComputo = nombreBien.toUpperCase().includes('POS') || nombreBien.toUpperCase().includes('COMPUT');
+
+            candidatas.push({
+              ordenIngresoId: o.id,
+              ordenIngresoDetalleId: l.id,
+              documentoOrigen: nroOi ? `${nroOc} / ${nroOi}` : nroOc,
+              nombre: nombreBien,
+              marca: this.obtenerMarcaModeloReal(nombreBien, skuBien, 'frio'),
+              claseActivoId: esComputo ? 2 : 1,
+              custodioResponsable: esComputo ? 'Supervisor de Cajas - Tienda Local' : 'Responsable de Cadena de Frío',
+              areaUbicacion: esComputo ? 'Línea de Cajas POS - Tienda 01' : 'Cámara de Frío - Tienda Mass',
+              valorAdquisicion: Number(l.costoUnitario ?? 0),
+              valorResidual: 0
+            });
+          });
+        });
+
+        this.recepcionesCandidatasActivo = candidatas;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Error al cargar activos fijos pendientes:', err);
+        this.recepcionesCandidatasActivo = [];
+        this.cdr.detectChanges();
+      }
+    });
   }
-
+  
   get listaDocumentosOrigenActivo(): string[] {
     const docs = new Set<string>();
     this.recepcionesCandidatasActivo.forEach(c => {

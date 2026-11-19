@@ -57,4 +57,8 @@
     revertirCapitalizacion(id: number): Observable<any> {
         return this.http.post<any>(`${this.apiUrl}/${id}/descapitalizar`, {});
     }
+
+    listarPendientes(): Observable<any[]> {
+        return this.http.get<any[]>(`${this.apiUrl}/pendientes`);
+    }
     }
