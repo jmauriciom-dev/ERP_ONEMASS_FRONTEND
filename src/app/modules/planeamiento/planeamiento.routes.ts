@@ -66,4 +66,10 @@ export const PLANEAMIENTO_ROUTES: Routes = [
         (m) => m.NecesidadesReposicion,
       ),
   },
+    // PE.01.04.02 - Emisión y programación de órdenes
+  {
+    path: 'ordenes-reposicion',
+    loadComponent: () =>
+      import('./pages/ordenes-reposicion/ordenes-reposicion').then((m) => m.OrdenesReposicion),
+  },
 ];
