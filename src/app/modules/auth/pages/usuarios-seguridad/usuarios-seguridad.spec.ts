@@ -407,7 +407,7 @@ describe('Administración de usuarios del ERP', () => {
 
     const modalTexto = el.querySelector('.sucursales-modal')?.textContent ?? '';
     expect(modalTexto).toContain(
-      'No hay sucursales activas disponibles. Registre primero una sucursal en Maestros.',
+      'No hay sucursales activas disponibles.',
     );
     expect(modalTexto).toContain('Cuenta con alcance global por rol');
     expect(modalTexto).toContain('No disponible en el catálogo activo');
@@ -626,6 +626,69 @@ describe('Administración de usuarios del ERP', () => {
     expect(pagina.errorSucursalesModal()).toBe(
       'Ocurrió un error en el servidor. Intente nuevamente en unos minutos.',
     );
+    httpMock.verify();
+  });
+
+  it('distingue error 403 al consultar y no muestra estado de catálogo vacío', async () => {
+    const { fixture, httpMock, pagina } = await configurarConSucursales();
+    const el = fixture.nativeElement as HTMLElement;
+
+    pagina.abrirSucursales(OPERADOR_TIENDA);
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`)
+      .flush(crearDetalleUsuario());
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/catalogos/sucursales`)
+      .flush({ mensaje: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+
+    const modalTexto = el.querySelector('.sucursales-modal')?.textContent ?? '';
+    expect(pagina.errorSucursalesModal()).toBe('No tienes permiso para administrar sucursales.');
+    expect(modalTexto).toContain('No tienes permiso para administrar sucursales.');
+    expect(modalTexto).not.toContain('No hay sucursales activas disponibles.');
+    expect(el.querySelector('.estado-vacio')).toBeNull();
+    httpMock.verify();
+  });
+
+  it('distingue error 401 al consultar mostrando La sesión expiró', async () => {
+    const { fixture, httpMock, pagina } = await configurarConSucursales();
+    const el = fixture.nativeElement as HTMLElement;
+
+    pagina.abrirSucursales(OPERADOR_TIENDA);
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`)
+      .flush(crearDetalleUsuario());
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/catalogos/sucursales`)
+      .flush({ mensaje: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+
+    const modalTexto = el.querySelector('.sucursales-modal')?.textContent ?? '';
+    expect(pagina.errorSucursalesModal()).toBe('La sesión expiró.');
+    expect(modalTexto).toContain('La sesión expiró.');
+    expect(modalTexto).not.toContain('No hay sucursales activas disponibles.');
+    expect(el.querySelector('.estado-vacio')).toBeNull();
+    httpMock.verify();
+  });
+
+  it('distingue error 500 al consultar mostrando No fue posible consultar las sucursales', async () => {
+    const { fixture, httpMock, pagina } = await configurarConSucursales();
+    const el = fixture.nativeElement as HTMLElement;
+
+    pagina.abrirSucursales(OPERADOR_TIENDA);
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`)
+      .flush(crearDetalleUsuario());
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/catalogos/sucursales`)
+      .flush({ mensaje: 'Internal Error' }, { status: 500, statusText: 'Internal Server Error' });
+    fixture.detectChanges();
+
+    const modalTexto = el.querySelector('.sucursales-modal')?.textContent ?? '';
+    expect(pagina.errorSucursalesModal()).toBe('No fue posible consultar las sucursales.');
+    expect(modalTexto).toContain('No fue posible consultar las sucursales.');
+    expect(modalTexto).not.toContain('No hay sucursales activas disponibles.');
+    expect(el.querySelector('.estado-vacio')).toBeNull();
     httpMock.verify();
   });
 });

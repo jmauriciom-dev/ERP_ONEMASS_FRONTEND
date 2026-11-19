@@ -221,10 +221,10 @@
 
         @if (cargandoSucursalesModal()) {
           <p class="estado-modal" role="status">Cargando asignaciones…</p>
-        } @else {
+        } @else if (!errorSucursalesModal()) {
           @if (!haySucursalesActivas() || filasSucursales().length === 0) {
             <div class="estado-vacio" role="status">
-              No hay sucursales activas disponibles. Registre primero una sucursal en Maestros.
+              No hay sucursales activas disponibles.
             </div>
           }
 
