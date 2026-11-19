@@ -59,7 +59,7 @@
 
       @if (resultado(); as r) {
         @if (r.estado === 'APROBADA') {
-          <div class="mensaje exito" role="status"><strong><i class="bi bi-check-circle" aria-hidden="true"></i> Solicitud aprobada</strong><p>El área de Compras puede continuar con la consolidación y las cotizaciones.</p><a routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: r.id }">Ir a consolidación <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+          <div class="mensaje exito" role="status"><strong><i class="bi bi-check-circle" aria-hidden="true"></i> Solicitud aprobada</strong><p>La solicitud quedó disponible para el Analista de Compras. Esa persona continuará con la consolidación y las cotizaciones desde su propia sesión.</p></div>
         } @else {
           <div class="mensaje error" role="status"><strong>Solicitud rechazada</strong><p>{{ r.motivoRechazo }}</p><p>El área solicitante podrá corregirla y reenviarla.</p></div>
         }
