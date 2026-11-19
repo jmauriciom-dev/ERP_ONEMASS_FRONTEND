@@ -349,8 +349,8 @@
                       <i class="bi bi-trash3" aria-hidden="true"></i> Eliminar
                     </button> }
                     @if (seccion === 'camaras') {
-                      <button type="button" [disabled]="ocupado()" (click)="ver(registro)">
-                        Lecturas y alertas
+                      <button class="lecturas-camara" type="button" [disabled]="ocupado()" (click)="ver(registro)">
+                        <i class="bi bi-thermometer-half" aria-hidden="true"></i> Lecturas y alertas
                       </button>
                     }
                   </div>

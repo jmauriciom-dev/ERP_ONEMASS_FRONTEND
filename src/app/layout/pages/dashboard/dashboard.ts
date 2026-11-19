@@ -1,7 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Header } from "../../components/header/header";
 import { AuthService } from '../../../core/services/auth';
 import { ROLES_MODULO } from '../../../core/config/acceso.config';
@@ -15,7 +14,7 @@ interface ModuloERP {
 }
 
 @Component({
-  imports: [CommonModule, FormsModule, Header, RouterLink],
+  imports: [CommonModule, Header],
   selector: 'app-dashboard',
   styleUrl: './dashboard.css',
   templateUrl: './dashboard.html',
@@ -35,8 +34,6 @@ export class Dashboard {
    * 3. Aquí abajo, en cada módulo, escribe la ruta empezando con "/imagenes/...",
    *    tal como se ve en los ejemplos:
    */
-
-  terminoBusqueda: string = '';
 
   modulos: ModuloERP[] = [
     {
@@ -119,10 +116,8 @@ export class Dashboard {
   ];
 
   get modulosFiltrados(): ModuloERP[] {
-    const termino = this.terminoBusqueda.trim().toLowerCase();
     return this.modulos.filter(m =>
-      (ROLES_MODULO[m.id]?.some(rol => this.auth.tieneRol(rol)) ?? false) &&
-      (!termino || m.titulo.toLowerCase().includes(termino)));
+      ROLES_MODULO[m.id]?.some(rol => this.auth.tieneRol(rol)) ?? false);
   }
 
   constructor(private router: Router, readonly auth: AuthService) {}

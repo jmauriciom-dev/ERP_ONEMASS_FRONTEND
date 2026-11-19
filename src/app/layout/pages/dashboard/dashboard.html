@@ -3,15 +3,6 @@
 
   <div class="dashboard__encabezado">
     <h1 class="dashboard__titulo">Aplicaciones</h1>
-    <a class="dashboard__seguimiento" routerLink="/seguimiento-pedido">Consultar pedido por código</a>
-
-    <div class="buscador">
-      <input
-        type="text"
-        class="buscador__input"
-        placeholder="Buscar aplicación..."
-        [(ngModel)]="terminoBusqueda" />
-    </div>
   </div>
 
   <div class="dashboard__grilla" *ngIf="modulosFiltrados.length; else sinResultados">
@@ -31,7 +22,7 @@
   </div>
 
   <ng-template #sinResultados>
-    <p class="dashboard__sinResultados">No hay aplicaciones habilitadas para tu rol o para la búsqueda indicada.</p>
+    <p class="dashboard__sinResultados">No hay aplicaciones habilitadas para tu rol.</p>
   </ng-template>
 
 </section>
