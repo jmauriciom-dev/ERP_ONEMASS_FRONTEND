@@ -203,6 +203,19 @@
                 <div class="header-gold-accent"></div>
               </div>
               <div class="card-body">
+                @if (!recepcionId()) {
+                  <fieldset class="delivery-type-options">
+                    <legend>¿Quién trae la mercadería?</legend>
+                    <label [class.selected]="tipoEntrega() === 'PROVEEDOR'">
+                      <input type="radio" name="tipoEntrega" value="PROVEEDOR" [checked]="tipoEntrega() === 'PROVEEDOR'" (change)="seleccionarTipoEntrega('PROVEEDOR')" />
+                      <span><strong>El proveedor</strong><small>Usar su razón social y RUC de la OC.</small></span>
+                    </label>
+                    <label [class.selected]="tipoEntrega() === 'TERCERO'">
+                      <input type="radio" name="tipoEntrega" value="TERCERO" [checked]="tipoEntrega() === 'TERCERO'" (change)="seleccionarTipoEntrega('TERCERO')" />
+                      <span><strong>Un transportista tercero</strong><small>Registrar la empresa y RUC que figuran en la guía.</small></span>
+                    </label>
+                  </fieldset>
+                }
                 <div class="fields-grid-3">
                   <!-- La OC se elige en la bandeja antes de registrar la llegada. -->
                   <div class="field-box">
@@ -248,7 +261,7 @@
                         type="text"
                         placeholder="Transportes del Norte S.A."
                         [value]="transportista()"
-                        [disabled]="recepcionId() !== null"
+                        [disabled]="recepcionId() !== null || tipoEntrega() === 'PROVEEDOR'"
                         (input)="transportista.set($any($event.target).value)"
                       />
                     </div>
@@ -267,7 +280,7 @@
                         maxlength="11"
                         placeholder="20123456789"
                         [value]="rucTransportista()"
-                        [disabled]="recepcionId() !== null"
+                        [disabled]="recepcionId() !== null || tipoEntrega() === 'PROVEEDOR'"
                         (input)="rucTransportista.set($any($event.target).value)"
                       />
                     </div>
@@ -345,7 +358,7 @@
                   </div>
                 </div>
                 @if (!recepcionId()) {
-                  <p class="muted-text">La placa, empresa transportista, RUC y datos del conductor se copian de la guía y documentos presentados por el transporte al llegar. El RUC del proveedor ya viene de la OC y puede ser distinto al del transportista.</p>
+                  <p class="muted-text">Confirma placa, conductor y documento con la guía y los documentos que trae el vehículo. Si entrega un tercero, registra su empresa y RUC; no uses el RUC del proveedor para ese caso.</p>
                 }
 
                 <!-- NUEVO: aviso cuando no hay OC para recibir -->

@@ -324,6 +324,44 @@
 .card-body {
   padding: 20px;
 }
+.delivery-type-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+.delivery-type-options legend {
+  grid-column: 1 / -1;
+  margin-bottom: 10px;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+.delivery-type-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.delivery-type-options label.selected {
+  border-color: var(--navy-mid);
+  background: var(--icon-tint);
+}
+.delivery-type-options input {
+  margin-top: 3px;
+  accent-color: var(--navy-mid);
+}
+.delivery-type-options span {
+  display: grid;
+  gap: 4px;
+}
+.delivery-type-options small {
+  color: var(--text-muted);
+}
 /* ============ CAMPOS DE FORMULARIO ESTILO ERP ============ */
 .fields-grid-3 {
   display: grid;
@@ -776,6 +814,9 @@
   }
 }
 @media (max-width: 640px) {
+  .delivery-type-options {
+    grid-template-columns: 1fr;
+  }
   .fields-grid-3,
   .fields-grid-4,
   .fields-grid-2,
