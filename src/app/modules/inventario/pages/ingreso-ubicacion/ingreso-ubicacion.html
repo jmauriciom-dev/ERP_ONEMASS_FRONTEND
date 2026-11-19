@@ -1,0 +1,66 @@
+<main class="ingreso-page">
+  <div class="heading">
+    <div>
+      <p class="crumb">Inventarios y Logística › Clasificación y ubicación</p>
+      <h1>Ingreso y ubicación de mercadería</h1>
+      <p>Atiende una orden de ingreso emitida desde Recepción. El stock y Kardex se actualizan al confirmar la ubicación.</p>
+    </div>
+    <button type="button" class="secondary" (click)="cargarOrdenes()" [disabled]="cargando()">Actualizar órdenes</button>
+  </div>
+
+  @if (error()) { <div role="alert" class="message error">{{ error() }}</div> }
+  @if (exito()) {
+    <div role="status" class="message success">{{ exito() }} <a routerLink="/inventarios/kardex">Ver Kardex</a></div>
+  }
+
+  <section class="card">
+    <label for="ordenIngreso">Orden de ingreso pendiente</label>
+    <select id="ordenIngreso" #selector [value]="ordenSeleccionada()?.ordenIngresoId ?? ''" (change)="seleccionarOrden(selector.value)">
+      <option value="">Selecciona una orden de ingreso</option>
+      @for (orden of ordenes(); track orden.ordenIngresoId) {
+        <option [value]="orden.ordenIngresoId">{{ orden.numeroOrdenIngreso }} · OC {{ orden.numeroOrdenCompra }} · {{ orden.proveedor }}</option>
+      }
+    </select>
+    @if (!cargando() && ordenes().length === 0) {
+      <p class="empty">No hay órdenes de ingreso pendientes. La OC recibida por sí sola no genera stock.</p>
+    }
+  </section>
+
+  @if (ordenSeleccionada(); as orden) {
+    <section class="card">
+      <div class="order-summary">
+        <div><span>Orden de ingreso</span><strong>{{ orden.numeroOrdenIngreso }}</strong></div>
+        <div><span>Orden de compra</span><strong>{{ orden.numeroOrdenCompra }}</strong></div>
+        <div><span>Almacén de destino</span><strong>{{ orden.almacen }}</strong></div>
+      </div>
+      <p>Asigna una ubicación válida del almacén a cada producto. El lote, cantidad y costo provienen de la recepción y no se vuelven a capturar.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Producto</th><th>Lote</th><th>Cantidad aceptada</th><th>Condición</th><th>Ubicación</th></tr></thead>
+          <tbody>
+            @for (linea of orden.lineas; track linea.ordenIngresoDetalleId) {
+              <tr>
+                <td><strong>{{ linea.sku }}</strong><br>{{ linea.producto }}</td>
+                <td>{{ linea.codigoLote }}<br><small>Vence: {{ linea.fechaVencimiento }}</small></td>
+                <td>{{ linea.cantidadAceptada }}</td>
+                <td>{{ linea.condicionAlmacenamiento }}</td>
+                <td>
+                  <select #ubicacion [value]="asignaciones()[linea.ordenIngresoDetalleId] ?? ''" (change)="asignar(linea.ordenIngresoDetalleId, ubicacion.value)" [attr.aria-label]="'Ubicación para ' + linea.producto">
+                    <option value="">Selecciona una ubicación</option>
+                    @for (opcion of ubicacionesPara(linea); track opcion.id) {
+                      <option [value]="opcion.id">{{ opcion.codigoUbicacion }} · {{ opcion.zona }} (stock: {{ opcion.stockFisico }})</option>
+                    }
+                  </select>
+                  @if (ubicaciones().length > 0 && ubicacionesPara(linea).length === 0) {
+                    <small class="warning">No hay ubicación activa para esta condición. Configúrala en Maestros → Almacenes.</small>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="actions"><button type="button" class="primary" [disabled]="!puedeUbicar()" (click)="confirmar()">{{ guardando() ? 'Ubicando...' : 'Confirmar ubicación e ingreso a Kardex' }}</button></div>
+    </section>
+  }
+</main>
