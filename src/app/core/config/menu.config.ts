@@ -461,6 +461,7 @@ export const MENU: AppMenu[] = [
       nombre: 'Modelado predictivo',
       opciones: [
         { nombre: 'Modelos de demanda', ruta: '/planeamiento/modelos', proceso: 'PE.01.02.01' },
+        { nombre: 'Validación y selección', ruta: '/planeamiento/seleccion', proceso: 'PE.01.02.02' },
       ],
     },
   ],

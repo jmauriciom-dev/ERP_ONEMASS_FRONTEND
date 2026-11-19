@@ -40,4 +40,10 @@ export const PLANEAMIENTO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/modelo-detalle/modelo-detalle').then((m) => m.ModeloDetalle),
   },
+  // PE.01.02.02 - Validación y selección del modelo
+  {
+    path: 'seleccion',
+    loadComponent: () =>
+      import('./pages/seleccion-modelo/seleccion-modelo').then((m) => m.SeleccionModelo),
+  },
 ];
