@@ -13,6 +13,7 @@ export const ROLES_MODULO: Record<string, string[]> = {
   seguridad: ['ADMIN_ERP', ROL_GENERAL_PRUEBAS],
   // Catálogos compartidos: Compras consulta productos y servicios desde Maestros.
   maestros: [
+    'ADMIN_ERP',
     'GESTOR_MAESTROS',
     'SOLICITANTE_AREA',
     'JEFATURA_AREA',

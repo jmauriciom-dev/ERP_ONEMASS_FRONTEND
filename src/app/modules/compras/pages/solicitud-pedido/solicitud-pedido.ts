@@ -79,7 +79,16 @@ export class SolicitudPedido implements OnInit {
       : this.servicios().map((s) => ({ valor: s.nombre, texto: `${s.codigo} · ${s.nombre}` }))
   );
 
-  puedeAgregar = computed(() => this.itemSel() !== '' && (this.cantidad() ?? 0) > 0);
+  puedeAgregar = computed(() => this.itemSel() !== '' && Number.isInteger(this.cantidad()) && (this.cantidad() ?? 0) > 0);
+
+  escribirCantidad(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    if (!/^\d*$/.test(campo.value)) {
+      campo.value = this.cantidad()?.toString() ?? '';
+      return;
+    }
+    this.cantidad.set(campo.value === '' ? null : Number(campo.value));
+  }
   puedeEnviar = computed(
     () => this.area() !== '' && this.lineas().length > 0 && !this.enviando()
   );
@@ -144,7 +153,7 @@ export class SolicitudPedido implements OnInit {
 
   agregar(): void {
     const cant = this.cantidad() ?? 0;
-    if (!this.itemSel() || cant <= 0) return;
+    if (!this.itemSel() || !Number.isInteger(cant) || cant <= 0) return;
 
     let nueva: LineaForm;
 
@@ -198,6 +207,10 @@ export class SolicitudPedido implements OnInit {
 
   enviar(): void {
     if (!this.puedeEnviar()) return;
+    if (this.lineas().some(l => !Number.isInteger(l.cantidad) || l.cantidad <= 0)) {
+      this.error.set('Las cantidades deben ser unidades enteras mayores que cero.');
+      return;
+    }
 
     const dto: SolicitudPedidoGuardar = {
       areaSolicitante: this.area(),

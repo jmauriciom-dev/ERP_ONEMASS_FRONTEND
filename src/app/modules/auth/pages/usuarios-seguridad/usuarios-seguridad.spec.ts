@@ -226,6 +226,10 @@ describe('Administración de usuarios del ERP', () => {
             usuarios: () => of(lista),
             roles: () => of([]),
             salir,
+            cambiarEstadoUsuario: (id: number, activar: boolean) => of({
+              ...lista.find(usuario => usuario.usuarioId === id)!,
+              estado: activar ? 'ACTIVO' : 'INACTIVO',
+            }),
           },
         },
       ],
@@ -248,6 +252,22 @@ describe('Administración de usuarios del ERP', () => {
     expect(el.textContent).toContain('Consulta global');
     expect(el.textContent).toContain('Administrar');
     httpMock.expectNone(`${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`);
+    httpMock.verify();
+  });
+
+  it('confirma la desactivación de otra cuenta y permite reactivarla', async () => {
+    const { fixture, pagina, httpMock } = await configurarConSucursales();
+    const botones = fixture.nativeElement.querySelectorAll('.btn-estado') as NodeListOf<HTMLButtonElement>;
+    expect(botones[0].disabled).toBe(true);
+    expect(botones[1].disabled).toBe(false);
+    botones[1].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Se conservarán sus registros');
+    pagina.confirmarEstado();
+    expect(pagina.usuarios().find(u => u.usuarioId === OPERADOR_TIENDA.usuarioId)?.estado).toBe('INACTIVO');
+    pagina.abrirEstado(pagina.usuarios().find(u => u.usuarioId === OPERADOR_TIENDA.usuarioId)!);
+    pagina.confirmarEstado();
+    expect(pagina.usuarios().find(u => u.usuarioId === OPERADOR_TIENDA.usuarioId)?.estado).toBe('ACTIVO');
     httpMock.verify();
   });
 

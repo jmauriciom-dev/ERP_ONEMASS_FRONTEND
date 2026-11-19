@@ -73,7 +73,8 @@ export class UsuariosSeguridad implements OnInit {
   readonly usuarios = signal<UsuarioErp[]>([]);
   readonly roles = signal<RolErp[]>([]);
   readonly editando = signal<UsuarioErp | null>(null);
-  readonly modalAbierto = signal<'nuevo' | 'editar' | 'sucursales' | null>(null);
+  readonly modalAbierto = signal<'nuevo' | 'editar' | 'sucursales' | 'estado' | null>(null);
+  readonly usuarioEstado = signal<UsuarioErp | null>(null);
   readonly rolesEdicion = signal<string[]>([]);
   readonly procesando = signal(false);
   readonly error = signal('');
@@ -154,6 +155,7 @@ export class UsuariosSeguridad implements OnInit {
     if (this.procesando() || this.guardandoSucursales()) return;
     this.modalAbierto.set(null);
     this.editando.set(null);
+    this.usuarioEstado.set(null);
     this.error.set('');
     this.limpiarEstadoModalSucursales();
   }
@@ -194,6 +196,34 @@ export class UsuariosSeguridad implements OnInit {
         this.procesando.set(false);
       },
       error: err => { this.error.set(mensajeDeError(err, 'No se pudieron actualizar los roles.')); this.procesando.set(false); },
+    });
+  }
+
+  abrirEstado(usuario: UsuarioErp): void {
+    if (this.esUsuarioAutenticado(usuario)) return;
+    this.usuarioEstado.set(usuario);
+    this.error.set('');
+    this.modalAbierto.set('estado');
+  }
+
+  confirmarEstado(): void {
+    const usuario = this.usuarioEstado();
+    if (!usuario || this.procesando() || this.esUsuarioAutenticado(usuario)) return;
+    const activar = usuario.estado !== 'ACTIVO';
+    this.procesando.set(true);
+    this.error.set('');
+    this.auth.cambiarEstadoUsuario(usuario.usuarioId, activar).subscribe({
+      next: actualizado => {
+        this.usuarios.update(lista => lista.map(u => u.usuarioId === actualizado.usuarioId ? actualizado : u));
+        this.mensaje.set(activar ? 'Cuenta reactivada.' : 'Cuenta desactivada. Sus sesiones quedaron revocadas.');
+        this.usuarioEstado.set(null);
+        this.modalAbierto.set(null);
+        this.procesando.set(false);
+      },
+      error: err => {
+        this.error.set(mensajeDeError(err, 'No se pudo cambiar el estado del usuario.'));
+        this.procesando.set(false);
+      },
     });
   }
 

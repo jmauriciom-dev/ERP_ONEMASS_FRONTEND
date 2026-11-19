@@ -96,7 +96,7 @@
         </label>
         <label class="campo cantidad">
           <span>Cantidad</span>
-          <input type="number" min="0.0001" step="any" placeholder="0" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)" />
+          <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" [value]="cantidad() ?? ''" (input)="escribirCantidad($event)" aria-label="Cantidad en unidades enteras" />
         </label>
         <button type="button" class="btn-primario" [disabled]="!puedeAgregar()" (click)="agregar()">
           <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar

@@ -19,11 +19,11 @@
       <div class="resumen-origen"><strong>{{ c.numero }} · {{ s.tipoCompra }}</strong><span>Solicitudes de pedido: {{ c.solicitudes.join(', ') }}</span><span>Proveedor aprobado: {{ proveedorGanador?.proveedorRazonSocial || 'Pendiente de selección' }}</span></div>
     }
     <h3>2. Definir cantidades y pago</h3>
-    <p class="nota">El saldo pendiente se carga automáticamente. Puedes reducir la cantidad para una compra parcial; las unidades (UND) se compran enteras.</p>
+    <p class="nota">El saldo pendiente se carga automáticamente. Puedes reducir la cantidad para una compra parcial; todas las cantidades se indican en unidades enteras.</p>
     <table class="tabla"><thead><tr><th>Ítem</th><th>Solicitado</th><th>Pendiente</th><th>Comprar ahora</th></tr></thead><tbody>
       @for (l of s.lineas; track l.solicitudCotizacionItemId) {
         <tr><td>{{ l.descripcion }}</td><td>{{ l.cantidadTotal | number:'1.0-2' }} {{ l.unidad }}</td><td>{{ l.cantidadPendiente | number:'1.0-2' }}</td>
-          <td><input type="number" min="0" [max]="l.cantidadPendiente" [step]="l.unidad.toUpperCase() === 'UND' ? 1 : 0.01" [ngModel]="cantidades[l.solicitudCotizacionItemId]" (ngModelChange)="cantidades[l.solicitudCotizacionItemId] = +$event" /></td></tr>
+          <td><input type="number" min="0" [max]="l.cantidadPendiente" step="1" [ngModel]="cantidades[l.solicitudCotizacionItemId]" (ngModelChange)="cantidades[l.solicitudCotizacionItemId] = +$event" /></td></tr>
       }
     </tbody></table>
     @if (sinSaldo()) { <p class="mensaje exito">No queda cantidad pendiente para una nueva OC. Consulta la orden creada en la bandeja.</p> }

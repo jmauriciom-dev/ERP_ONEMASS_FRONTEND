@@ -43,4 +43,23 @@ describe('Catálogo de solicitud de pedido', () => {
     pagina.agregar();
     expect(pagina.lineas().map(x => x.productoId)).toEqual([2]);
   });
+
+  it('rechaza cantidades fraccionarias en la solicitud', () => {
+    const fixture = TestBed.createComponent(SolicitudPedido);
+    fixture.detectChanges();
+    const pagina = fixture.componentInstance;
+    pagina.itemSel.set('1');
+    pagina.cantidad.set(1.5);
+    expect(pagina.puedeAgregar()).toBe(false);
+    pagina.agregar();
+    expect(pagina.lineas()).toEqual([]);
+    pagina.cantidad.set(2);
+    pagina.agregar();
+    expect(pagina.lineas().map(x => x.cantidad)).toEqual([2]);
+    pagina.cantidad.set(2);
+    const campo = { value: '2.5' } as HTMLInputElement;
+    pagina.escribirCantidad({ target: campo } as unknown as Event);
+    expect(campo.value).toBe('2');
+    expect(pagina.cantidad()).toBe(2);
+  });
 });

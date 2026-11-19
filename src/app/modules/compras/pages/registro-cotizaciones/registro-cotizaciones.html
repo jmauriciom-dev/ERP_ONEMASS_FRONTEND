@@ -20,8 +20,9 @@
   <div class="form">
     <h3>{{ s.numero }} · {{ respuestasRegistradas() }}/3 respuestas registradas</h3>
     <p class="nota">La cantidad es la misma para los tres proveedores. En cada casilla escribe cuánto cobra ese proveedor por <strong>una unidad</strong>, no cuántas unidades entregará.</p>
+    @if (preciosPrecargados()) { <p class="mensaje aviso">Se precargaron {{ preciosPrecargados() }} precios de listas referenciales. Revisa la oferta recibida y corrige cualquier diferencia antes de guardarla.</p> }
     <label class="campo"><span>Moneda de todas las ofertas de esta solicitud</span>
-      <select [ngModel]="monedaSolicitud()" (ngModelChange)="monedaSolicitud.set($event)" [disabled]="respuestasRegistradas() > 0">
+      <select [ngModel]="monedaSolicitud()" (ngModelChange)="cambiarMoneda($event)" [disabled]="respuestasRegistradas() > 0">
         <option value="PEN">PEN · soles peruanos</option>
         <option value="USD">USD · dólares estadounidenses</option>
       </select>
@@ -39,7 +40,9 @@
               <td><input type="number" min="0.01" step="0.01" placeholder="0.00"
                 [attr.aria-label]="'Precio unitario ofrecido por ' + p.razonSocial + ' para ' + i.descripcion"
                 [disabled]="s.estado !== 'ABIERTA' && s.estado !== 'COTIZADA'"
-                [ngModel]="precio(i.id,p.proveedorId)" (ngModelChange)="setPrecio(i.id,p.proveedorId,+$event)" /></td>
+                [ngModel]="precio(i.id,p.proveedorId)" (ngModelChange)="setPrecio(i.id,p.proveedorId,+$event)" />
+                @if (referencias[i.id + '-' + p.proveedorId]; as fuente) { <small>{{ fuente === 'REFERENCIAL_DEMO' ? 'Precio simulado' : 'Precio de lista' }}</small> }
+              </td>
             }
           </tr>
         }
@@ -50,7 +53,8 @@
     @for (p of s.proveedores; track p.proveedorId) {
       <div class="acciones">
         <strong>{{ p.razonSocial }} {{ p.cotizo ? '(respuesta registrada)' : '' }}</strong>
-        <label>Plazo de entrega ofrecido (días) <input type="number" min="1" [(ngModel)]="plazos[p.proveedorId]" /></label>
+        <label>Plazo de entrega ofrecido (días) <input type="number" min="1" max="365" step="1" [(ngModel)]="plazos[p.proveedorId]" /></label>
+        <label class="confirmacion"><input type="checkbox" [(ngModel)]="confirmaciones[p.proveedorId]" /> Confirmo que revisé precio y plazo de la oferta recibida</label>
         <button type="button" class="btn-primario" [disabled]="!completo(p.proveedorId) || guardando()" (click)="registrar(p.proveedorId)">Guardar respuesta</button>
       </div>
     }

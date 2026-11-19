@@ -3,17 +3,22 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ProveedorService } from '../../../../core/services/compras/proveedor.service';
 import { Proveedor } from '../../../../core/models/compras/proveedor';
+import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../../core/services/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 
 @Component({
   selector: 'app-proveedor-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './proveedor-list.html',
   styleUrl: './proveedor-list.css'
 })
 export class ProveedorListComponent implements OnInit {
   private proveedorService = inject(ProveedorService);
   private fb = inject(FormBuilder);
+  private auth = inject(AuthService);
+  puedeVerPrecios = () => this.auth.tieneRol('GESTOR_MAESTROS', 'ANALISTA_COMPRAS', 'ADMIN_ERP', ROL_GENERAL_PRUEBAS);
 
   proveedores = signal<Proveedor[]>([]);
   cargando = signal<boolean>(true);
