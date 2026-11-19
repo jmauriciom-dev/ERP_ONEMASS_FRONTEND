@@ -16,7 +16,7 @@
             <strong>{{ pasos[pasoActual() - 1].titulo }}</strong>
           }
         </nav>
-        
+
         <div class="hero-title-row">
           <h1>Recepción de Mercadería</h1>
           <span class="badge-sede">CEDI HUACHO</span>
@@ -24,7 +24,7 @@
             <span class="badge-expediente">{{ rec.numero }} · {{ rec.estado }}</span>
           }
         </div>
-        
+
         <p class="hero-subtitle">
           Registra, verifica y controla el ingreso de mercadería al centro de distribución de manera eficiente.
         </p>
@@ -49,7 +49,7 @@
   }
 
   <!-- ============================================================== -->
-  <!-- VISTA 1: BANDEJA MAESTRA DE RECEPCIONES (LA NUEVA TABLA RETAIL) -->
+  <!-- VISTA 1: BANDEJA MAESTRA DE RECEPCIONES -->
   <!-- ============================================================== -->
   @if (vistaBandeja()) {
     <section class="erp-card" style="margin-top: 20px;">
@@ -67,9 +67,9 @@
         <div class="fields-grid-3">
           <div class="field-box" style="grid-column: span 2;">
             <div class="field-content">
-              <input 
-                type="text" 
-                placeholder="Buscar por OC, Guía o Proveedor..." 
+              <input
+                type="text"
+                placeholder="Buscar por OC, Guía o Proveedor..."
                 [value]="bandejaFiltroTexto()"
                 (keyup.enter)="buscarEnBandeja($any($event.target).value)"
                 (blur)="buscarEnBandeja($any($event.target).value)"
@@ -89,6 +89,7 @@
               <tr>
                 <th>Expediente</th>
                 <th>Orden de Compra</th>
+                <th>Sucursal</th>
                 <th>Proveedor</th>
                 <th>Fecha Llegada</th>
                 <th>Guía Remisión</th>
@@ -101,11 +102,13 @@
                 <tr>
                   <td><strong>{{ rec.numero }}</strong></td>
                   <td>{{ rec.numeroOC }}</td>
+                  <td>{{ rec.sucursalId ?? '—' }}</td>
                   <td>{{ rec.proveedor }}</td>
                   <td>{{ rec.fechaLlegada | date:'short' }}</td>
                   <td>{{ rec.guia || 'Pendiente' }}</td>
                   <td>
-                    <span class="badge-table" [class]="rec.estado === 'EnProceso' ? 'proceso' : 'completa'">
+                    <!-- NUEVO: color según el estado real (Conforme, EnProceso, Observada, Rechazada) -->
+                    <span class="badge-table" [class]="claseEstadoRecepcion(rec.estado)">
                       {{ rec.estado }}
                     </span>
                   </td>
@@ -118,7 +121,7 @@
               }
               @if (bandejaDatos().length === 0) {
                 <tr>
-                  <td colspan="7" class="center muted-text" style="padding: 30px;">
+                  <td colspan="8" class="center muted-text" style="padding: 30px;">
                     No se encontraron recepciones con los filtros actuales.
                   </td>
                 </tr>
@@ -126,7 +129,7 @@
             </tbody>
           </table>
         </div>
-        
+
         <!-- Paginador -->
         <div style="display: flex; justify-content: flex-end; align-items: center; gap: 15px; margin-top: 15px;">
           <button class="btn-secondary-outline" [disabled]="bandejaPagina() <= 1" (click)="cambiarPagina(-1)">Anterior</button>
@@ -135,8 +138,8 @@
         </div>
       </div>
     </section>
-  } 
-  
+  }
+
   <!-- ============================================================== -->
   <!-- VISTA 2: FLUJO DE TRABAJO (STEPPER + DETALLES) -->
   <!-- ============================================================== -->
@@ -184,7 +187,7 @@
               </div>
               <div class="card-body">
                 <div class="fields-grid-3">
-                  <!-- Orden de Compra -->
+                  <!-- Orden de Compra: NUEVO, solo se puede elegir de la lista de OC pendientes -->
                   <div class="field-box">
                     <div class="field-icon">
                       <svg viewBox="0 0 24 24" fill="currentColor">
@@ -193,26 +196,17 @@
                     </div>
                     <div class="field-content">
                       <label>Orden de Compra (OC)</label>
-                      @if (ordenesPendientes().length > 0 && !recepcionId()) {
-                        <select
-                          [value]="ordenCompra()"
-                          (change)="seleccionarOrdenPendiente($any($event.target).value)"
-                        >
-                          <option value="">Seleccione OC pendiente...</option>
+                      @if (!recepcionId()) {
+                        <select (change)="seleccionarOrdenPendiente($any($event.target).value)">
+                          <option value="" [selected]="ordenCompra() === ''">Seleccione OC pendiente...</option>
                           @for (oc of ordenesPendientes(); track oc.ordenCompraId) {
-                            <option [value]="oc.numero">
-                              {{ oc.numero }} — {{ oc.proveedor }}
+                            <option [value]="oc.numero" [selected]="oc.numero === ordenCompra()">
+                              {{ oc.numero }} — {{ oc.proveedor }} — Sucursal {{ oc.sucursalId }}
                             </option>
                           }
                         </select>
                       } @else {
-                        <input
-                          type="text"
-                          placeholder="OC-2026-000001"
-                          [value]="ordenCompra()"
-                          [disabled]="recepcionId() !== null"
-                          (input)="ordenCompra.set($any($event.target).value)"
-                        />
+                        <input type="text" [value]="ordenCompra()" disabled />
                       }
                     </div>
                   </div>
@@ -344,6 +338,13 @@
                     </div>
                   </div>
                 </div>
+
+                <!-- NUEVO: aviso cuando no hay OC para recibir -->
+                @if (!recepcionId() && ordenesPendientes().length === 0) {
+                  <div class="alert-banner info" style="margin-top: 14px; margin-bottom: 0;">
+                    No hay órdenes de compra pendientes de recepción. Las OC deben estar enviadas y con saldo por recibir.
+                  </div>
+                }
                 @if (placa() !== '' && !placaValida()) {
                   <div class="alert-banner warning">La placa debe respetar el formato ABC-123.</div>
                 }
@@ -387,7 +388,7 @@
                     <h2>Validación de Guía de Remisión</h2>
                   </div>
                   <div class="header-meta">
-                    <span class="status-pill" [class]="guiaVerificada()?.documentosConformes ? 'ok' : 'pending'">
+                    <span class="status-pill" [class.ok]="guiaYaValida()" [class.pending]="!guiaYaValida()">
                       {{ guiaVerificada()?.estadoGuia ?? recepcionActual()?.estadoGuia ?? 'Pendiente' }}
                     </span>
                   </div>
@@ -406,6 +407,7 @@
                           maxlength="4"
                           placeholder="T001"
                           [value]="serieGuia()"
+                          [disabled]="guiaYaValida()"
                           (input)="serieGuia.set($any($event.target).value.toUpperCase())"
                         />
                       </div>
@@ -421,6 +423,7 @@
                           maxlength="8"
                           placeholder="0004562"
                           [value]="numeroGuia()"
+                          [disabled]="guiaYaValida()"
                           (input)="numeroGuia.set($any($event.target).value)"
                         />
                       </div>
@@ -434,6 +437,7 @@
                         <input
                           type="date"
                           [value]="fechaEmisionGuia()"
+                          [disabled]="guiaYaValida()"
                           (input)="fechaEmisionGuia.set($any($event.target).value)"
                         />
                       </div>
@@ -449,6 +453,20 @@
                       {{ cargando() ? 'Validando guía...' : 'Verificar guía y cotejar con OC' }}
                     </button>
                   </div>
+
+                  <!-- NUEVO: al reabrir un expediente con guía ya válida -->
+                  @if (guiaYaValida() && !guiaVerificada()) {
+                    <div class="alert-banner success">
+                      La guía ya fue verificada como válida. Puede continuar al conteo físico.
+                    </div>
+                    <div class="card-actions-right">
+                      <button type="button" class="btn-primary-gold" (click)="irAPaso(2)">
+                        <span>Continuar al conteo físico</span>
+                        <span class="arrow">›</span>
+                      </button>
+                    </div>
+                  }
+
                   @if (guiaVerificada(); as gv) {
                     <div class="alert-banner" [class]="gv.documentosConformes ? 'success' : 'warning'">
                       {{ gv.mensaje }}
@@ -606,6 +624,7 @@
                               min="0"
                               [step]="item.permiteDecimales ? '0.01' : '1'"
                               [value]="conteoForm()[item.sku] ?? ''"
+                              [disabled]="conteoBloqueado()"
                               (input)="actualizarCantidadContada(item.sku, $any($event.target).value)"
                             />
                           </td>
@@ -631,12 +650,28 @@
                   <button
                     type="button"
                     class="btn-primary-navy"
-                    [disabled]="!conteoCompleto() || cargando()"
+                    [disabled]="!conteoCompleto() || cargando() || conteoBloqueado()"
                     (click)="enviarConteo()"
                   >
                     {{ cargando() ? 'Contrastando conteo...' : 'Registrar y contrastar conteo' }}
                   </button>
                 </div>
+
+                <!-- NUEVO: el conteo queda bloqueado al revelar la guía; recontar es explícito y queda en la bitácora -->
+                @if (conteoBloqueado() && conteoResultado()?.contraste?.hayDiferencias) {
+                  <div class="alert-banner warning">
+                    <span>Hay diferencias con la guía. Si necesitas recontar, el nuevo conteo quedará registrado en la bitácora.</span>
+                    <button
+                      type="button"
+                      class="btn-secondary-outline"
+                      style="margin-left: auto; padding: 6px 12px; font-size: 12px;"
+                      (click)="habilitarRecuento()"
+                    >
+                      Recontar
+                    </button>
+                  </div>
+                }
+
                 @if (conteoResultado(); as cr) {
                   <div class="alert-banner" [class]="cr.contraste?.hayDiferencias ? 'warning' : 'success'">
                     {{ cr.contraste?.mensaje || cr.mensaje }}
@@ -700,6 +735,7 @@
                         <th>SKU</th>
                         <th>Producto</th>
                         <th>Lote *</th>
+                        <th>Fabricación *</th> <!-- NUEVO -->
                         <th>Vencimiento *</th>
                         <th class="right">Cant. Dañada</th>
                         <th class="center">Empaque íntegro</th>
@@ -723,6 +759,16 @@
                               placeholder="L-001"
                               [value]="item.lote"
                               (input)="actualizarInspeccionCampo(item.sku, { lote: $any($event.target).value })"
+                            />
+                          </td>
+                          <!-- NUEVO: sin fabricación el sistema no calcula la vida útil y el lote nunca sale Aprobado -->
+                          <td>
+                            <input
+                              class="table-input text"
+                              type="date"
+                              [attr.max]="hoyIso"
+                              [value]="item.fechaFabricacion"
+                              (input)="actualizarInspeccionCampo(item.sku, { fechaFabricacion: $any($event.target).value })"
                             />
                           </td>
                           <td>
@@ -892,6 +938,7 @@
                               class="table-input"
                               type="number"
                               min="0"
+                              placeholder="0"
                               [value]="facturadoForm()[item.sku] ?? ''"
                               (input)="actualizarCantidadFacturada(item.sku, $any($event.target).value)"
                             />
@@ -902,7 +949,8 @@
                                 <td class="right">{{ fila.cantidadGuia }}</td>
                                 <td class="right">{{ fila.cantidadContada }}</td>
                                 <td>
-                                  <span class="badge-table" [class]="fila.cotejo === 'Coincide' ? 'completa' : 'proceso'">
+                                  <!-- NUEVO: el backend devuelve "Conforme", no "Coincide" -->
+                                  <span class="badge-table" [class]="fila.cotejo === 'Conforme' ? 'completa' : 'proceso'">
                                     {{ fila.cotejo }}
                                   </span>
                                 </td>
@@ -958,6 +1006,12 @@
                 <div class="header-gold-accent"></div>
               </div>
               <div class="card-body">
+                <!-- NUEVO: expediente cerrado -->
+                @if (soloLectura() && !ordenEmitida()) {
+                  <div class="alert-banner info">
+                    Este expediente ya está cerrado ({{ recepcionActual()?.estado }}). Solo puedes consultar el resumen.
+                  </div>
+                }
                 @if (!resumenDiscrepancias()?.hayDiscrepancias) {
                   <p class="muted-text">No se detectaron discrepancias en las validaciones realizadas.</p>
                 } @else {
@@ -1001,7 +1055,7 @@
                         type="text"
                         placeholder="Ej. ACTA-REC-0456"
                         [value]="evidenciaCierre()"
-                        [disabled]="ordenEmitida() !== null"
+                        [disabled]="soloLectura()"
                         (input)="evidenciaCierre.set($any($event.target).value)"
                       />
                     </div>
@@ -1013,13 +1067,13 @@
                         type="text"
                         placeholder="Comentarios adicionales del cierre..."
                         [value]="observacionesCierre()"
-                        [disabled]="ordenEmitida() !== null"
+                        [disabled]="soloLectura()"
                         (input)="observacionesCierre.set($any($event.target).value)"
                       />
                     </div>
                   </div>
                 </div>
-                @if (!ordenEmitida()) {
+                @if (!soloLectura()) {
                   <div class="card-actions-right">
                     <button
                       type="button"
@@ -1049,12 +1103,17 @@
                     <div class="field-content">
                       <label>Almacén de destino</label>
                       <select
-                        [value]="almacenId()"
-                        [disabled]="ordenEmitida() !== null"
+                        [disabled]="soloLectura()"
                         (change)="almacenId.set(+$any($event.target).value)"
                       >
-                        @for (a of almacenes(); track a.id) {
-                          <option [value]="a.id">{{ a.codigo }} — {{ a.nombre }}</option>
+                        <option [value]="0" [selected]="almacenId() === 0" disabled>
+                          Selecciona un almacén
+                        </option>
+
+                        @for (a of almacenesDeSucursal(); track a.id) {
+                          <option [value]="a.id" [selected]="a.id === almacenId()">
+                            {{ a.codigo }} — {{ a.nombre }}
+                          </option>
                         }
                       </select>
                     </div>
@@ -1066,7 +1125,7 @@
                         type="text"
                         placeholder="Nombre completo del Jefe de Almacén"
                         [value]="autorizadoPor()"
-                        [disabled]="ordenEmitida() !== null"
+                        [disabled]="soloLectura()"
                         (input)="autorizadoPor.set($any($event.target).value)"
                       />
                     </div>
@@ -1126,7 +1185,7 @@
                       Volver a la Bandeja
                     </button>
                   </div>
-                } @else {
+                } @else if (!soloLectura()) {
                   <div class="card-actions-right">
                     <button
                       type="button"
@@ -1144,7 +1203,7 @@
           }
         }
       </main>
-      
+
       <!-- PANEL LATERAL DE RESUMEN Y AUDITORÍA -->
       <aside class="side-column">
         <section class="erp-card">
@@ -1164,6 +1223,9 @@
                 <div>
                   <div class="side-main-label">Expediente: <strong>{{ rec.numero }}</strong></div>
                   <div class="side-sub-label">OC: {{ rec.numeroOC }} ({{ rec.estadoOC }})</div>
+                  <div class="side-sub-label">
+                    Sucursal destino: {{ rec.sucursalId ?? 'Sin asignar' }}
+                  </div>
                 </div>
               </div>
               <div class="side-detail-list">
@@ -1178,6 +1240,9 @@
                 <span class="check-badge">✓</span>
                 <div>
                   <div class="side-main-label">OC seleccionada: <strong>{{ ordenCompra() || 'Ninguna' }}</strong></div>
+                  <div class="side-sub-label">
+                    Sucursal destino: {{ sucursalDestinoId() ?? 'Sin asignar' }}
+                  </div>
                   <div class="side-sub-label">Transporte: {{ placa() || '—' }} | {{ transportista() || '—' }}</div>
                 </div>
               </div>

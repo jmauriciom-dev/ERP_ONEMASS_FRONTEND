@@ -23,6 +23,7 @@ export interface RecepcionDto {
   id: number;
   numero: string;
   numeroOC: string;
+  sucursalId: number | null;
   proveedor: string;
   rucProveedor: string;
   placa: string;
@@ -38,6 +39,7 @@ export interface RecepcionDto {
 
 export interface OrdenPendienteDto {
   ordenCompraId: number;
+  sucursalId: number | null;
   numero: string;
   proveedorId: number;
   proveedor: string;
@@ -361,6 +363,7 @@ export interface AlmacenOpcionDto {
   codigo: string;
   nombre: string;
   tipoAlmacen: string;
+  sucursalId: number | null;
 }
 export interface MovimientoSemanalDto {
   dia: string;

@@ -17,8 +17,6 @@ import {
   OrdenIngresoEmitidaDto,
   OrdenPendienteDto,
   RecepcionDto,
-  DashboardKpisDto,
-  MovimientoSemanalDto
 } from '../../models/recepcion.model';
 import { RecepcionService, RecepcionBandejaDto } from '../../services/recepcion.service';
 
@@ -81,16 +79,13 @@ export class RecepcionMercaderia implements OnInit {
 
   pasoActual = computed(() => this.pasos.find((p) => p.slug === this.etapa())?.numero ?? 1);
 
-  // =====================================================================
-  // ESTADÍSTICAS Y KPIs DEL DASHBOARD CEDI (DINÁMICOS Y CONECTADOS A AZURE SQL)
-  // =====================================================================
-  kpisDashboard = signal<DashboardKpisDto | null>(null);
-  movimientosSemanales = signal<MovimientoSemanalDto[]>([]);
+  // Fecha de hoy (para limitar la fecha de fabricación en el formulario de calidad)
+  readonly hoyIso = fechaEn(0);
 
   // =====================================================================
   // ESTADO DE LA BANDEJA (RETAIL GRID)
   // =====================================================================
-  vistaBandeja = signal<boolean>(true); // Controla si mostramos la tabla o el stepper
+  vistaBandeja = signal<boolean>(true);
   bandejaDatos = signal<RecepcionBandejaDto[]>([]);
   bandejaPagina = signal<number>(1);
   bandejaTotalPaginas = signal<number>(1);
@@ -104,21 +99,9 @@ export class RecepcionMercaderia implements OnInit {
   recepcionId = computed(() => this.recepcionActual()?.id ?? null);
 
   ngOnInit(): void {
+    // NUEVO: ya no se piden los KPIs del dashboard aquí (esta pantalla no los muestra)
     this.cargarCatalogosIniciales();
     this.cargarBandeja();
-    this.cargarDashboardKpis(); // <--- Carga dinámica de KPIs y gráficos en vivo
-  }
-
-  cargarDashboardKpis(): void {
-    this.recepcionService.obtenerDashboardKpis().subscribe({
-      next: (kpis) => {
-        this.kpisDashboard.set(kpis);
-        this.movimientosSemanales.set(kpis.movimientosSemanales || []);
-      },
-      error: (err) => {
-        this.manejarError(err, 'No se pudieron sincronizar las métricas del CEDI.');
-      }
-    });
   }
 
   cargarBandeja(): void {
@@ -132,12 +115,15 @@ export class RecepcionMercaderia implements OnInit {
       error: (err) => {
         this.cargando.set(false);
         this.manejarError(err, 'Error al cargar la bandeja de recepciones.');
-      }
+      },
     });
   }
 
+  // NUEVO: si el texto no cambió no se vuelve a consultar (Enter + blur ya no disparan dos veces)
   buscarEnBandeja(texto: string): void {
-    this.bandejaFiltroTexto.set(texto);
+    const limpio = texto.trim();
+    if (limpio === this.bandejaFiltroTexto()) return;
+    this.bandejaFiltroTexto.set(limpio);
     this.bandejaPagina.set(1);
     this.cargarBandeja();
   }
@@ -150,6 +136,13 @@ export class RecepcionMercaderia implements OnInit {
     }
   }
 
+  // NUEVO: color del estado del expediente en la bandeja
+  claseEstadoRecepcion(estado: string): string {
+    if (estado === 'Conforme') return 'completa';
+    if (estado === 'EnProceso') return 'proceso';
+    return 'observada'; // Observada, Rechazada
+  }
+
   iniciarNuevaRecepcion(): void {
     this.reiniciar();
     this.vistaBandeja.set(false);
@@ -158,26 +151,28 @@ export class RecepcionMercaderia implements OnInit {
   volverABandeja(): void {
     this.vistaBandeja.set(true);
     this.cargarBandeja();
-    this.cargarDashboardKpis(); // Refresca métricas al volver a la bandeja principal
     this.reiniciar();
   }
 
   cargarCatalogosIniciales(): void {
+    // NUEVO: ya no se preselecciona la primera OC; el usuario la elige
     this.recepcionService.listarOrdenesPendientes().subscribe({
-      next: (lista) => {
-        this.ordenesPendientes.set(lista);
-        if (lista.length > 0 && !this.ordenCompra()) {
-          this.seleccionarOrdenPendiente(lista[0].numero);
-        }
-      },
+      next: (lista) => this.ordenesPendientes.set(lista),
       error: (err) => this.manejarError(err, 'No se pudieron cargar las órdenes pendientes.'),
     });
 
     this.recepcionService.listarAlmacenes().subscribe({
       next: (lista) => {
         this.almacenes.set(lista);
-        if (lista.length > 0 && this.almacenId() === 0) {
-          this.almacenId.set(lista[0].id);
+
+        const almacenActualValido = lista.some(
+          (almacen) =>
+            almacen.id === this.almacenId() &&
+            almacen.sucursalId === this.sucursalDestinoId(),
+        );
+
+        if (!almacenActualValido) {
+          this.almacenId.set(0);
         }
       },
       error: () => {},
@@ -194,22 +189,40 @@ export class RecepcionMercaderia implements OnInit {
     this.router.navigate(['/inventarios/recepcion', paso.slug]);
   }
 
+  // NUEVO: al abrir un expediente se limpia lo anterior y se va a la etapa donde quedó
   seleccionarRecepcionExistente(id: number): void {
     if (!id) return;
     this.cargando.set(true);
     this.errorApi.set(null);
     this.recepcionService.obtener(id).subscribe({
       next: (rec) => {
+        this.limpiarResultados();
         this.hidratarDesdeRecepcion(rec);
-        this.cargarBitacora(rec.id);
         this.vistaBandeja.set(false);
         this.cargando.set(false);
+        this.cargarBitacora(rec.id, (items) => this.irAPaso(this.pasoDesdeBitacora(rec, items)));
       },
       error: (err) => {
         this.cargando.set(false);
         this.manejarError(err, 'No se pudo cargar la recepción seleccionada.');
       },
     });
+  }
+
+  // NUEVO: deduce la etapa según las actividades registradas en la bitácora
+  private pasoDesdeBitacora(rec: RecepcionDto, items: BitacoraItemDto[]): number {
+    if (rec.estado !== 'EnProceso') return 5; // expediente cerrado: solo consulta
+    let paso = 1;
+    for (const b of items) {
+      const codigo = (b as unknown as { codigo?: string }).codigo ?? '';
+      const m = /^PO\.02\.0(\d)\.0(\d)$/.exec(codigo);
+      if (!m) continue;
+      const etapa = Number(m[1]);
+      const actividad = Number(m[2]);
+      // si ya se hizo la última actividad de la etapa, el trabajo sigue en la siguiente
+      paso = Math.max(paso, actividad >= 3 && etapa < 5 ? etapa + 1 : etapa);
+    }
+    return Math.min(paso, 5);
   }
 
   private hidratarDesdeRecepcion(rec: RecepcionDto): void {
@@ -219,11 +232,21 @@ export class RecepcionMercaderia implements OnInit {
     this.transportista.set(rec.transportista);
     this.conductorNombre.set(rec.conductorNombre);
     this.rucProveedor.set(rec.rucProveedor || '');
+
+    // NUEVO: fecha y hora reales de llegada. Se parte el texto (sin new Date) para evitar corrimientos de zona
+    const iso = String(rec.fechaLlegada ?? '');
+    if (iso.includes('T')) {
+      const [fecha, hora] = iso.split('T');
+      this.fechaLlegada.set(fecha);
+      this.horaLlegada.set((hora ?? '').slice(0, 5));
+    }
+
     if (rec.guia && rec.guia.includes('-')) {
       const [serie, num] = rec.guia.split('-');
       this.serieGuia.set(serie);
       this.numeroGuia.set(num);
     }
+
     const inspMap: Record<string, InspeccionFormSku> = {};
     const factMap: Record<string, number | null> = {};
     for (const item of rec.items) {
@@ -231,7 +254,7 @@ export class RecepcionMercaderia implements OnInit {
         sku: item.sku,
         producto: item.producto,
         lote: '',
-        fechaVencimiento: fechaEn(180),
+        fechaVencimiento: '', // NUEVO: antes se inventaba una fecha a 180 días
         fechaFabricacion: '',
         cantidadLote: null,
         cantidadDanada: 0,
@@ -239,15 +262,19 @@ export class RecepcionMercaderia implements OnInit {
         sinDanos: true,
         observacion: '',
       };
-      factMap[item.sku] = item.cantidadOC;
+      factMap[item.sku] = null; // NUEVO: la cantidad facturada se digita desde la factura, no se rellena con la OC
     }
     this.inspeccionForm.set(inspMap);
     this.facturadoForm.set(factMap);
   }
 
-  cargarBitacora(id: number): void {
+  // NUEVO: acepta un callback para saber cuándo terminó de cargar
+  cargarBitacora(id: number, alTerminar?: (items: BitacoraItemDto[]) => void): void {
     this.recepcionService.obtenerBitacora(id).subscribe({
-      next: (items) => this.bitacora.set(items),
+      next: (items) => {
+        this.bitacora.set(items);
+        alTerminar?.(items);
+      },
       error: () => {},
     });
   }
@@ -263,10 +290,35 @@ export class RecepcionMercaderia implements OnInit {
   conductorDocumento = signal<string>('');
   fechaLlegada = signal<string>(fechaEn(0));
   horaLlegada = signal<string>(horaActual());
-  
+
+  sucursalDestinoId = computed<number | null>(() => {
+    const recepcion = this.recepcionActual();
+
+    if (recepcion?.sucursalId != null) {
+      return recepcion.sucursalId;
+    }
+
+    const numeroOc = this.ordenCompra();
+
+    return (
+      this.ordenesPendientes().find((oc) => oc.numero === numeroOc)?.sucursalId
+      ?? null
+    );
+  });
+
+  almacenesDeSucursal = computed(() => {
+    const sucursalId = this.sucursalDestinoId();
+
+    if (sucursalId == null) return [];
+
+    return this.almacenes().filter(
+      (almacen) => almacen.sucursalId === sucursalId,
+    );
+  });
+
   placaValida = computed(() => /^[A-Z0-9]{3}-[A-Z0-9]{3}$/i.test(this.placa().trim()));
   rucTransportistaValido = computed(() => /^\d{11}$/.test(this.rucTransportista().trim()));
-  
+
   llegadaCompleta = computed(
     () =>
       this.ordenCompra().trim() !== '' &&
@@ -282,9 +334,7 @@ export class RecepcionMercaderia implements OnInit {
   seleccionarOrdenPendiente(numeroOc: string): void {
     this.ordenCompra.set(numeroOc);
     const oc = this.ordenesPendientes().find((o) => o.numero === numeroOc);
-    if (oc) {
-      this.rucProveedor.set(oc.rucProveedor);
-    }
+    this.rucProveedor.set(oc?.rucProveedor ?? '');
   }
 
   registrarLlegada(): void {
@@ -320,10 +370,16 @@ export class RecepcionMercaderia implements OnInit {
   numeroGuia = signal<string>('');
   fechaEmisionGuia = signal<string>(fechaEn(0));
   guiaVerificada = signal<GuiaVerificadaDto | null>(null);
-  
+
+  // NUEVO: una guía ya válida no se vuelve a editar ni a verificar
+  guiaYaValida = computed(
+    () => (this.guiaVerificada()?.estadoGuia ?? this.recepcionActual()?.estadoGuia) === 'Valida',
+  );
+
   guiaCompleta = computed(
     () =>
       this.recepcionId() !== null &&
+      !this.guiaYaValida() &&
       this.serieGuia().trim().length >= 1 &&
       this.numeroGuia().trim().length >= 1,
   );
@@ -409,7 +465,15 @@ export class RecepcionMercaderia implements OnInit {
 
   conteoForm = signal<Record<string, number | null>>({});
   conteoResultado = signal<ConteoRegistradoDto | null>(null);
-  
+
+  // NUEVO: tras ver la guía el conteo se bloquea; recontar es una acción explícita
+  recontando = signal<boolean>(false);
+  conteoBloqueado = computed(() => this.conteoResultado()?.contraste != null && !this.recontando());
+
+  habilitarRecuento(): void {
+    this.recontando.set(true);
+  }
+
   skusParaConteo = computed(() => {
     const desc = this.descargaResultado();
     if (desc && desc.items.length > 0) return desc.items;
@@ -433,7 +497,7 @@ export class RecepcionMercaderia implements OnInit {
 
   enviarConteo(): void {
     const id = this.recepcionId();
-    if (!id || !this.conteoCompleto() || this.cargando()) return;
+    if (!id || !this.conteoCompleto() || this.conteoBloqueado() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
     const items = this.skusParaConteo().map((i) => ({
@@ -444,6 +508,7 @@ export class RecepcionMercaderia implements OnInit {
     this.recepcionService.registrarConteo(id, { items }).subscribe({
       next: (res) => {
         this.conteoResultado.set(res);
+        this.recontando.set(false);
         this.cargarBitacora(id);
         this.cargando.set(false);
       },
@@ -473,11 +538,17 @@ export class RecepcionMercaderia implements OnInit {
     this.clasificacionResultado.set(null);
   }
 
+  // NUEVO: la fecha de fabricación es obligatoria (sin ella el lote nunca puede salir Aprobado)
   inspeccionCompleta = computed(() => {
     const lista = this.listaInspeccion();
     return (
       lista.length > 0 &&
-      lista.every((i) => i.lote.trim() !== '' && i.fechaVencimiento.trim() !== '')
+      lista.every(
+        (i) =>
+          i.lote.trim() !== '' &&
+          i.fechaFabricacion.trim() !== '' &&
+          i.fechaVencimiento.trim() !== '',
+      )
     );
   });
 
@@ -542,12 +613,12 @@ export class RecepcionMercaderia implements OnInit {
   facturadoForm = signal<Record<string, number | null>>({});
   comprobanteRegistrado = signal<ComprobanteRegistradoDto | null>(null);
   comprobanteValidado = signal<ComprobanteValidadoDto | null>(null);
-  
+
   rucValido = computed(() => /^\d{11}$/.test(this.rucProveedor().trim()));
   serieComprobanteValida = computed(() =>
     /^[A-Za-z][A-Za-z0-9]{3}-\d{1,8}$/.test(this.serieComprobante().trim()),
   );
-  
+
   comprobanteCompleto = computed(() => {
     const items = this.recepcionActual()?.items ?? [];
     return (
@@ -620,6 +691,13 @@ export class RecepcionMercaderia implements OnInit {
   autorizadoPor = signal<string>('');
   ordenEmitida = signal<OrdenIngresoEmitidaDto | null>(null);
 
+  // NUEVO: expediente cerrado o con orden ya emitida => solo consulta
+  soloLectura = computed(
+    () =>
+      this.ordenEmitida() !== null ||
+      (this.recepcionActual()?.estado ?? 'EnProceso') !== 'EnProceso',
+  );
+
   cargarResumenDiscrepancias(): void {
     const id = this.recepcionId();
     if (!id) return;
@@ -654,42 +732,47 @@ export class RecepcionMercaderia implements OnInit {
 
   puedeEmitirOrden = computed(() => {
     const res = this.resumenDiscrepancias();
-    const evidenciaOk = !res?.requiereEvidencia || res.evidenciaRegistrada || this.evidenciaCierre().trim() !== '';
+    const evidenciaOk =
+      !res?.requiereEvidencia || res.evidenciaRegistrada || this.evidenciaCierre().trim() !== '';
+    const almacenValido = this.almacenesDeSucursal().some(
+      (almacen) => almacen.id === this.almacenId(),
+    );
     return (
       this.recepcionId() !== null &&
-      this.ordenEmitida() === null &&
-      this.almacenId() > 0 &&
+      !this.soloLectura() &&
+      almacenValido &&
       this.autorizadoPor().trim().length >= 3 &&
       evidenciaOk
     );
   });
 
+  // NUEVO: PO.02.05.01 se registra siempre antes de emitir (aunque no haya discrepancias)
   emitirOrdenIngreso(): void {
     const id = this.recepcionId();
     if (!id || !this.puedeEmitirOrden() || this.cargando()) return;
     this.cargando.set(true);
     this.errorApi.set(null);
-    const res = this.resumenDiscrepancias();
-    
-    if (res?.hayDiscrepancias && !res.evidenciaRegistrada && this.evidenciaCierre().trim() !== '') {
-      this.recepcionService
-        .registrarDiscrepancias(id, {
-          evidenciaCierre: this.evidenciaCierre().trim(),
-          observaciones: this.observacionesCierre().trim() || null,
-        })
-        .subscribe({
-          next: (act) => {
-            this.resumenDiscrepancias.set(act);
-            this.ejecutarEmisionFinal(id);
-          },
-          error: (err) => {
-            this.cargando.set(false);
-            this.manejarError(err, 'No se pudo registrar la evidencia de discrepancias.');
-          },
-        });
-    } else {
+
+    if (this.resumenDiscrepancias()?.evidenciaRegistrada) {
       this.ejecutarEmisionFinal(id);
+      return;
     }
+
+    this.recepcionService
+      .registrarDiscrepancias(id, {
+        evidenciaCierre: this.evidenciaCierre().trim() || null,
+        observaciones: this.observacionesCierre().trim() || null,
+      })
+      .subscribe({
+        next: (act) => {
+          this.resumenDiscrepancias.set(act);
+          this.ejecutarEmisionFinal(id);
+        },
+        error: (err) => {
+          this.cargando.set(false);
+          this.manejarError(err, 'No se pudo registrar el cierre de discrepancias.');
+        },
+      });
   }
 
   private ejecutarEmisionFinal(id: number): void {
@@ -703,7 +786,6 @@ export class RecepcionMercaderia implements OnInit {
           this.ordenEmitida.set(orden);
           this.cargarBitacora(id);
           this.cargarCatalogosIniciales();
-          this.cargarDashboardKpis(); // Actualiza contadores del CEDI al emitir ingreso
           this.cargando.set(false);
         },
         error: (err) => {
@@ -713,17 +795,44 @@ export class RecepcionMercaderia implements OnInit {
       });
   }
 
+  // NUEVO: los estados que devuelve el backend son Disponible, Bloqueado, Retenido, Rechazado
   claseIngreso(estado: string): string {
     const e = estado.toLowerCase();
-    if (e.includes('parcial')) return 'proceso';
-    if (e.includes('aceptado')) return 'completa';
+    if (e.includes('disponible')) return 'completa';
+    if (e.includes('bloqueado') || e.includes('retenido')) return 'proceso';
     return 'observada';
+  }
+
+  // NUEVO: limpia los resultados de las etapas (se usa al abrir otro expediente y al reiniciar)
+  private limpiarResultados(): void {
+    this.guiaVerificada.set(null);
+    this.descargaResultado.set(null);
+    this.bultos.set(null);
+    this.conteoForm.set({});
+    this.conteoResultado.set(null);
+    this.recontando.set(false);
+    this.temperatura.set(null);
+    this.evidenciaFoto.set('');
+    this.inspeccionResultado.set(null);
+    this.clasificacionResultado.set(null);
+    this.serieComprobante.set('');
+    this.fechaEmision.set(fechaEn(0));
+    this.importeComprobante.set(null);
+    this.comprobanteRegistrado.set(null);
+    this.comprobanteValidado.set(null);
+    this.resumenDiscrepancias.set(null);
+    this.evidenciaCierre.set('');
+    this.observacionesCierre.set('');
+    this.autorizadoPor.set('');
+    this.ordenEmitida.set(null);
   }
 
   reiniciar(): void {
     this.recepcionActual.set(null);
     this.bitacora.set([]);
     this.errorApi.set(null);
+    this.ordenCompra.set('');
+    this.rucProveedor.set('');
     this.placa.set('');
     this.transportista.set('');
     this.rucTransportista.set('');
@@ -733,26 +842,22 @@ export class RecepcionMercaderia implements OnInit {
     this.horaLlegada.set(horaActual());
     this.serieGuia.set('T001');
     this.numeroGuia.set('');
-    this.guiaVerificada.set(null);
-    this.descargaResultado.set(null);
-    this.conteoForm.set({});
-    this.conteoResultado.set(null);
+    this.fechaEmisionGuia.set(fechaEn(0));
     this.inspeccionForm.set({});
-    this.inspeccionResultado.set(null);
-    this.clasificacionResultado.set(null);
-    this.serieComprobante.set('');
-    this.importeComprobante.set(null);
-    this.comprobanteRegistrado.set(null);
-    this.comprobanteValidado.set(null);
-    this.resumenDiscrepancias.set(null);
-    this.evidenciaCierre.set('');
-    this.observacionesCierre.set('');
-    this.autorizadoPor.set('');
-    this.ordenEmitida.set(null);
+    this.facturadoForm.set({});
+    this.limpiarResultados();
     this.irAPaso(1);
   }
 
   private manejarError(err: unknown, fallback: string): void {
+    // NUEVO: mensaje claro cuando la base de datos tarda en despertar (timeout de 30 s)
+    if ((err as { name?: string })?.name === 'TimeoutError') {
+      this.errorApi.set(
+        'El servidor tardó demasiado en responder. Si la base de datos estaba en reposo, espera unos segundos e inténtalo de nuevo.',
+      );
+      return;
+    }
+
     const e = err as {
       error?: {
         mensaje?: string;

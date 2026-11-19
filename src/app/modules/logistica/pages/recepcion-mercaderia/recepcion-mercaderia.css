@@ -783,3 +783,51 @@
     grid-template-columns: 1fr;
   }
 }
+.status-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.status-pill.ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+.status-pill.pending {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+/* Bloqueo por rol: el fieldset no debe verse como caja */
+fieldset.perm {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+/* Responsable de cada actividad en la bitácora */
+.tl-user {
+  display: block;
+  margin-top: 2px;
+  color: var(--navy-mid);
+  font-weight: 600;
+}
+
+/* Pastilla de estado de la guía */
+.status-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.status-pill.ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+.status-pill.pending {
+  background: #fef3c7;
+  color: #b45309;
+}
