@@ -131,3 +131,8 @@ h2 { margin: 0; color: var(--color-identidad02); font-size: 24px; }
 .resumen-origen { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; margin: 18px 0; padding: 14px; border-left: 4px solid var(--color-identidad02); background: #F0EFFA; border-radius: 6px; font-size: 14px; }
 .resumen-origen strong { color: var(--color-identidad02); }
 .form > .nota { margin: 0 0 12px; }
+.panel .linea.total { border-top: 2px solid var(--color-identidad02); margin-top: 8px; padding-top: 12px; font-weight: 700; }
+.acciones-pdf { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.acciones-pdf button { flex: 1 1 130px; }
+.tarjeta { overflow-x: auto; }
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
