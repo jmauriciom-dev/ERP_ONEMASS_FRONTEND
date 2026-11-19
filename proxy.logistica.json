@@ -1,6 +1,7 @@
 {
-  "/api/**": {
-    "target": "https://localhost:7119",
-    "secure": false
+  "/api": {
+    "target": "https://erp-onemass-backend-2026-cjdbfbhmbmdhbmg3.chilecentral-01.azurewebsites.net",
+    "secure": true,
+    "changeOrigin": true
   }
 }
