@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth';
-import { ROLES_MODULO } from './core/config/acceso.config';
+import { ROLES_MODULO, ROL_GENERAL_PRUEBAS } from './core/config/acceso.config';
 import { SOLICITUDES_PERSONALES } from './core/config/solicitudes.config';
 import { SolicitudPedidoService } from './core/services/compras/solicitud-pedido.service';
 import { CatalogosService } from './core/services/compras/catalogos.service';
@@ -46,6 +46,7 @@ export const routes: Routes = [
   {
     path: 'solicitudes-compra',
     canActivate: [authGuard],
+    data: { roles: ['SOLICITANTE_AREA', ROL_GENERAL_PRUEBAS] },
     providers: [
       { provide: SOLICITUDES_PERSONALES, useValue: true },
       SolicitudPedidoService, CatalogosService, CatalogoServicioService,

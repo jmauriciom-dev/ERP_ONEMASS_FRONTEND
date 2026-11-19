@@ -1,6 +1,7 @@
-<div class="titulo"><p class="miga">Compras › Órdenes de compra</p><h2>Generar y emitir orden de compra</h2><p class="bpmn">Selecciona una cotización aprobada, crea el borrador y después emite y registra el envío de la orden.</p></div>
+<div class="titulo"><p class="miga">Compras › Órdenes de compra</p><h2>{{ puedeGestionar() ? 'Generar y emitir orden de compra' : 'Conformidad de servicios' }}</h2><p class="bpmn">{{ puedeGestionar() ? 'Selecciona una cotización aprobada, crea el borrador y después emite y registra el envío de la orden.' : 'Revisa la orden enviada y confirma el servicio recibido.' }}</p></div>
 @if (error()) { <div class="mensaje error arriba">{{ error() }}</div> }
 
+@if (puedeGestionar()) {
 <div class="form">
   <h3>1. Elegir cotización aprobada</h3>
   <p class="nota">Aquí aparecen las solicitudes de cotización aprobadas por el comité. El sistema conserva la referencia a las solicitudes de pedido originales.</p>
@@ -33,8 +34,9 @@
     }
   }
 </div>
+}
 
-<div class="form"><h3>3. Revisar, emitir y registrar envío</h3><label class="campo"><span>Órdenes registradas</span><select [ngModel]="orden()?.ordenCompraId ?? 0" (ngModelChange)="cargar(+$event)"><option [value]="0">Selecciona una orden por su número</option>@for (o of ordenes(); track o.ordenCompraId) { <option [value]="o.ordenCompraId">{{ o.numero }} · {{ o.proveedorRazonSocial }} · {{ o.estado }}</option> }</select></label></div>
+<div class="form"><h3>{{ puedeGestionar() ? '3. Revisar, emitir y registrar envío' : 'Seleccionar orden de servicio' }}</h3><label class="campo"><span>Órdenes registradas</span><select [ngModel]="orden()?.ordenCompraId ?? 0" (ngModelChange)="cargar(+$event)"><option [value]="0">Selecciona una orden por su número</option>@for (o of ordenes(); track o.ordenCompraId) { @if (puedeGestionar() || o.tipoCompra === 'SERVICIO') { <option [value]="o.ordenCompraId">{{ o.numero }} · {{ o.proveedorRazonSocial }} · {{ o.estado }}</option> } }</select></label></div>
 
 @if (orden(); as o) {
   <div class="layout"><div class="apilado"><div class="tarjeta">
@@ -54,11 +56,12 @@
   <aside class="panel"><h3>Resumen</h3>
     <div class="linea"><span>Total</span><strong>{{ o.monedaCodigo }} {{ o.importeTotal | number:'1.2-2' }}</strong></div>
     <button type="button" class="btn-registrar" (click)="imprimir(o)">Imprimir / guardar PDF</button>
-    @if (o.estado === 'BORRADOR') { <p class="nota">Revisa proveedor, cantidades e importes antes de emitir. Una orden emitida ya no se edita como borrador.</p><button type="button" class="btn-registrar" [disabled]="procesando()" (click)="emitir()">Confirmar emisión de OC</button> }
-    @else if (o.estado === 'EMITIDA') { <p class="nota">Registra el envío después de entregar la orden al proveedor. Esta acción guarda el estado y la fecha; no envía un correo automáticamente.</p><button type="button" class="btn-registrar" [disabled]="procesando()" (click)="enviar()">Registrar envío al proveedor</button> }
-    @else if (o.tipoCompra === 'SERVICIO') {
+    @if (o.estado === 'BORRADOR' && puedeGestionar()) { <p class="nota">Revisa proveedor, cantidades e importes antes de emitir. Una orden emitida ya no se edita como borrador.</p><button type="button" class="btn-registrar" [disabled]="procesando()" (click)="emitir()">Confirmar emisión de OC</button> }
+    @else if (o.estado === 'EMITIDA' && puedeGestionar()) { <p class="nota">Registra el envío después de entregar la orden al proveedor. Esta acción guarda el estado y la fecha; no envía un correo automáticamente.</p><button type="button" class="btn-registrar" [disabled]="procesando()" (click)="enviar()">Registrar envío al proveedor</button> }
+    @else if (o.estado === 'ENVIADA' && o.tipoCompra === 'SERVICIO') {
       @if (o.fechaConformidadServicio) { <div class="mensaje exito">Servicio conforme. Pendiente de validación financiera del comprobante.</div> }
-      @else { <label class="campo"><span>Conformidad del servicio</span><textarea rows="3" [ngModel]="observacionConformidad()" (ngModelChange)="observacionConformidad.set($event)"></textarea></label><button type="button" class="btn-registrar" [disabled]="procesando() || observacionConformidad().trim().length < 10" (click)="registrarConformidad()">Registrar conformidad</button> }
-    } @else { <div class="mensaje exito">Orden enviada. Pasa a recepción física.</div> }
+      @else if (puedeConformar()) { <label class="campo"><span>Conformidad del servicio</span><textarea rows="3" [ngModel]="observacionConformidad()" (ngModelChange)="observacionConformidad.set($event)"></textarea></label><button type="button" class="btn-registrar" [disabled]="procesando() || observacionConformidad().trim().length < 10" (click)="registrarConformidad()">Registrar conformidad</button> }
+      @else { <p class="mensaje aviso">Pendiente de conformidad por jefatura.</p> }
+    } @else if (o.estado === 'ENVIADA') { <div class="mensaje exito">Orden enviada. Pasa a recepción física.</div> }
   </aside></div>
 }

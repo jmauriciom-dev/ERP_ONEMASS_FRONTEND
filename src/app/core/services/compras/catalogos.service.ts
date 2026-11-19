@@ -1,9 +1,8 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, isDevMode } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../../config/api.config';
-import { SOLICITUDES_PERSONALES } from '../../config/solicitudes.config';
 import {
   AlmacenCatalogo,
   ConductorCatalogo,
@@ -16,9 +15,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CatalogosService {
   private readonly http = inject(HttpClient);
-  private readonly url = inject(SOLICITUDES_PERSONALES)
-    ? `${isDevMode() ? '/api' : API_CONFIG.baseUrl}/solicitudes-area/catalogos`
-    : `${API_CONFIG.baseUrl}/catalogos`;
+  private readonly url = `${API_CONFIG.baseUrl}/catalogos`;
 
   productos(tipo?: 'MATERIAL' | 'ACTIVO'): Observable<ProductoCatalogo[]> {
     return this.http.get<ProductoCatalogo[]>(`${this.url}/productos`, {

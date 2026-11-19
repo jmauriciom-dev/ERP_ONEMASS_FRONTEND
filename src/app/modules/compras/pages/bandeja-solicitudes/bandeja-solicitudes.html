@@ -7,7 +7,7 @@
     </div>
     <div class="cabecera-acciones">
       <button type="button" class="btn-secundario" [disabled]="cargando()" (click)="cargar()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</button>
-      <a class="btn-primario" [routerLink]="rutaNueva"><i class="bi bi-plus-lg" aria-hidden="true"></i> Solicitud de pedido</a>
+      @if (puedeSolicitar()) { <a class="btn-primario" [routerLink]="rutaNueva"><i class="bi bi-plus-lg" aria-hidden="true"></i> Solicitud de pedido</a> }
     </div>
   </div>
 </div>
@@ -61,14 +61,14 @@
                     }
                   } @else {
                     @switch (f.estado) {
-                      @case ('PENDIENTE_AUTORIZACION') { <a class="accion" routerLink="/compras/solicitudes/autorizacion" [queryParams]="{ id: f.id }">Revisar <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
-                      @case ('RECHAZADA') { <a class="accion" [routerLink]="rutaNueva" [queryParams]="{ corregir: f.id }">Corregir <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
-                      @case ('APROBADA') { <a class="accion" routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: f.id }">Consolidar <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                      @case ('PENDIENTE_AUTORIZACION') { @if (puedeAutorizar()) { <a class="accion" routerLink="/compras/solicitudes/autorizacion" [queryParams]="{ id: f.id }">Revisar <i class="bi bi-arrow-right" aria-hidden="true"></i></a> } }
+                      @case ('RECHAZADA') { @if (puedeSolicitar()) { <a class="accion" [routerLink]="rutaNueva" [queryParams]="{ corregir: f.id }">Corregir <i class="bi bi-arrow-right" aria-hidden="true"></i></a> } }
+                      @case ('APROBADA') { @if (puedeCotizar()) { <a class="accion" routerLink="/compras/cotizaciones/consolidacion" [queryParams]="{ solicitudId: f.id }">Consolidar <i class="bi bi-arrow-right" aria-hidden="true"></i></a> } }
                       @case ('EN_COTIZACION') {
-                        @if (f.solicitudCotizacionId) { <a class="accion" routerLink="/compras/cotizaciones/registro" [queryParams]="{ id: f.solicitudCotizacionId }">Cotización <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                        @if (f.solicitudCotizacionId && puedeCotizar()) { <a class="accion" routerLink="/compras/cotizaciones/registro" [queryParams]="{ id: f.solicitudCotizacionId }">Cotización <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
                       }
                       @default {
-                        @if (f.ordenCompraId) { <a class="accion" routerLink="/compras/ordenes/emision" [queryParams]="{ ordenId: f.ordenCompraId }">Ver orden <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
+                        @if (f.ordenCompraId && (puedeCotizar() || puedeAutorizar())) { <a class="accion" routerLink="/compras/ordenes/emision" [queryParams]="{ ordenId: f.ordenCompraId }">Ver orden <i class="bi bi-arrow-right" aria-hidden="true"></i></a> }
                       }
                     }
                   }
