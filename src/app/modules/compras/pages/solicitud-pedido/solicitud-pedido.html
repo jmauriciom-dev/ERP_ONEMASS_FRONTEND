@@ -16,11 +16,62 @@
     <strong>{{ o.numero }} requiere una corrección</strong>
     <p>Motivo de rechazo de jefatura</p>
     <p>{{ o.motivoRechazo }}</p>
+    <p>
+      Sucursal de la solicitud:
+      @if (o.sucursalId === null) {
+        Sin sucursal histórica
+      } @else {
+        {{ o.sucursalCodigo }} - {{ o.sucursalNombre }} · {{ o.tipoSucursal }}
+      }
+    </p>
+    @if (o.sucursalId === null) {
+      <span>Solicitud histórica sin sucursal. Solo lectura.</span>
+    } @else if (soloLecturaCorreccion()) {
+      <span>Solo consulta: no puedes corregir en la sucursal de esta solicitud.</span>
+    }
     <span>Actualiza los datos y vuelve a enviarla para su revisión.</span>
   </div>
 }
 @if (error()) {
   <div class="mensaje error" role="alert">{{ error() }}</div>
+}
+@if (!corrigiendo()) {
+  <section class="territorial" aria-label="Sucursal solicitante">
+    <div>
+      <span class="territorial-etiqueta">Sucursal solicitante</span>
+      <strong>
+        @if (sucursalActivaValida()) {
+          {{ sucursalActiva()?.codigo }} - {{ sucursalActiva()?.nombre }}
+        } @else {
+          Sin sucursal seleccionada
+        }
+      </strong>
+      @if (sucursalActivaValida()) {
+        <small>{{ sucursalActiva()?.tipoSucursal }}</small>
+      }
+    </div>
+    <span class="territorial-estado" [class.solo-consulta]="estadoTerritorial() !== 'Operación permitida'">
+      {{ estadoTerritorial() }}
+    </span>
+    @if (sucursalActivaValida() && !sucursalActiva()?.puedeOperar) {
+      <p class="territorial-aviso" role="status">
+        La sucursal seleccionada está disponible solo para consulta.
+      </p>
+    }
+    @if (!sucursalActivaValida()) {
+      <p class="territorial-aviso" role="status">
+        Seleccione una sucursal antes de registrar la solicitud.
+      </p>
+    }
+    @if (sucursalCambioDetectado()) {
+      <div class="territorial-cambio" role="alert">
+        <span>La sucursal activa cambió. Revise la solicitud antes de continuar.</span>
+        <button type="button" class="btn-secundario" (click)="adoptarSucursalActiva()">
+          Adoptar sucursal activa
+        </button>
+      </div>
+    }
+  </section>
 }
 @if (enviada(); as s) {
   <div class="mensaje exito" role="status">
@@ -33,7 +84,7 @@
 }
 
 <div class="layout">
-  <fieldset class="form" [disabled]="enviando() || enviada() !== null">
+  <fieldset class="form" [disabled]="enviando() || enviada() !== null || !puedeEditarFormulario()">
     <legend class="solo-lectores">Datos de la solicitud de pedido</legend>
     <section class="seccion">
       <h3>¿Qué necesitas solicitar?</h3>
@@ -62,7 +113,7 @@
       <div class="fila-campos">
         <label class="campo">
           <span>Área solicitante <span class="obligatorio" aria-hidden="true">*</span></span>
-          <select required [ngModel]="area()" (ngModelChange)="area.set($event)">
+          <select required [ngModel]="area()" (ngModelChange)="cambiarArea($event)">
             <option value="">Selecciona tu área</option>
             @for (a of areas; track a) { <option [value]="a">{{ a }}</option> }
           </select>
@@ -74,7 +125,7 @@
       </div>
       <label class="campo observacion">
         <span>Motivo u observaciones <small>Opcional</small></span>
-        <textarea rows="3" maxlength="500" placeholder="Por ejemplo, mantenimiento preventivo del camión PROT-002." [ngModel]="observacion()" (ngModelChange)="observacion.set($event)"></textarea>
+        <textarea rows="3" maxlength="500" placeholder="Por ejemplo, mantenimiento preventivo del camión PROT-002." [ngModel]="observacion()" (ngModelChange)="cambiarObservacion($event)"></textarea>
       </label>
     </section>
 
@@ -89,7 +140,7 @@
       <div class="agregar">
         <label class="campo">
           <span>{{ tipo() === 'SERVICIO' ? 'Servicio del catálogo' : tipo() === 'ACTIVO' ? 'Activo del catálogo' : 'Producto del catálogo' }}</span>
-          <select [ngModel]="itemSel()" (ngModelChange)="itemSel.set($event)">
+          <select [ngModel]="itemSel()" (ngModelChange)="cambiarItem($event)">
             <option value="">{{ cargandoCatalogo() && tipo() !== 'SERVICIO' ? 'Cargando catálogo…' : 'Selecciona un ítem' }}</option>
             @for (c of itemsCatalogo(); track c.valor) { <option [value]="c.valor">{{ c.texto }}</option> }
           </select>
@@ -145,7 +196,17 @@
       @if (!area() || !lineas().length) {
         <p class="ayuda">Para enviar, selecciona tu área y agrega al menos un ítem.</p>
       }
-      <button type="button" class="btn-registrar" [disabled]="!puedeEnviar()" (click)="enviar()">
+      @if (corrigiendo() && soloLecturaCorreccion()) {
+        <p class="territorial-aviso" role="status">
+          {{ original()?.sucursalId === null ? 'Solicitud histórica sin sucursal. Solo lectura.' : mensajeBloqueoEnvio() }}
+        </p>
+      }
+      <button
+        type="button"
+        class="btn-registrar"
+        [disabled]="!puedeEnviar()"
+        [attr.title]="!puedeEnviar() ? mensajeBloqueoEnvio() : null"
+        (click)="enviar()">
         {{ enviando() ? 'Enviando…' : corrigiendo() ? 'Reenviar a autorización' : 'Enviar solicitud' }}
       </button>
       <p class="ayuda">La solicitud quedará pendiente de revisión por jefatura.</p>

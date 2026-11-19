@@ -127,8 +127,13 @@ export const MENU: AppMenu[] = [
               proceso: 'PO.03'
             },
             {
-              nombre: 'Control de Activos Fijos', // NUEVA OPCIÓN AGREGADA
+              nombre: 'Control de Activos Fijos',
               ruta: '/inventarios/activos',
+              proceso: 'PO.03'
+            },
+            {
+              nombre: 'Stock y Reposición',
+              ruta: '/inventarios/reposicion',
               proceso: 'PO.03'
             },
           ],
@@ -464,6 +469,7 @@ export const MENU: AppMenu[] = [
       nombre: 'Modelado predictivo',
       opciones: [
         { nombre: 'Modelos de demanda', ruta: '/planeamiento/modelos', proceso: 'PE.01.02.01' },
+        { nombre: 'Validación y selección', ruta: '/planeamiento/seleccion', proceso: 'PE.01.02.02' },
       ],
     },
   ],

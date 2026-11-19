@@ -26,9 +26,10 @@ h2 { margin: 0; font-size: clamp(25px,3vw,34px); color: #3f347f; letter-spacing:
 .detalle-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 23px; }
 .eyebrow { display: block; font-size: 12px; color: #7e6485; margin-bottom: 5px; }
 .detalle h3 { font-size: 23px; color: #573b7a; margin: 0; }
-.datos { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); background: #faf7fc; border: 1px solid #eee5f5; border-radius: 10px; padding: 16px; gap: 18px; margin: 0 0 22px; }
+.datos { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); background: #faf7fc; border: 1px solid #eee5f5; border-radius: 10px; padding: 16px; gap: 18px; margin: 0 0 22px; }
 .datos dt { font-size: 11px; font-weight: 400; color: #796382; margin-bottom: 6px; }
 .datos dd { margin: 0; font-size: 13px; font-weight: 600; color: #684f79; }
+.datos small { display: block; margin-top: 5px; font-size: 11px; color: #796382; }
 .observacion { border-left: 3px solid #dbc2eb; background: #fcf9fe; padding: 13px 16px; margin-bottom: 22px; font-size: 13px; color: #9a80a2; line-height: 1.7; overflow-wrap: anywhere; }
 .observacion strong { font-size: 12px; color: #85618f; }
 .observacion p { margin: 5px 0 0; white-space: pre-wrap; }

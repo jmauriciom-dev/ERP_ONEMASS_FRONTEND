@@ -14,7 +14,19 @@
 @if (datos(); as d) {
   <section class="resultado" aria-label="Resultado del seguimiento">
     <div class="resultado-cabecera">
-      <div><h3>{{ d.solicitud.numero }}</h3><p>{{ d.solicitud.areaSolicitante }} · {{ d.solicitud.tipo === 'MATERIAL' ? 'Material' : d.solicitud.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</p></div>
+      <div>
+        <h3>{{ d.solicitud.numero }}</h3>
+        <p>{{ d.solicitud.areaSolicitante }} · {{ d.solicitud.tipo === 'MATERIAL' ? 'Material' : d.solicitud.tipo === 'ACTIVO' ? 'Activo fijo' : 'Servicio' }}</p>
+        <p>
+          Sucursal:
+          @if (d.solicitud.sucursalId === null) {
+            Sin sucursal histórica
+          } @else {
+            {{ d.solicitud.sucursalCodigo }} - {{ d.solicitud.sucursalNombre }}
+            @if (d.solicitud.tipoSucursal) { · {{ d.solicitud.tipoSucursal }} }
+          }
+        </p>
+      </div>
       <span class="badge">{{ estado(d.solicitud.estado) }}</span>
     </div>
     <div class="recorrido">

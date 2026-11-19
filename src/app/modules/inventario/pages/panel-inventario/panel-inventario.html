@@ -1,7 +1,7 @@
 <div class="contenedor-erp-mass" (click)="menuToolbarAbierto = null">
 
     <!-- ========================================================================= -->
-    <!-- BANNER HERO CORPORATIVO (ESTILO RECEPCIÓN DE MERCADERÍA - CEDI HUACHO)     -->
+    <!-- BANNER HERO                                                               -->
     <!-- ========================================================================= -->
     <div class="hero-banner-mass">
         <div class="hero-overlay">
@@ -9,17 +9,17 @@
                 <p class="hero-miga">
                     🏠 Inventarios y Logística &gt; Gestión de Inventarios &gt;
                     <span>
-                        {{ tabActivo === 1 ? 'Clasificación y Ubicación' : (tabActivo === 2 ? 'Monitor de Kardex' : (tabActivo === 3 ? 'Auditoría y Mermas' : 'Control de Activos Fijos')) }}
+                        {{ tabActivo === 1 ? 'Ingreso y Ubicación' : (tabActivo === 2 ? 'Kardex Valorizado' : (tabActivo === 3 ? 'Conteo Físico y Mermas' : (tabActivo === 4 ? 'Activos Fijos' : 'Stock y Reposición'))) }}
                     </span>
                 </p>
                 <div class="hero-titulo-fila">
                     <h1>
-                        {{ tabActivo === 1 ? 'Clasificación y Ubicación de Mercadería' : (tabActivo === 2 ? 'Monitor de Kardex Valorizado' : (tabActivo === 3 ? 'Auditoría Física y Control de Mermas' : 'Control Patrimonial y Activos Fijos')) }}
+                        {{ tabActivo === 1 ? 'Registro de Ingreso' : (tabActivo === 2 ? 'Kardex Valorizado' : (tabActivo === 3 ? 'Conteo Físico y Ajustes' : (tabActivo === 4 ? 'Gestión de Activos Fijos' : 'Stock y Reposición'))) }}
                     </h1>
-                    <span class="badge-sede">CEDI HUACHO · PO.03</span>
+                    <span class="badge-sede">CEDI HUACHO</span>
                 </div>
                 <p class="hero-subtitulo">
-                    Registra, valoriza y controla la trazabilidad física y contable del almacén central de <strong>Tiendas Mass</strong> (SUNAT - NIC 2 / NIC 16).
+                    {{ tabActivo === 1 ? 'Asigne sucursal, almacén y zona a las órdenes de compra recibidas.' : (tabActivo === 2 ? 'Consulte el historial de ingresos, salidas y saldos valorizados por producto.' : (tabActivo === 3 ? 'Registre el conteo físico por lote y regularice diferencias o mermas.' : (tabActivo === 4 ? 'Administre el alta, capitalización, traslado y depreciación de activos.' : 'Monitoree el stock por almacén y genere solicitudes de reposición.'))) }}
                 </p>
             </div>
             <div class="hero-acciones">
@@ -31,208 +31,185 @@
     </div>
 
     <!-- ========================================================================= -->
-    <!-- TAB 1: CLASIFICACIÓN Y UBICACIÓN (STOCKUBICACIÓN)                         -->
+    <!-- TAB 1: CLASIFICACIÓN Y UBICACIÓN                                          -->
     <!-- ========================================================================= -->
     <div class="card-modulo-mass" *ngIf="tabActivo === 1">
         <div class="card-header-mass">
-            <span class="titulo-header">Bandeja de Registro de Parte de Ingreso a Almacén y Asignación Física (StockUbicación)</span>
-            <button type="button" class="btn-amarillo-mass" *ngIf="ultimoIngresoRegistrado" (click)="imprimirParteIngresoPDF(ultimoIngresoRegistrado)">
-                🖨️ Imprimir Parte de Ingreso (PDF)
-            </button>
+            <span class="titulo-header">Ingreso y Ubicación de Mercadería</span>
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <button type="button"
+                        class="btn-blanco-header"
+                        (click)="mostrarHistorialOC = !mostrarHistorialOC">
+                    📋 {{ mostrarHistorialOC ? 'Ocultar Historial' : 'Historial (' + ordenesCompraCompletadas.length + ')' }}
+                </button>
+                <button type="button" class="btn-amarillo-mass" *ngIf="ultimoIngresoRegistrado" (click)="imprimirParteIngresoPDF(ultimoIngresoRegistrado)">
+                    🖨️ Imprimir Parte de Ingreso
+                </button>
+            </div>
         </div>
 
         <div class="card-body-mass">
-            <div class="kpis-franja-mass">
-                <div class="kpi-item-mass">
-                    <span>ESTADO DE RECEPCIÓN</span>
-                    <strong>Mercadería Verificada contra OC (Recepción Almacén)</strong>
-                </div>
-                <div class="kpi-item-mass">
-                    <span>ALMACÉN DESTINO</span>
-                    <strong>CEDI / Tienda Local (ALM-MASS01)</strong>
-                </div>
-                <div class="kpi-item-mass">
-                    <span>MÉTODO DE COSTEO</span>
-                    <strong>Costo Promedio Ponderado (SUNAT - NIC 2)</strong>
-                </div>
-            </div>
-
             <form [formGroup]="ubicacionForm" (ngSubmit)="registrarUbicacion()" class="formulario-interno">
 
-                <!-- TRAZABILIDAD AUTOMÁTICA SIN REDIGITAR -->
+                <!-- 1. SELECCIÓN DE DOCUMENTO PENDIENTE -->
                 <div class="caja-trazabilidad-mass">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <label style="margin: 0;">🔗 Jalar Documento Previo Aprobado (Orden de Compra / Recepción Conforme)</label>
-                            <span *ngIf="ordenesCompraFiltradas.length > 0"
-                                  style="background: #DBEAFE; color: #1E40AF; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;">
-                                {{ ordenesCompraFiltradas.length }} ítem(s) pendientes de ubicar
-                            </span>
-                        </div>
-
-                        <div class="toolbar-tabla-mass" style="margin-bottom: 0;">
-                            <div class="toolbar-buscador-box" *ngIf="mostrarBuscadorTab[1]" (click)="$event.stopPropagation()">
-                                <input type="text" [(ngModel)]="busquedaTab1" [ngModelOptions]="{standalone: true}" placeholder="Buscar OC, SKU o producto...">
-                            </div>
-                            <div class="toolbar-iconos-grupo" (click)="$event.stopPropagation()">
-                                <button type="button" class="btn-icono-toolbar" [class.activo]="mostrarBuscadorTab[1]" (click)="toggleBuscadorTab(1)" title="Buscar OC / Producto">
-                                    🔍
-                                </button>
-                                <button type="button" class="btn-icono-toolbar" [class.activo]="menuToolbarAbierto === 'filtros-1'" (click)="toggleMenuToolbar('filtros-1', $event)" title="Filtrar OC pendientes">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
-                                    <span class="badge-filtro-activo" *ngIf="filtroZonaTab1 || busquedaTab1"></span>
-                                </button>
-
-                                <div class="popover-tabla-mass" *ngIf="menuToolbarAbierto === 'filtros-1'">
-                                    <div class="popover-header-mass">
-                                        <span>Filtros</span>
-                                        <button type="button" class="btn-reset-filtro" (click)="resetearFiltrosTab1()">RESTABLECER</button>
-                                    </div>
-                                    <div class="grupo-filtro-popover">
-                                        <label>Condición de Almacenamiento</label>
-                                        <select [(ngModel)]="filtroZonaTab1" [ngModelOptions]="{standalone: true}">
-                                            <option value="">Todos</option>
-                                            <option value="frio">❄️ Cámara de Frío</option>
-                                            <option value="seco">📦 Rack Seco / Góndola</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <label style="margin: 0; font-weight: 700;">Seleccionar Orden de Compra pendiente</label>
+                        <span *ngIf="ordenesCompraFiltradas.length > 0"
+                              style="background: #DBEAFE; color: #1E40AF; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;">
+                            {{ ordenesCompraFiltradas.length }} pendiente(s)
+                        </span>
                     </div>
 
                     <select class="input-mass" (change)="seleccionarOrdenCompraPrevia($event)" style="font-weight: 600;">
-                        <option value="">-- Seleccione una OC / Recepción pendiente ({{ ordenesCompraFiltradas.length }} disponibles) --</option>
+                        <option value="">-- Seleccione una orden pendiente --</option>
                         <option *ngFor="let oc of ordenesCompraFiltradas; let idx = index" [value]="idx">
-                            {{ oc.ordenCompra }} {{ oc.etiquetaItem }}| Guía: {{ oc.guia }} | SKU: {{ oc.sku }} - {{ oc.producto }} ({{ oc.cantidad }} und. a S/ {{ oc.costoUnitario | number:'1.2-2' }})
+                            {{ oc.ordenCompra }} | {{ oc.sku }} - {{ oc.producto }} ({{ oc.cantidad }} und. · S/ {{ oc.costoUnitario | number:'1.2-2' }})
                         </option>
                     </select>
 
-                    <!-- BOTÓN Y REGISTRO HISTÓRICO DE OC COMPLETADAS -->
-                    <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                        <small style="color: #64748B;">
-                            Las órdenes cuyos ítems ya fueron ubicados en el Kardex se retiran automáticamente de este selector.
-                        </small>
-                        <button type="button"
-                                class="btn-actualizar-grilla"
-                                style="padding: 4px 12px; font-size: 12px;"
-                                (click)="mostrarHistorialOC = !mostrarHistorialOC">
-                            📋 {{ mostrarHistorialOC ? 'Ocultar' : 'Ver' }} Registro de OC Completadas ({{ ordenesCompraCompletadas.length }})
-                        </button>
-                    </div>
-
+                    <!-- HISTORIAL DESPLEGABLE (SOLO SI EL USUARIO LO ABRE) -->
                     <div *ngIf="mostrarHistorialOC" style="margin-top: 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden;">
-                        <div style="background: #f1f5f9; padding: 8px 12px; font-size: 12px; font-weight: 700; color: #1e296b; border-bottom: 1px solid #cbd5e1;">
-                            ✅ Registro Histórico de Órdenes de Compra ya Ubicadas en Kardex
-                        </div>
                         <div *ngIf="ordenesCompraCompletadas.length === 0" style="padding: 12px; font-size: 12.5px; color: #64748B; text-align: center;">
-                            Aún no hay órdenes de compra completadas en la base de datos.
+                            No hay ingresos completados aún.
                         </div>
                         <table *ngIf="ordenesCompraCompletadas.length > 0" class="tabla-grilla-mass" style="margin: 0;">
                             <thead>
                                 <tr>
                                     <th>N° OC</th>
-                                    <th>GUÍA</th>
-                                    <th>PRODUCTO (SKU)</th>
-                                    <th class="num">CANT. UBICADA</th>
-                                    <th>FECHA KARDEX</th>
+                                    <th>PRODUCTO</th>
+                                    <th class="num">CANTIDAD</th>
+                                    <th>FECHA</th>
                                     <th>ESTADO</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr *ngFor="let comp of ordenesCompraCompletadas">
                                     <td><strong>{{ comp.ordenCompra }}</strong></td>
-                                    <td>{{ comp.guia }}</td>
                                     <td><strong>{{ comp.sku }}</strong> - {{ comp.producto }}</td>
                                     <td class="num"><strong>{{ comp.cantidad }} und.</strong></td>
                                     <td>{{ comp.fechaIngresoKardex | date:'dd/MM/yyyy' }}</td>
-                                    <td><span class="pill-estado pill-conforme">Completada</span></td>
+                                    <td><span class="pill-estado pill-conforme">Ubicada</span></td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
 
-                <!-- N° ORDEN DE COMPRA Y SKU COMO SELECTORES -->
+                <!-- 2. SUCURSAL Y ALMACÉN DESTINO -->
                 <div class="fila-campos">
                     <div class="campo">
-                        <label>N° Orden de Compra / Guía Referencia <span class="requerido">*</span></label>
-                        <select class="input-mass" formControlName="ordenCompra" (change)="alCambiarOrdenCompra($event)">
-                            <option value="" disabled>-- Seleccione N° Orden de Compra / Guía --</option>
-                            <option *ngFor="let doc of listaOrdenesUnicas" [value]="doc">
-                                {{ doc }}
+                        <label>Sucursal <span class="requerido">*</span></label>
+                        <select class="input-mass" formControlName="sucursalId" (change)="alCambiarSucursalTab1($event)">
+                            <option *ngFor="let suc of sucursalesConAlmacenes" [value]="suc.id">
+                                {{ suc.nombre }}
                             </option>
                         </select>
                     </div>
                     <div class="campo">
-                        <label>Código de Producto (SKU) <span class="requerido">*</span></label>
-                        <select class="input-mass" formControlName="sku" (change)="alCambiarProductoSku($event)">
-                            <option value="" disabled>-- Seleccione un Producto (SKU) --</option>
+                        <label>Almacén Destino <span class="requerido">*</span></label>
+                        <select class="input-mass" formControlName="almacenDestinoId">
+                            <option *ngFor="let alm of almacenesDisponiblesTab1" [ngValue]="alm.id">
+                                {{ alm.nombre }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 3. DOCUMENTO Y PRODUCTO (SOLO LECTURA DESDE OC) -->
+                <div class="fila-campos">
+                    <div class="campo">
+                        <label>Orden de Compra</label>
+                        <input type="text"
+                               class="input-mass"
+                               formControlName="ordenCompra"
+                               readonly
+                               placeholder="Se completa al elegir la orden..."
+                               style="background: #F1F5F9; color: #475569; cursor: not-allowed; font-weight: 600;">
+                    </div>
+                    <div class="campo">
+                        <label>Producto (SKU)</label>
+                        <select class="input-mass"
+                                formControlName="sku"
+                                tabindex="-1"
+                                style="background: #F1F5F9; color: #475569; pointer-events: none; font-weight: 600;">
+                            <option value="">Se completa al elegir la orden...</option>
                             <option *ngFor="let prod of listaProductosSelect" [value]="prod.sku">
-                                {{ prod.sku }} - {{ prod.nombre }} (S/ {{ prod.precioBase | number:'1.2-2' }})
+                                {{ prod.sku }} - {{ prod.nombre }}
                             </option>
                         </select>
                     </div>
                 </div>
 
-                <!-- CANTIDAD Y COSTO UNITARIO -->
+                <!-- 4. CANTIDAD Y COSTO UNITARIO (SOLO LECTURA DESDE OC) -->
                 <div class="fila-campos">
                     <div class="campo">
-                        <label>Cantidad Recibida (Und.) <span class="requerido">*</span></label>
-                        <input type="number" class="input-mass" formControlName="cantidad" placeholder="Ej. 50" min="1" (keypress)="prevenirNegativos($event)">
+                        <label>Cantidad (Und.)</label>
+                        <input type="number"
+                               class="input-mass"
+                               formControlName="cantidad"
+                               readonly
+                               placeholder="0"
+                               style="background: #F1F5F9; color: #475569; cursor: not-allowed; font-weight: 600;">
                     </div>
                     <div class="campo">
-                        <label>Costo Unitario de Compra (S/) <small style="color:#3730A3; font-weight:normal;">(Autocompletado según producto)</small> <span class="requerido">*</span></label>
-                        <input type="number" step="0.01" class="input-mass" formControlName="costoUnitario" placeholder="Se carga al elegir el producto..." min="0.01" style="background: #F8FAFC; font-weight: 600;">
+                        <label>Costo Unitario (S/)</label>
+                        <input type="number"
+                               step="0.01"
+                               class="input-mass"
+                               formControlName="costoUnitario"
+                               readonly
+                               placeholder="0.00"
+                               style="background: #F1F5F9; color: #475569; cursor: not-allowed; font-weight: 600;">
                     </div>
                 </div>
 
-                <!-- NÚMERO DE LOTE Y VENCIMIENTO -->
+                <!-- 5. LOTE Y FECHA DE VENCIMIENTO -->
                 <div class="fila-campos">
                     <div class="campo">
-                        <label>Número de Lote <span class="requerido">*</span></label>
-                        <input type="text" class="input-mass" formControlName="lote" placeholder="Digite el lote del proveedor (Ej. L-202611)" style="text-transform: uppercase;">
+                        <label>N° de Lote <span class="requerido">*</span></label>
+                        <input type="text"
+                               class="input-mass"
+                               formControlName="lote"
+                               placeholder="Ej. L-202611"
+                               style="text-transform: uppercase;">
                     </div>
                     <div class="campo">
                         <label>Fecha de Vencimiento <span class="requerido">*</span></label>
-                        <input type="date" class="input-mass" formControlName="vencimiento">
+                        <input type="date"
+                               class="input-mass"
+                               formControlName="vencimiento">
                     </div>
                 </div>
 
+                <!-- 6. ZONA DE ALMACENAMIENTO -->
                 <div class="campo sub" style="margin-top: 14px;">
-                    <label>¿Requiere cadena de frío? (Condición de Almacenamiento - StockUbicación) <span class="requerido">*</span></label>
+                    <label>Zona de Almacenamiento <span class="requerido">*</span></label>
                     <div class="tipos decision">
                         <button type="button" [class.activo]="ubicacionForm.get('zona')?.value === 'frio'" (click)="ubicacionForm.patchValue({zona: 'frio'})">
                             <span class="icono">❄️</span>
                             <div class="texto">
                                 <strong>Cámara de Frío</strong>
-                                <small>Lácteos, embutidos, congelados</small>
+                                <small>Lácteos y congelados</small>
                             </div>
                         </button>
                         <button type="button" [class.activo]="ubicacionForm.get('zona')?.value === 'seco'" (click)="ubicacionForm.patchValue({zona: 'seco'})">
                             <span class="icono">📦</span>
                             <div class="texto">
-                                <strong>Rack Seco / Góndola</strong>
-                                <small>Abarrotes, limpieza, perecibles secos</small>
+                                <strong>Rack Seco</strong>
+                                <small>Abarrotes y secos</small>
                             </div>
                         </button>
                     </div>
                 </div>
 
-                <div class="mensaje error" *ngIf="mensajeErrorUbicacion">
-                    {{ mensajeErrorUbicacion }}
-                </div>
-                <div class="mensaje exito" *ngIf="mensajeExitoUbicacion">
-                    {{ mensajeExitoUbicacion }}
-                </div>
+                <div class="mensaje error" *ngIf="mensajeErrorUbicacion">{{ mensajeErrorUbicacion }}</div>
+                <div class="mensaje exito" *ngIf="mensajeExitoUbicacion">{{ mensajeExitoUbicacion }}</div>
 
                 <div class="pie-formulario-mass">
                     <button type="submit" class="btn-primario-mass" [disabled]="ubicacionForm.invalid">
-                        + Confirmar Ingreso y Valorizar en Kardex
+                        ✓ Confirmar Ingreso
                     </button>
-                    <span class="hint-bloqueado" *ngIf="ubicacionForm.invalid">
-                        Complete todos los campos obligatorios (*) para habilitar la confirmación.
-                    </span>
                 </div>
             </form>
         </div>
@@ -243,19 +220,19 @@
     <!-- ========================================================================= -->
     <div class="card-modulo-mass" *ngIf="tabActivo === 2">
         <div class="card-header-mass">
-            <span class="titulo-header">Bandeja de Kardex Valorizado (Método Costo Promedio Ponderado - NIC 2)</span>
+            <span class="titulo-header">Movimientos de Kardex</span>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button type="button" class="btn-blanco-header" (click)="cambiarTab(5)">
-                    📦 Stock por Almacén / Reposición
+                    📦 Stock y Reposición
                 </button>
                 <button type="button" class="btn-blanco-header" (click)="imprimirParteIngresoPDF()">
-                    📄 PDF Parte de Ingreso
+                    📄 PDF Ingreso
                 </button>
                 <button type="button" class="btn-blanco-header" (click)="imprimirParteSalidaPDF()">
-                    📄 PDF Vale de Salida
+                    📄 PDF Salida
                 </button>
                 <button type="button" class="btn-amarillo-mass" (click)="imprimirKardexValorizadoPDF()">
-                    🖨️ Exportar Formato 13.1 SUNAT (PDF)
+                    🖨️ Exportar PDF
                 </button>
             </div>
         </div>
@@ -281,7 +258,7 @@
                             (click)="cambiarTab(5); soloStockBajo = true">
                         📦 Ir a Reposición de Stock →
                     </button>
-                </div>
+                </div>  
             </div>
 
             <!-- VENTANA MODAL CORPORATIVA DE ALERTA DE STOCK BAJO -->
@@ -293,7 +270,7 @@
                     <div style="background: linear-gradient(135deg, #1e296b 0%, #b45309 100%); color: #ffffff; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center;">
                         <div>
                             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #fde047; font-weight: 700;">
-                                TIENDAS MASS • CONTROL DE REPOSICIÓN (PO.03)
+                                TIENDAS MASS • ALERTA DE STOCK
                             </div>
                             <h3 style="margin: 4px 0 0; font-size: 16.5px; font-weight: 700;">
                                 🚨 Productos con Stock Crítico / Bajo (&lt;= {{ stockMinimoAlerta }} und.)
@@ -354,13 +331,13 @@
             <!-- Barra de filtro y actualización idéntica a Recepción de Mercadería -->
             <div class="barra-busqueda-mass">
                 <select class="input-busqueda-mass" [(ngModel)]="filtroSkuKardex" (ngModelChange)="paginaActualKardex = 1">
-                    <option value="">🔍 Filtrar por Producto / SKU (Mostrar todos los movimientos del almacén)...</option>
+                    <option value="">🔍 Filtrar por producto...</option>
                     <option *ngFor="let prod of listaProductosSelect" [value]="prod.sku">
                         {{ prod.sku }} - {{ prod.nombre }}
                     </option>
                 </select>
                 <button type="button" class="btn-actualizar-grilla" (click)="cargarKardex()">
-                    🔄 Actualizar Grilla
+                    🔄 Actualizar
                 </button>
             </div>
 
@@ -442,7 +419,7 @@
                     <tbody>
                         <tr *ngIf="cargandoKardex">
                             <td colspan="12" style="text-align: center; padding: 24px; color: #475569; font-weight: 600;">
-                                ⏳ Cargando movimientos de Kardex desde Azure SQL...
+                                ⏳ Cargando movimientos...
                             </td>
                         </tr>
                         <tr *ngFor="let item of kardexPaginado">
@@ -513,8 +490,7 @@
             </div>
 
             <div class="pie-grilla-mass" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 14px;">
-                <span><strong>Regla SUNAT (NIC 2):</strong> El Saldo Final pasa automáticamente como Saldo Inicial del siguiente movimiento.</span>
-
+                
                 <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                     <span style="color: #475569; font-weight: 500;">
                         Mostrando {{ rangoInicioKardex }}–{{ rangoFinKardex }} de {{ kardexFiltrado.length }} movimientos valorizados
@@ -560,16 +536,16 @@
     <!-- ========================================================================= -->
     <div class="card-modulo-mass" *ngIf="tabActivo === 3">
         <div class="card-header-mass">
-            <span class="titulo-header">Bandeja de Conteos Físicos, StockUbicación y Control de Mermas (FEFO)</span>
+            <span class="titulo-header">Conteo Físico y Mermas</span>
             <div style="display: flex; gap: 8px; align-items: center;">
                 <button type="button" class="btn-blanco-header" (click)="autocompletarConteoConforme()">
-                    ✔️ Marcar Todo Conforme
+                    ✔️ Todo Conforme
                 </button>
                 <button type="button" class="btn-blanco-header" (click)="limpiarConteoAuditoria()">
-                    🧹 Limpiar Conteos
+                    🧹 Limpiar
                 </button>
                 <button type="button" class="btn-amarillo-mass" (click)="exportarActaCSV()">
-                    📥 Exportar Acta (CSV)
+                    📥 Exportar CSV
                 </button>
             </div>
         </div>
@@ -595,17 +571,17 @@
             <!-- KPIs de Auditoría (Soporta tanto Faltantes/Mermas como Sobrantes) -->
             <div class="kpis-franja-mass">
                 <div class="kpi-item-mass">
-                    <span>TOTAL LOTES EN UBICACIÓN</span>
+                    <span>LOTES EN STOCK</span>
                     <strong>{{ auditoriaItems.length }} Lotes Auditados</strong>
                 </div>
                 <div class="kpi-item-mass">
-                    <span>LOTES CON DESCUADRE (BAJA / SOBRANTE)</span>
+                    <span>DESCUADRES</span>
                     <strong [style.color]="skusConDiferencia > 0 ? '#DC2626' : (skusConSobrante > 0 ? '#2563EB' : '#16A34A')">
                         {{ skusConDiferencia }} Baja(s) · {{ skusConSobrante }} Sobrante(s)
                     </strong>
                 </div>
                 <div class="kpi-item-mass">
-                    <span>IMPACTO VALORIZADO (COSTO PROMEDIO)</span>
+                    <span>IMPACTO VALORIZADO</span>
                     <strong *ngIf="impactoFinancieroTotal < 0" style="color: #DC2626;">
                         - S/ {{ impactoFinancieroTotal * -1 | number:'1.2-2' }} (Merma)
                     </strong>
@@ -704,7 +680,7 @@
                     <tbody>
                         <tr *ngIf="cargandoKardex">
                             <td colspan="8" style="text-align: center; padding: 24px; color: #475569; font-weight: 600;">
-                                ⏳ Cargando lotes desde Azure SQL...
+                                ⏳ Cargando lotes....
                             </td>
                         </tr>
                         <tr *ngFor="let item of mermasPaginadas"
@@ -770,7 +746,6 @@
 
             <!-- Barra de Paginación de Auditoría y Mermas (10 por página) -->
             <div class="pie-grilla-mass" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 0;">
-                <span><strong>Control FEFO / NIC 2:</strong> Verificación de lotes físicos en estante y vencimientos.</span>
 
                 <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                     <span style="color: #475569; font-weight: 500;">
@@ -811,10 +786,10 @@
 
             <div class="pie-formulario-mass" style="justify-content: flex-end; gap: 10px;">
                 <button class="btn-actualizar-grilla" (click)="imprimirParteSalidaPDF()">
-                    🖨️ Imprimir Último Vale de Salida (PDF)
+                    🖨️ Imprimir Vale de Salida
                 </button>
                 <button class="btn-primario-mass" (click)="validarDiferencias()">
-                    Procesar Conciliación y Ajustar Kardex
+                    Guardar Conteo y Ajustar
                 </button>
             </div>
 
@@ -916,13 +891,13 @@
     <!-- ========================================================================= -->
     <div class="card-modulo-mass" *ngIf="tabActivo === 4">
         <div class="card-header-mass">
-            <span class="titulo-header">Bandeja de Control Patrimonial y Activos Fijos (NIC 16 - Línea Recta)</span>
+            <span class="titulo-header">Activos Fijos</span>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button class="btn-blanco-header" (click)="imprimirReporteActivosFijosPDF()" [disabled]="listaActivosFijos.length === 0">
-                    🖨️ Exportar Formato 7.1 SUNAT (PDF)
+                    🖨️ Exportar PDF
                 </button>
                 <button class="btn-amarillo-mass" (click)="ejecutarDepreciacionMensual()" [disabled]="listaActivosFijos.length === 0">
-                    📉 Ejecutar Depreciación Mensual
+                    📉 Depreciación Mensual
                 </button>
             </div>
         </div>
@@ -950,14 +925,14 @@
 
             <!-- Formulario de Alta de Activo Fijo -->
             <form [formGroup]="activoFijoForm" (ngSubmit)="registrarAltaActivoFijo()" style="background: #F8FAFC; padding: 18px; border-radius: 8px; border: 1px solid #E2E8F0; margin-bottom: 24px;">
-                <h4 style="margin-top: 0; margin-bottom: 12px; color: #2E2A72; font-size: 15px;">➕ Alta de Ficha de Activo Fijo (Desde Compra / Recepción Capitalizable)</h4>
+                <h4 style="margin-top: 0; margin-bottom: 12px; color: #2E2A72; font-size: 15px;">➕ Registrar Activo Fijo</h4>
 
                 <div class="caja-trazabilidad-mass">
-                    <label>🔗 Jalar Compra de Activo Fijo Recibida (Conformidad de Recepción / Orden de Compra)</label>
+                    <label>Compra de activo fijo pendiente</label>
                     <select class="input-mass" (change)="seleccionarRecepcionCapitalizable($event)" style="font-weight: 600;">
-                        <option value="">-- Seleccione una Recepción / OC de Activo Fijo de la BD para autocompletar --</option>
+                        <option value="">-- Seleccione una compra pendiente --</option>
                         <option *ngFor="let cand of recepcionesCandidatasActivo; let idx = index" [value]="idx">
-                            {{ cand.documentoOrigen }} | {{ cand.nombre }} - Marca: {{ cand.marca }} (Valor: S/ {{ cand.valorAdquisicion | number:'1.2-2' }})
+                            {{ cand.documentoOrigen }} | {{ cand.nombre }} (S/ {{ cand.valorAdquisicion | number:'1.2-2' }})
                         </option>
                     </select>
                 </div>
@@ -1029,7 +1004,7 @@
 
                 <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
                     <button type="submit" class="btn-primario-mass" [disabled]="activoFijoForm.invalid">
-                        + Registrar Ficha de Activo Fijo
+                            Registrar Activo Fijo.
                     </button>
                     <div style="display: flex; gap: 8px; align-items: center;">
                         <button
@@ -1043,7 +1018,7 @@
                         </button>
 
                         <button type="button" class="btn-actualizar-grilla" (click)="cargarActivosFijos()">
-                            🔄 Actualizar Grilla
+                            🔄 Actualizar
                         </button>
                     </div>
                 </div>
@@ -1208,7 +1183,6 @@
 
             <!-- Barra de Paginación de Activos Fijos (Máximo 5 por página) -->
             <div class="pie-grilla-mass" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 14px;">
-                <span><strong>Normativa SUNAT (NIC 16 - Formato 7.1):</strong> Depreciación lineal mensual sobre activos capitalizados.</span>
 
                 <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                     <span style="color: #475569; font-weight: 500;">
@@ -1244,6 +1218,150 @@
                             Siguiente »
                         </button>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 5: STOCK POR ALMACÉN Y SOLICITUD DE REPOSICIÓN                        -->
+    <!-- ========================================================================= -->
+    <div class="card-modulo-mass" *ngIf="tabActivo === 5">
+        <div class="card-header-mass">
+            <span class="titulo-header">Stock por Almacén y Reposición</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-blanco-header" (click)="cambiarTab(2)">
+                    ← Volver a Kardex
+                </button>
+                <button type="button" class="btn-amarillo-mass" (click)="cargarKardex()">
+                    🔄 Actualizar
+                </button>
+            </div>
+        </div>
+
+        <div class="card-body-mass">
+            <div class="kpis-franja-mass">
+                <div class="kpi-item-mass">
+                    <span>PRODUCTOS</span>
+                    <strong>{{ stockPorProductoYAlmacen.length }}</strong>
+                </div>
+                <div class="kpi-item-mass">
+                    <span>STOCK BAJO</span>
+                    <strong [style.color]="productosStockBajo.length > 0 ? '#DC2626' : '#16A34A'">
+                        {{ productosStockBajo.length }}
+                    </strong>
+                </div>
+                <div class="kpi-item-mass">
+                    <span>SELECCIONADOS</span>
+                    <strong style="color: #1e296b;">{{ itemsSeleccionadosReposicion.length }}</strong>
+                </div>
+            </div>
+
+            <!-- Barra de filtros -->
+            <div class="barra-busqueda-mass" style="align-items: center; flex-wrap: wrap; gap: 10px;">
+                <input type="text"
+                        class="input-busqueda-mass"
+                        [(ngModel)]="busquedaStockAlmacen"
+                        placeholder="🔍 Buscar por SKU, producto o almacén...">
+
+                <select class="input-mass" style="width: auto; min-width: 180px;" [(ngModel)]="filtroAlmacenStock">
+                    <option value="">Todos los almacenes</option>
+                    <option *ngFor="let alm of almacenesDisponiblesStock" [value]="alm">{{ alm }}</option>
+                </select>
+
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #1e296b; cursor: pointer; white-space: nowrap;">
+                    <input type="checkbox" [(ngModel)]="soloStockBajo">
+                    Solo stock bajo
+                </label>
+
+                <button type="button" class="btn-actualizar-grilla" (click)="seleccionarTodosStockBajo()">
+                    ☑️ Seleccionar todos los críticos
+                </button>
+            </div>
+
+            <!-- Grilla de Stock por Producto y Almacén -->
+            <div class="tabla-con-scroll">
+                <table class="tabla-grilla-mass">
+                    <thead>
+                        <tr>
+                            <th style="width: 45px; text-align: center;">SEL.</th>
+                            <th>ALMACÉN</th>
+                            <th>SKU</th>
+                            <th>PRODUCTO</th>
+                            <th class="num">STOCK ACTUAL</th>
+                            <th class="num">COSTO PROM. (S/)</th>
+                            <th>ESTADO</th>
+                            <th class="num" style="width: 140px;">CANT. A PEDIR</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let item of stockAlmacenFiltrado">
+                            <td style="text-align: center;">
+                                <input type="checkbox"
+                                        [checked]="estaSeleccionadoReposicion(item.clave)"
+                                        (change)="toggleSeleccionReposicion(item, $any($event.target).checked)">
+                            </td>
+                            <td><strong>{{ item.almacen }}</strong></td>
+                            <td><strong>{{ item.sku }}</strong></td>
+                            <td>{{ item.descripcion }}</td>
+                            <td class="num">
+                                <strong [style.color]="item.estado === 'AGOTADO' ? '#DC2626' : (item.estado === 'BAJO' ? '#D97706' : '#16A34A')">
+                                    {{ item.stockActual }} und.
+                                </strong>
+                            </td>
+                            <td class="num">S/ {{ item.costoPromedio | number:'1.2-2' }}</td>
+                            <td>
+                                <span class="pill-estado"
+                                        [ngClass]="item.estado === 'AGOTADO' ? 'pill-peligro' : (item.estado === 'BAJO' ? 'pill-proceso' : 'pill-conforme')">
+                                    {{ item.estado === 'AGOTADO' ? 'Agotado' : (item.estado === 'BAJO' ? 'Stock Bajo' : 'Óptimo') }}
+                                </span>
+                            </td>
+                            <td class="num">
+                                <input type="number"
+                                        class="input-mass"
+                                        style="padding: 5px 8px; text-align: right;"
+                                        [value]="obtenerCantidadReposicion(item)"
+                                        (input)="actualizarCantidadReposicion(item, $any($event.target).value)"
+                                        min="1"
+                                        (keypress)="prevenirNegativos($event)">
+                            </td>
+                        </tr>
+                        <tr *ngIf="stockAlmacenFiltrado.length === 0">
+                            <td colspan="8" style="text-align: center; padding: 20px; color: #64748B;">
+                                No se encontraron productos con los filtros seleccionados.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Panel de envío de Solicitud de Reposición -->
+            <div style="margin-top: 18px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 16px;">
+                <div class="fila-campos">
+                    <div class="campo">
+                        <label>Código de Tienda Destino</label>
+                        <input type="number" class="input-mass" [(ngModel)]="tiendaDestinoId" min="1" (keypress)="prevenirNegativos($event)">
+                    </div>
+                    <div class="campo">
+                        <label>Observaciones</label>
+                        <input type="text" class="input-mass" [(ngModel)]="observacionReposicion" placeholder="Ej. Reposición por alerta de stock bajo en tienda...">
+                    </div>
+                </div>
+
+                <div class="mensaje error" *ngIf="mensajeErrorReposicion" style="margin-top: 10px;">
+                    {{ mensajeErrorReposicion }}
+                </div>
+                <div class="mensaje exito" *ngIf="mensajeExitoReposicion" style="margin-top: 10px;">
+                    {{ mensajeExitoReposicion }}
+                </div>
+
+                <div class="pie-formulario-mass" style="justify-content: flex-end; margin-top: 12px;">
+                    <button type="button"
+                            class="btn-primario-mass"
+                            [disabled]="enviandoReposicion || itemsSeleccionadosReposicion.length === 0"
+                            (click)="enviarSolicitudReposicion()">
+                        {{ enviandoReposicion ? 'Enviando solicitud...' : '📦 Registrar Solicitud de Reposición (' + itemsSeleccionadosReposicion.length + ')' }}
+                    </button>
                 </div>
             </div>
         </div>

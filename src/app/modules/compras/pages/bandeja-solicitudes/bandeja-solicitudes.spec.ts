@@ -1,26 +1,59 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { BandejaSolicitudes } from './bandeja-solicitudes';
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
 import { SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
+import { AuthService } from '../../../../core/services/auth';
+import { SucursalAutorizadaDto } from '../../../../core/models/seguridad/sucursal-contexto';
+import { signal } from '@angular/core';
 
 describe('Bandeja de solicitudes', () => {
   let component: BandejaSolicitudes;
+  let fixture: ComponentFixture<BandejaSolicitudes>;
+  let roles: string[];
+  const sucursales = signal<SucursalAutorizadaDto[]>([]);
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
+  beforeEach(async () => {
+    roles = ['SOLICITANTE_AREA'];
+    sucursales.set([
+      {
+        sucursalId: 1,
+        codigo: 'CEDI-CENTRAL',
+        nombre: 'CEDI Central OneMASS',
+        tipoSucursal: 'CEDI',
+        esPrincipal: true,
+        puedeConsultar: true,
+        puedeOperar: true,
+      },
+    ]);
+    await TestBed.configureTestingModule({
       imports: [BandejaSolicitudes],
-      providers: [provideRouter([]), { provide: SolicitudPedidoService, useValue: { listar: () => of([]) } }],
-    });
-    component = TestBed.runInInjectionContext(() => new BandejaSolicitudes());
+      providers: [
+        provideRouter([]),
+        { provide: SolicitudPedidoService, useValue: { listar: () => of([]) } },
+        {
+          provide: AuthService,
+          useValue: {
+            tieneRol: (...permitidos: string[]) => permitidos.some(rol => roles.includes(rol)),
+            sucursales: () => sucursales(),
+          },
+        },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(BandejaSolicitudes);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
     component.solicitudes.set(Array.from({ length: 17 }, (_, i): SolicitudPedidoLista => ({
       id: i + 1, numero: 'SP-2026-' + String(i + 1).padStart(4, '0'),
+      sucursalId: 1, sucursalCodigo: 'CEDI-CENTRAL',
+      sucursalNombre: 'CEDI Central OneMASS', tipoSucursal: 'CEDI',
       areaSolicitante: i === 0 ? 'Almacén CEDI' : 'Transporte', tipo: 'MATERIAL',
       fechaSolicitud: '2026-11-18', cantidadItems: 2,
       estado: i === 0 ? 'RECHAZADA' : 'PENDIENTE_AUTORIZACION',
       solicitudCotizacionId: null, ordenCompraId: null,
     })));
+    fixture.detectChanges();
   });
 
   it('pagina los registros y conserva el último registro', () => {
@@ -48,5 +81,43 @@ describe('Bandeja de solicitudes', () => {
     component.buscar('almacen');
     expect(component.filas().map(s => s.id)).toEqual([1]);
     expect(component.cantidad('RECHAZADA')).toBe(1);
+  });
+
+  it('muestra la sucursal y conserva las solicitudes históricas sin sucursal', () => {
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'CEDI-CENTRAL - CEDI Central OneMASS',
+    );
+    component.solicitudes.update(datos => [
+      { ...datos[0], sucursalId: null, sucursalCodigo: null, sucursalNombre: null, tipoSucursal: null },
+    ]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin sucursal histórica');
+  });
+
+  it('mantiene visible una solicitud de solo consulta y bloquea la corrección sin operación', () => {
+    sucursales.set([
+      {
+        sucursalId: 2,
+        codigo: 'TDA-02',
+        nombre: 'Tienda 2',
+        tipoSucursal: 'TIENDA',
+        esPrincipal: false,
+        puedeConsultar: true,
+        puedeOperar: false,
+      },
+    ]);
+    component.solicitudes.update(datos => [{ ...datos[0], sucursalId: 2, sucursalCodigo: 'TDA-02' }]);
+    fixture.detectChanges();
+
+    expect(component.filas().map(s => s.id)).toContain(1);
+    expect(component.puedeCorregirSolicitud(component.filas()[0])).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Solo consulta');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.accion')).toBeNull();
+  });
+
+  it('permite la corrección cuando coinciden rol funcional y PuedeOperar de la sucursal', () => {
+    expect(component.puedeCorregirSolicitud(component.solicitudes()[0])).toBe(true);
+    roles = ['ANALISTA_COMPRAS'];
+    expect(component.puedeCorregirSolicitud(component.solicitudes()[0])).toBe(false);
   });
 });
