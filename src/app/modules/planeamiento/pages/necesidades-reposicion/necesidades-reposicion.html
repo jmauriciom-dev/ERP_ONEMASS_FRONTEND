@@ -1,0 +1,197 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      <h2>Necesidades de reposición</h2>
+      <p>PE.01.04.01 · Cálculo de necesidades netas de reposición</p>
+    </div>
+
+    <div class="selector-dataset">
+      <label for="selectorCiclo">Ciclo</label>
+      <select
+        id="selectorCiclo"
+        [disabled]="cargando()"
+        (change)="alSeleccionarCiclo($any($event.target).value)">
+        <option value="0">Seleccione un ciclo</option>
+        @for (c of ciclos(); track c.id) {
+          <option [value]="c.id">{{ c.codigo }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando ciclos desde el servidor...</div>
+  } @else if (!cicloId()) {
+    @if (errorMensaje()) {
+      <div class="estado-error">{{ errorMensaje() }}</div>
+    } @else {
+      <div class="estado-mensaje">Seleccione un ciclo para ver o calcular sus necesidades de reposición.</div>
+    }
+  } @else {
+    @if (errorMensaje()) {
+      <div class="estado-error">{{ errorMensaje() }}</div>
+    }
+    @if (mensajeExito()) {
+      <div class="estado-mensaje">{{ mensajeExito() }}</div>
+    }
+
+    <!-- Parámetros del cálculo -->
+    <form [formGroup]="parametrosForm" (ngSubmit)="calcular()">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="horizonteDias">Horizonte (días)</label>
+          <input id="horizonteDias" type="number" min="1" max="90" formControlName="horizonteDias" />
+        </div>
+
+        <div class="form-group">
+          <label>
+            <input type="checkbox" formControlName="incluirOrdenesCompra" />
+            Incluir órdenes de compra pendientes en el tránsito
+          </label>
+        </div>
+      </div>
+
+      <div class="barra-herramientas">
+        <button type="submit" class="btn-primario" [disabled]="calculando()">
+          {{ calculando() ? 'Calculando...' : 'Calcular necesidades' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Resumen -->
+    @if (resumen(); as r) {
+      @if (r.totalFilas > 0) {
+        <div class="tarjetas-resumen">
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.totalFilas | number }}</span>
+            <span class="etiqueta">SKU × almacén calculados</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.requierenReposicion | number }}</span>
+            <span class="etiqueta">Requieren reposición</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.necesidadNetaTotal | number: '1.0-0' }}</span>
+            <span class="etiqueta">Necesidad neta total (unidades)</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor">{{ r.horizonteDias }} días</span>
+            <span class="etiqueta">Horizonte</span>
+          </div>
+          <div class="tarjeta-resumen">
+            <span class="valor valor-texto">
+              Política v{{ r.politicaVersion }}
+              @if (r.fechaCalculo) {
+                · {{ r.fechaCalculo | date: 'dd/MM/yyyy HH:mm' }}
+              }
+            </span>
+            <span class="etiqueta">Base del cálculo</span>
+          </div>
+        </div>
+      }
+    }
+
+    <!-- Filtros -->
+    <div class="barra-herramientas">
+      <div class="selector-dataset">
+        <label for="filtroAlmacen">Almacén</label>
+        <select id="filtroAlmacen" (change)="alFiltrarAlmacen($any($event.target).value)">
+          <option value="0">Todos</option>
+          @for (a of almacenes(); track a.id) {
+            <option [value]="a.id">{{ a.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="selector-dataset">
+        <label for="filtroClase">Clase</label>
+        <select id="filtroClase" (change)="alFiltrarClase($any($event.target).value)">
+          <option value="0">Todas</option>
+          <option value="1">A</option>
+          <option value="2">B</option>
+          <option value="3">C</option>
+        </select>
+      </div>
+
+      <label>
+        <input
+          type="checkbox"
+          [checked]="soloRequiere()"
+          (change)="alCambiarSoloRequiere($any($event.target).checked)" />
+        Solo los que requieren reposición
+      </label>
+    </div>
+
+    <!-- Tabla -->
+    @if (pagina(); as p) {
+      <div class="tabla-contenedor">
+        <table class="tabla-erp">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Producto</th>
+              <th>Almacén</th>
+              <th class="texto-centro">Clase</th>
+              <th class="texto-derecha">Demanda horizonte</th>
+              <th class="texto-derecha">Disponible</th>
+              <th class="texto-derecha">En tránsito</th>
+              <th class="texto-derecha">Proyectado</th>
+              <th class="texto-derecha">Mínimo</th>
+              <th class="texto-derecha">Necesidad neta</th>
+              <th class="texto-centro">Reposición</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of p.items; track f.id) {
+              <tr>
+                <td>{{ f.productoSku }}</td>
+                <td>{{ f.producto }}</td>
+                <td>{{ f.almacen }}</td>
+                <td class="texto-centro">
+                  <span [class]="claseBadge(f.claseId)">{{ f.clase }}</span>
+                </td>
+                <td class="texto-derecha">{{ f.demandaHorizonte | number: '1.0-3' }}</td>
+                <td class="texto-derecha">{{ f.stockDisponible | number: '1.0-3' }}</td>
+                <td class="texto-derecha">{{ f.stockEnTransito | number: '1.0-3' }}</td>
+                <td class="texto-derecha">{{ f.stockProyectado | number: '1.0-3' }}</td>
+                <td class="texto-derecha">{{ f.stockMinimo | number }}</td>
+                <td class="texto-derecha">{{ f.necesidadNeta | number: '1.0-3' }}</td>
+                <td class="texto-centro">
+                  <span [class]="f.requiereReposicion ? 'badge-inactivo' : 'badge-activo'">
+                    {{ f.requiereReposicion ? 'Reponer' : 'OK' }}
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="11" class="sin-datos">
+                  No hay necesidades para este ciclo. Use «Calcular necesidades».
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="paginacion">
+        <button
+          type="button"
+          class="btn-secundario"
+          [disabled]="p.pagina <= 1 || cargandoDatos()"
+          (click)="cargarPagina(p.pagina - 1)">
+          Anterior
+        </button>
+        <span>Página {{ p.pagina }} de {{ totalPaginas(p) }} · {{ p.total | number }} registros</span>
+        <button
+          type="button"
+          class="btn-secundario"
+          [disabled]="p.pagina >= totalPaginas(p) || cargandoDatos()"
+          (click)="cargarPagina(p.pagina + 1)">
+          Siguiente
+        </button>
+      </div>
+    } @else if (cargandoDatos()) {
+      <div class="estado-mensaje">Cargando necesidades desde el servidor...</div>
+    }
+  }
+</div>

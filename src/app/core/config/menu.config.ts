@@ -463,6 +463,12 @@ export const MENU: AppMenu[] = [
         { nombre: 'Política de stock', ruta: '/planeamiento/politicas-stock', proceso: 'PE.01.03.02' },
       ],
     },
+    {
+      nombre: 'Reabastecimiento y compras',
+      opciones: [
+        { nombre: 'Necesidades de reposición', ruta: '/planeamiento/necesidades-reposicion', proceso: 'PE.01.04.01' },
+      ],
+    },
   ],
 },
 ];

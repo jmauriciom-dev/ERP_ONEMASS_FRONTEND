@@ -58,4 +58,12 @@ export const PLANEAMIENTO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/politicas-stock/politicas-stock').then((m) => m.PoliticasStock),
   },
+    // PE.01.04.01 - Necesidades netas de reposición
+  {
+    path: 'necesidades-reposicion',
+    loadComponent: () =>
+      import('./pages/necesidades-reposicion/necesidades-reposicion').then(
+        (m) => m.NecesidadesReposicion,
+      ),
+  },
 ];
