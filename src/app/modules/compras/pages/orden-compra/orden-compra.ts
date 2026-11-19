@@ -7,7 +7,7 @@ import { CotizacionService, SaldoOrden } from '../../../../core/services/compras
 import { OrdenCompraService } from '../../../../core/services/compras/orden-compra.service';
 import { SolicitudCotizacion, SolicitudCotizacionLista } from '../../../../core/models/compras/cotizacion';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
-import { abrirDocumentoCompras, imprimirOrdenCompra } from '../../../../core/utils/imprimir-compras';
+import { descargarOrdenCompraPdf, verOrdenCompraPdf } from '../../../../core/utils/orden-compra-pdf';
 import { AuthService } from '../../../../core/services/auth';
 import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 
@@ -45,9 +45,28 @@ export class OrdenCompra implements OnInit {
   get requiereTipoCambio() { return !!this.proveedorGanador && this.proveedorGanador.monedaCodigo !== 'PEN'; }
   recargar() { this.api.listar().subscribe({ next: x => this.ordenes.set(this.puedeGestionar() ? x : x.filter(o => o.tipoCompra === 'SERVICIO')), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las órdenes.')) }); }
   cargar(id: number) { this.orden.set(null); if (!id) return; this.api.obtener(id).subscribe({ next: x => this.orden.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudo cargar la orden.')) }); }
-  generar() { const id = this.cotizacionId(), condicion = this.condicionId(), saldo = this.saldo(); if (!id || !condicion || !saldo || !this.proveedorGanador || (this.requiereTipoCambio && this.tipoCambio() <= 0)) return; const lineas = saldo.lineas.filter(l => Number(this.cantidades[l.solicitudCotizacionItemId]) > 0).map(l => ({ solicitudCotizacionItemId: l.solicitudCotizacionItemId, cantidad: Number(this.cantidades[l.solicitudCotizacionItemId]) })); if (!lineas.length || lineas.some(l => l.cantidad > (saldo.lineas.find(x => x.solicitudCotizacionItemId === l.solicitudCotizacionItemId)?.cantidadPendiente ?? 0))) { this.error.set('Indica cantidades positivas que no superen el saldo pendiente.'); return; } this.procesando.set(true); this.cotizaciones.generarOrden(id, condicion, this.requiereTipoCambio ? this.tipoCambio() : undefined, lineas).subscribe({ next: x => { this.orden.set(x); this.recargar(); this.consultarSaldo(); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo generar la orden.')); this.procesando.set(false); } }); }
+  generar() {
+    const id = this.cotizacionId(), condicion = this.condicionId(), saldo = this.saldo();
+    if (!id || !condicion || !saldo || !this.proveedorGanador || (this.requiereTipoCambio && this.tipoCambio() <= 0)) return;
+    const lineas = saldo.lineas.filter(l => Number(this.cantidades[l.solicitudCotizacionItemId]) > 0)
+      .map(l => ({ solicitudCotizacionItemId: l.solicitudCotizacionItemId, cantidad: Number(this.cantidades[l.solicitudCotizacionItemId]) }));
+    if (!lineas.length || lineas.some(l => {
+      const origen = saldo.lineas.find(x => x.solicitudCotizacionItemId === l.solicitudCotizacionItemId)!;
+      return !Number.isFinite(l.cantidad) || l.cantidad > origen.cantidadPendiente ||
+        (origen.unidad.toUpperCase() === 'UND' && !Number.isInteger(l.cantidad));
+    })) {
+      this.error.set('Indica cantidades válidas sin superar el saldo. Para unidades (UND), usa números enteros.');
+      return;
+    }
+    this.procesando.set(true);
+    this.cotizaciones.generarOrden(id, condicion, this.requiereTipoCambio ? this.tipoCambio() : undefined, lineas).subscribe({
+      next: x => { this.orden.set(x); this.recargar(); this.consultarSaldo(); this.procesando.set(false); },
+      error: e => { this.error.set(mensajeDeError(e, 'No se pudo generar la orden.')); this.procesando.set(false); },
+    });
+  }
   emitir() { const id = this.orden()?.ordenCompraId; if (!id) return; this.procesando.set(true); this.api.emitir(id).subscribe({ next: x => { this.orden.set(x); this.recargar(); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo emitir la orden.')); this.procesando.set(false); } }); }
   enviar() { const id = this.orden()?.ordenCompraId; if (!id) return; this.procesando.set(true); this.api.enviar(id).subscribe({ next: x => { this.orden.set(x); this.recargar(); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo enviar la orden.')); this.procesando.set(false); } }); }
-  imprimir(o: OrdenCompraModelo) { const ventana = abrirDocumentoCompras(); if (!ventana) { this.error.set('Permite las ventanas emergentes para imprimir la orden.'); return; } imprimirOrdenCompra(o, ventana); }
+  verPdf(o: OrdenCompraModelo) { void verOrdenCompraPdf(o, window.open('', '_blank')).catch(e => this.error.set(e instanceof Error ? e.message : 'No se pudo abrir el PDF.')); }
+  descargarPdf(o: OrdenCompraModelo) { void descargarOrdenCompraPdf(o).catch(e => this.error.set(e instanceof Error ? e.message : 'No se pudo descargar el PDF.')); }
   registrarConformidad() { const o = this.orden(), observacion = this.observacionConformidad().trim(); if (!o || observacion.length < 10) return; this.procesando.set(true); this.api.registrarConformidad(o.ordenCompraId, observacion).subscribe({ next: x => { this.orden.set(x); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo registrar la conformidad.')); this.procesando.set(false); } }); }
 }

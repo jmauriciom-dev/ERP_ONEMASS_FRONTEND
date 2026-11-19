@@ -17,14 +17,14 @@
       <div class="resumen-origen"><strong>{{ c.numero }} · {{ s.tipoCompra }}</strong><span>Solicitudes de pedido: {{ c.solicitudes.join(', ') }}</span><span>Proveedor aprobado: {{ proveedorGanador?.proveedorRazonSocial || 'Pendiente de selección' }}</span></div>
     }
     <h3>2. Definir cantidades y pago</h3>
-    <p class="nota">El saldo pendiente se carga automáticamente. Puedes reducir la cantidad de una línea para generar una compra parcial.</p>
+    <p class="nota">El saldo pendiente se carga automáticamente. Puedes reducir la cantidad para una compra parcial; las unidades (UND) se compran enteras.</p>
     <table class="tabla"><thead><tr><th>Ítem</th><th>Solicitado</th><th>Pendiente</th><th>Comprar ahora</th></tr></thead><tbody>
       @for (l of s.lineas; track l.solicitudCotizacionItemId) {
-        <tr><td>{{ l.descripcion }}</td><td>{{ l.cantidadTotal }} {{ l.unidad }}</td><td>{{ l.cantidadPendiente }}</td>
-          <td><input type="number" min="0" [max]="l.cantidadPendiente" [ngModel]="cantidades[l.solicitudCotizacionItemId]" (ngModelChange)="cantidades[l.solicitudCotizacionItemId] = +$event" /></td></tr>
+        <tr><td>{{ l.descripcion }}</td><td>{{ l.cantidadTotal | number:'1.0-2' }} {{ l.unidad }}</td><td>{{ l.cantidadPendiente | number:'1.0-2' }}</td>
+          <td><input type="number" min="0" [max]="l.cantidadPendiente" [step]="l.unidad.toUpperCase() === 'UND' ? 1 : 0.01" [ngModel]="cantidades[l.solicitudCotizacionItemId]" (ngModelChange)="cantidades[l.solicitudCotizacionItemId] = +$event" /></td></tr>
       }
     </tbody></table>
-    @if (sinSaldo()) { <p class="mensaje exito">Todos los ítems ya tienen orden de compra. Selecciona una orden registrada para consultarla.</p> }
+    @if (sinSaldo()) { <p class="mensaje exito">No queda cantidad pendiente para una nueva OC. Lo comprado se conserva en la orden creada y se puede consultar abajo.</p> }
     @else {
       <div class="acciones">
         <label class="campo">Condición de pago <select [ngModel]="condicionId()" (ngModelChange)="condicionId.set(+$event)"><option [ngValue]="null">Selecciona una condición</option>@for (c of condiciones(); track c.condicionPagoId) { <option [ngValue]="c.condicionPagoId">{{ c.nombre }}</option> }</select></label>
@@ -49,19 +49,22 @@
       <div><span>Solicitud de cotización</span><strong>{{ o.solicitudCotizacionNumero || '—' }}</strong></div>
       <div><span>Solicitudes de pedido</span><strong>{{ o.solicitudesPedido?.join(', ') || '—' }}</strong></div>
     </div>
-    <table class="tabla"><thead><tr><th>Ítem</th><th>Cantidad</th><th>Precio</th><th>Importe</th></tr></thead><tbody>
-      @for (d of o.detalles; track d.ordenCompraDetalleId) { <tr><td>{{ d.productoNombre }}</td><td>{{ d.cantidadOrdenada }}</td><td>{{ d.precioUnitario | number:'1.2-2' }}</td><td>{{ d.importeTotal | number:'1.2-2' }}</td></tr> }
+    <table class="tabla"><thead><tr><th>Ítem</th><th>Cantidad</th><th>Precio unitario sin IGV</th><th>Base</th><th>IGV</th><th>Total con IGV</th></tr></thead><tbody>
+      @for (d of o.detalles; track d.ordenCompraDetalleId) { <tr><td>{{ d.productoNombre }}</td><td>{{ d.cantidadOrdenada | number:'1.0-2' }}</td><td>{{ d.precioUnitario | number:'1.2-2' }}</td><td>{{ d.subtotal | number:'1.2-2' }}</td><td>{{ d.importeImpuesto | number:'1.2-2' }}</td><td>{{ d.importeTotal | number:'1.2-2' }}</td></tr> }
     </tbody></table>
   </div></div>
   <aside class="panel"><h3>Resumen</h3>
-    <div class="linea"><span>Total</span><strong>{{ o.monedaCodigo }} {{ o.importeTotal | number:'1.2-2' }}</strong></div>
-    <button type="button" class="btn-registrar" (click)="imprimir(o)">Imprimir / guardar PDF</button>
+    <div class="linea"><span>Base sin IGV</span><strong>{{ o.monedaCodigo }} {{ o.subtotal | number:'1.2-2' }}</strong></div>
+    @if (o.descuentoTotal) { <div class="linea"><span>Descuento ya aplicado a la base</span><strong>{{ o.monedaCodigo }} {{ o.descuentoTotal | number:'1.2-2' }}</strong></div> }
+    <div class="linea"><span>IGV</span><strong>{{ o.monedaCodigo }} {{ o.impuestoTotal | number:'1.2-2' }}</strong></div>
+    <div class="linea total"><span>Total de la OC</span><strong>{{ o.monedaCodigo }} {{ o.importeTotal | number:'1.2-2' }}</strong></div>
+    <div class="acciones-pdf"><button type="button" class="btn-secundario" (click)="verPdf(o)">Ver PDF</button><button type="button" class="btn-secundario" (click)="descargarPdf(o)">Descargar PDF</button></div>
     @if (o.estado === 'BORRADOR' && puedeGestionar()) { <p class="nota">Revisa proveedor, cantidades e importes antes de emitir. Una orden emitida ya no se edita como borrador.</p><button type="button" class="btn-registrar" [disabled]="procesando()" (click)="emitir()">Confirmar emisión de OC</button> }
     @else if (o.estado === 'EMITIDA' && puedeGestionar()) { <p class="nota">Registra el envío después de entregar la orden al proveedor. Esta acción guarda el estado y la fecha; no envía un correo automáticamente.</p><button type="button" class="btn-registrar" [disabled]="procesando()" (click)="enviar()">Registrar envío al proveedor</button> }
     @else if (o.estado === 'ENVIADA' && o.tipoCompra === 'SERVICIO') {
       @if (o.fechaConformidadServicio) { <div class="mensaje exito">Servicio conforme. Pendiente de validación financiera del comprobante.</div> }
       @else if (puedeConformar()) { <label class="campo"><span>Conformidad del servicio</span><textarea rows="3" [ngModel]="observacionConformidad()" (ngModelChange)="observacionConformidad.set($event)"></textarea></label><button type="button" class="btn-registrar" [disabled]="procesando() || observacionConformidad().trim().length < 10" (click)="registrarConformidad()">Registrar conformidad</button> }
       @else { <p class="mensaje aviso">Pendiente de conformidad por jefatura.</p> }
-    } @else if (o.estado === 'ENVIADA') { <div class="mensaje exito">Orden enviada. Pasa a recepción física.</div> }
+    } @else if (o.estado === 'ENVIADA') { <div class="mensaje exito"><strong>Orden enviada al proveedor.</strong><br>Compras terminó esta etapa. El Operador de recepción registrará la llegada, comprobará cantidades y documentos, y continuará con Inventario. El envío registrado aquí no crea stock automáticamente.</div> }
   </aside></div>
 }

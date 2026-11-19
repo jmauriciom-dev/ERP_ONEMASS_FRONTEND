@@ -119,3 +119,10 @@ h2 { margin: 0; color: var(--color-identidad02); font-size: 24px; }
 
 .check input[type='checkbox'] { accent-color: var(--color-identidad02); width: 16px; height: 16px; }
 .check span { display: flex; flex-direction: column; gap: 2px; }
+.form h3:not(:first-child) { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--borde); }
+.form .check { min-height: 56px; margin-top: 10px; gap: 6px; flex-wrap: wrap; }
+.form .check strong { color: var(--color-identidad02); }
+.form .check span { color: var(--texto-secundario); }
+.form .tabla { margin-top: 10px; }
+.form .tabla th, .form .tabla td { padding: 12px 14px; }
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }

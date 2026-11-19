@@ -125,3 +125,10 @@ h2 { margin: 0; color: var(--color-identidad02); font-size: 24px; }
 }
 .check { flex-direction: column; align-items: flex-start; gap: 2px; }
 .check:disabled { opacity: 0.6; cursor: default; }
+.tabla-desplazable { overflow-x: auto; margin-top: 12px; }
+.tabla-desplazable .tabla { min-width: 650px; }
+.tabla th small { display: block; margin-top: 7px; font-weight: 600; color: var(--color-identidad02); }
+.decision-comite { display: grid; grid-template-columns: auto minmax(200px, 1fr) auto; align-items: end; gap: 12px; margin-top: 18px; }
+.decision-comite .campo { min-width: 0; }
+.decision-comite button { width: auto; max-width: 210px; white-space: nowrap; padding: 10px 14px; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .decision-comite { grid-template-columns: 1fr; } }

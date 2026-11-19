@@ -1,4 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { SolicitudPedido, SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
@@ -8,7 +9,7 @@ import { SolicitudPedidoService } from '../../../../core/services/compras/solici
 import { ProveedorService } from '../../../../core/services/compras/proveedor.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 
-@Component({ selector: 'app-consolidacion-cotizaciones', imports: [RouterLink], templateUrl: './consolidacion-cotizaciones.html', styleUrl: './consolidacion-cotizaciones.css' })
+@Component({ selector: 'app-consolidacion-cotizaciones', imports: [RouterLink, DecimalPipe], templateUrl: './consolidacion-cotizaciones.html', styleUrl: './consolidacion-cotizaciones.css' })
 export class ConsolidacionCotizaciones implements OnInit {
   private readonly solicitudes = inject(SolicitudPedidoService);
   private readonly proveedoresApi = inject(ProveedorService);
