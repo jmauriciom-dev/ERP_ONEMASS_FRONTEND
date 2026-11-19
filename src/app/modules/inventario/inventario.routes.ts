@@ -6,4 +6,5 @@ export const INVENTARIO_ROUTES: Routes = [
     { path: 'kardex', component: PanelInventario },
     { path: 'auditoria', component: PanelInventario },
     { path: 'activos', component: PanelInventario },
+    { path: 'reposicion', component: PanelInventario },
 ];
