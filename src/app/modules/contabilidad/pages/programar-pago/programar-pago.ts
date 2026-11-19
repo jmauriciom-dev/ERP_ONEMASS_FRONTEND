@@ -3,59 +3,73 @@ import {
   ChangeDetectorRef,
   Component,
   inject,
-  OnInit
+  OnInit,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import {
   ActivatedRoute,
   Router,
-  RouterLink
+  RouterLink,
 } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 
 import {
-  CuentaPorPagarDetalle,
-  CuotaCuentaPorPagar
-} from '../../models/cuenta-por-pagar';
+  CuentaPorPagarDetalleDto,
+  CuotaCuentaPorPagarDto,
+} from '../../../../core/models/finanzas/cuenta-por-pagar';
 import {
-  CrearProgramacionPagoSolicitud
-} from '../../models/programacion-pago';
-import { CuentaPorPagarService } from '../../services/cuenta-por-pagar.service';
-import { ProgramacionPagoService } from '../../services/programacion-pago.service';
+  CrearProgramacionPagoDto,
+} from '../../../../core/models/finanzas/programacion-pago';
+import { CuentasPorPagarService } from '../../../../core/services/finanzas/cuentas-por-pagar.service';
+import { ProgramacionesPagoService } from '../../../../core/services/finanzas/programaciones-pago.service';
+import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
+import { ContextoSucursalFinanzasService } from '../../../../core/services/finanzas/contexto-sucursal-finanzas.service';
+import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
 
 @Component({
   selector: 'app-programar-pago',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TieneRolDirective],
   templateUrl: './programar-pago.html',
   styleUrl: './programar-pago.css',
 })
 export class ProgramarPago implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly cuentaService = inject(CuentaPorPagarService);
-  private readonly programacionService = inject(ProgramacionPagoService);
+  private readonly fb = inject(FormBuilder);
+  private readonly cuentaService = inject(CuentasPorPagarService);
+  private readonly programacionService = inject(ProgramacionesPagoService);
+  private readonly errorService = inject(ErrorFinanzasService);
+  private readonly branchService = inject(ContextoSucursalFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  cuenta: CuentaPorPagarDetalle | null = null;
-  cuota: CuotaCuentaPorPagar | null = null;
-  fechaProgramacion = '';
-  fechaPropuestaPago = '';
-  importeProgramado = 0;
-  prioridad = 1;
-  descuentoProntoPago = 0;
+  cuenta: CuentaPorPagarDetalleDto | null = null;
+  cuota: CuotaCuentaPorPagarDto | null = null;
   cargando = false;
   guardando = false;
   mensajeError = '';
   mensajeExito = '';
 
+  form: FormGroup = this.fb.group({
+    fechaProgramacion: [this.formatearFechaLocal(new Date()), [Validators.required]],
+    fechaPropuestaPago: ['', [Validators.required]],
+    monedaCodigo: ['PEN', [Validators.required]],
+    importeProgramado: [0, [Validators.required, Validators.min(0.01)]],
+    prioridad: [1, [Validators.required, Validators.min(1)]],
+    descuentoProntoPago: [0, [Validators.required, Validators.min(0)]],
+  });
+
   ngOnInit(): void {
     const cuentaId = Number(
-      this.route.snapshot.paramMap.get('cuentaPorPagarId')
+      this.route.snapshot.paramMap.get('cuentaPorPagarId'),
     );
     const cuotaId = Number(
-      this.route.snapshot.queryParamMap.get('cuotaId')
+      this.route.snapshot.queryParamMap.get('cuotaId'),
     );
 
     if (
@@ -82,63 +96,75 @@ export class ProgramarPago implements OnInit {
         finalize(() => {
           this.cargando = false;
           this.cdr.detectChanges();
-        })
+        }),
       )
       .subscribe({
         next: cuenta => {
           this.cuenta = cuenta;
           this.cuota =
             cuenta.cuotas.find(
-              cuota => cuota.cuotaCuentaPorPagarId === cuotaId
+              cuota => cuota.cuotaCuentaPorPagarId === cuotaId,
             ) ?? null;
 
           if (!this.cuota) {
             this.mensajeError =
-              'La cuota indicada no pertenece a esta cuenta.';
+              'La cuota indicada no pertenece a esta cuenta por pagar.';
             return;
           }
 
-          this.fechaProgramacion = this.formatearFechaLocal(new Date());
-          this.fechaPropuestaPago = this.formatearFecha(
-            this.cuota.fechaVencimiento
-          );
-          this.importeProgramado = this.cuota.saldoCuota;
+          if (this.cuenta.bloqueada) {
+            this.mensajeError = 'La cuenta por pagar se encuentra bloqueada y no admite programación.';
+            return;
+          }
+
+          if (this.cuota.saldoCuota <= 0) {
+            this.mensajeError = 'La cuota seleccionada ya no tiene saldo pendiente por pagar.';
+            return;
+          }
+
+          this.form.patchValue({
+            fechaProgramacion: this.formatearFechaLocal(new Date()),
+            fechaPropuestaPago: this.formatearFecha(this.cuota.fechaVencimiento),
+            monedaCodigo: this.cuenta.monedaCodigo,
+            importeProgramado: this.cuota.saldoCuota,
+            prioridad: 1,
+            descuentoProntoPago: 0,
+          });
           this.cdr.detectChanges();
         },
         error: error => {
-          console.error(
-            'Error al cargar cuenta para programar pago:',
-            error
-          );
-          this.mensajeError =
-            error.error?.mensaje ??
-            'No fue posible cargar la cuenta por pagar.';
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
           this.cdr.detectChanges();
         },
       });
   }
 
   confirmar(): void {
-    if (
-      this.guardando ||
-      !this.cuenta ||
-      !this.cuota ||
-      this.importeProgramado <= 0
-    ) {
+    if (this.form.invalid || this.guardando || !this.cuenta || !this.cuota) {
+      this.form.markAllAsTouched();
       return;
     }
 
-    const solicitud: CrearProgramacionPagoSolicitud = {
-      fechaProgramacion: this.fechaProgramacion,
-      fechaPropuestaPago: this.fechaPropuestaPago,
+    const formVal = this.form.getRawValue();
+
+    // Regla de sucursal única
+    const sucursales = [this.branchService.sucursalActivaId() ?? 1];
+    const valSuc = this.branchService.validarProgramacionSucursalUnica(sucursales);
+    if (!valSuc.valida) {
+      this.mensajeError = valSuc.error ?? 'Todas las cuotas deben pertenecer a una única sucursal operable.';
+      return;
+    }
+
+    const solicitud: CrearProgramacionPagoDto = {
+      fechaProgramacion: formVal.fechaProgramacion,
+      fechaPropuestaPago: formVal.fechaPropuestaPago,
       monedaCodigo: this.cuenta.monedaCodigo,
       detalles: [
         {
-          cuotaCuentaPorPagarId:
-            this.cuota.cuotaCuentaPorPagarId,
-          importeProgramado: this.importeProgramado,
-          prioridad: this.prioridad,
-          descuentoProntoPago: this.descuentoProntoPago,
+          cuotaCuentaPorPagarId: this.cuota.cuotaCuentaPorPagarId,
+          importeProgramado: Number(formVal.importeProgramado),
+          prioridad: Number(formVal.prioridad) || 1,
+          descuentoProntoPago: Number(formVal.descuentoProntoPago) || 0,
         },
       ],
     };
@@ -153,28 +179,20 @@ export class ProgramarPago implements OnInit {
         finalize(() => {
           this.guardando = false;
           this.cdr.detectChanges();
-        })
+        }),
       )
       .subscribe({
         next: respuesta => {
           this.mensajeExito =
-            'La programación de pago se creó correctamente.';
+            `La programación de pago ${respuesta.codigo} se creó exitosamente.`;
           this.cdr.detectChanges();
           void this.router.navigate([
             '/contabilidad/cuentas-por-pagar/programaciones',
             respuesta.programacionPagoId,
           ]);
         },
-        error: (error: HttpErrorResponse) => {
-          console.error(
-            'Error al crear programación de pago:',
-            error
-          );
-          this.mensajeError =
-            error.status === 409
-              ? 'La cuota ya tiene una programación activa'
-              : error.error?.mensaje ??
-                'No fue posible crear la programación de pago.';
+        error: error => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
           this.cdr.detectChanges();
         },
       });
@@ -188,6 +206,6 @@ export class ProgramarPago implements OnInit {
   }
 
   private formatearFecha(fecha: string): string {
-    return fecha.substring(0, 10);
+    return fecha ? fecha.substring(0, 10) : '';
   }
 }

@@ -3,41 +3,44 @@ import {
   ChangeDetectorRef,
   Component,
   inject,
-  OnInit
+  OnInit,
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
-  CuentaPorPagarDetalle as CuentaPorPagarDetalleModel,
-  CuotaCuentaPorPagar
-} from '../../models/cuenta-por-pagar';
-import { CuentaPorPagarService } from '../../services/cuenta-por-pagar.service';
+  CuentaPorPagarDetalleDto,
+  CuotaCuentaPorPagarDto,
+} from '../../../../core/models/finanzas/cuenta-por-pagar';
+import { CuentasPorPagarService } from '../../../../core/services/finanzas/cuentas-por-pagar.service';
+import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
+import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
 
 @Component({
   selector: 'app-cuenta-por-pagar-detalle',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, TieneRolDirective],
   templateUrl: './cuenta-por-pagar-detalle.html',
   styleUrl: './cuenta-por-pagar-detalle.css',
 })
 export class CuentaPorPagarDetalle implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly service = inject(CuentaPorPagarService);
+  private readonly service = inject(CuentasPorPagarService);
+  private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  cuenta: CuentaPorPagarDetalleModel | null = null;
+  cuenta: CuentaPorPagarDetalleDto | null = null;
   cargando = false;
   mensajeError = '';
   noEncontrada = false;
 
-  get cuotasOrdenadas(): CuotaCuentaPorPagar[] {
+  get cuotasOrdenadas(): CuotaCuentaPorPagarDto[] {
     return [...(this.cuenta?.cuotas ?? [])].sort(
-      (a, b) => a.numeroCuota - b.numeroCuota
+      (a, b) => a.numeroCuota - b.numeroCuota,
     );
   }
 
-  get cuotasPendientes(): CuotaCuentaPorPagar[] {
+  get cuotasPendientes(): CuotaCuentaPorPagarDto[] {
     return this.cuotasOrdenadas.filter(cuota => cuota.saldoCuota > 0);
   }
 
@@ -45,9 +48,7 @@ export class CuentaPorPagarDetalle implements OnInit {
     return (
       this.cuenta !== null &&
       !this.cuenta.bloqueada &&
-      ['Pendiente', 'ParcialmentePagada'].includes(
-        this.cuenta.estado
-      ) &&
+      ['Pendiente', 'ParcialmentePagada'].includes(this.cuenta.estado) &&
       this.cuotasPendientes.length > 0
     );
   }
@@ -74,7 +75,7 @@ export class CuentaPorPagarDetalle implements OnInit {
         finalize(() => {
           this.cargando = false;
           this.cdr.detectChanges();
-        })
+        }),
       )
       .subscribe({
         next: respuesta => {
@@ -83,13 +84,10 @@ export class CuentaPorPagarDetalle implements OnInit {
           this.cdr.detectChanges();
         },
         error: error => {
-          console.error('Error al consultar cuenta por pagar:', error);
           if (error.status === 404) {
             this.noEncontrada = true;
           } else {
-            this.mensajeError =
-              error.error?.mensaje ??
-              'No fue posible cargar el detalle de la cuenta.';
+            this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
           }
           this.cdr.detectChanges();
         },

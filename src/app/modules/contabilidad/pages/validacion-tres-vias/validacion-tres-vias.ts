@@ -3,6 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { ErrorFinanzasService } from '../../../../core/services/finanzas';
+import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
 
 import {
   CuentaPorPagarResumen,
@@ -15,7 +17,7 @@ import { ValidacionTresViasService } from '../../services/validacion-tres-vias.s
 @Component({
   selector: 'app-validacion-tres-vias',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, TieneRolDirective],
   templateUrl: './validacion-tres-vias.html',
   styleUrl: './validacion-tres-vias.css',
 })
@@ -23,6 +25,7 @@ export class ValidacionTresVias implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   private readonly validacionService = inject(ValidacionTresViasService);
+  private readonly errorService = inject(ErrorFinanzasService);
 
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -115,12 +118,6 @@ export class ValidacionTresVias implements OnInit {
         },
 
         error: (error) => {
-          console.error('Respuesta al generar cuenta por pagar:', {
-            status: error.status,
-            respuesta: error.error,
-            mensaje: error.message,
-          });
-
           /*
            * 409 significa que el backend evitó crear
            * una obligación duplicada.
@@ -205,8 +202,6 @@ export class ValidacionTresVias implements OnInit {
         },
 
         error: (error: HttpErrorResponse) => {
-          console.error('Error al obtener la validación:', error);
-
           if (error.status === 0) {
             this.mensajeError =
               'No se pudo conectar con el servidor.';
@@ -315,9 +310,7 @@ export class ValidacionTresVias implements OnInit {
 
           this.cdr.detectChanges();
         },
-        error: (error) => {
-          console.error('Error al consultar cuenta por pagar:', error);
-
+        error: () => {
           /*
            * La consulta de la cuenta no debe impedir
            * ver la validación.

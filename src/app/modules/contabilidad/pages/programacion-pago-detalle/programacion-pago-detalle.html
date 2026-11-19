@@ -4,311 +4,228 @@
     class="btn btn-link px-0 mb-3"
   >
     <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
-    Volver a programaciones
+    Volver a programaciones de pago
   </a>
 
-  <section *ngIf="cargando" class="estado-panel" aria-live="polite">
-    <div class="spinner-border spinner-morado" role="status">
+  <section *ngIf="cargando" class="estado-panel text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
       <span class="visually-hidden">Cargando programación</span>
     </div>
-    <p>Cargando detalle de la programación...</p>
+    <p class="mt-2 text-muted">Cargando detalle de la programación...</p>
   </section>
 
   <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
     {{ mensajeError }}
+    <button
+      *ngIf="concurrenciaError || programacion"
+      type="button"
+      class="btn btn-sm btn-outline-danger ms-3"
+      (click)="recargar()"
+    >
+      <i class="bi bi-arrow-clockwise me-1"></i>
+      Recargar datos
+    </button>
   </div>
 
   <div *ngIf="mensajeExito" class="alert alert-success" role="alert">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
     {{ mensajeExito }}
   </div>
 
-  <div
-    *ngIf="mensajeExitoDecision"
-    class="alert alert-success"
-    role="alert"
-  >
-    {{ mensajeExitoDecision }}
-  </div>
-
-  <section *ngIf="!cargando && noEncontrada" class="estado-panel">
-    <i class="bi bi-search estado-panel__icono" aria-hidden="true"></i>
-    <h2>Programación no encontrada</h2>
-    <p>No existe una programación con el identificador solicitado.</p>
+  <section *ngIf="!cargando && noEncontrada" class="estado-panel text-center py-5">
+    <i class="bi bi-search fs-1 text-muted" aria-hidden="true"></i>
+    <h2 class="h4 mt-3">Programación no encontrada</h2>
+    <p class="text-muted">No existe una programación de pago con el identificador solicitado.</p>
+    <a
+      routerLink="/contabilidad/cuentas-por-pagar/programaciones"
+      class="btn btn-outline-primary"
+    >
+      Volver a la bandeja
+    </a>
   </section>
 
   <ng-container *ngIf="programacion">
-    <header class="encabezado-detalle">
+    <header class="encabezado-detalle d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
       <div>
-        <p class="ruta-pagina">
-          Contabilidad y Finanzas / Cuentas por pagar / Programaciones
+        <p class="text-muted small mb-1">
+          Contabilidad y Finanzas / Cuentas por pagar / Programaciones / Detalle
         </p>
-        <h1>{{ programacion.codigo }}</h1>
+        <h1 class="h3 fw-bold mb-0">{{ programacion.codigo }}</h1>
       </div>
-      <span class="estado estado--activo">{{ programacion.estado }}</span>
+      <div class="d-flex gap-2 align-items-center mt-2 mt-md-0">
+        <span
+          class="badge fs-6"
+          [ngClass]="{
+            'bg-secondary text-white': programacion.estado === 'Borrador',
+            'bg-warning text-dark': programacion.estado === 'PendienteAprobacion' || programacion.estado === 'EnAutorizacion' || programacion.estado === 'Observada',
+            'bg-success text-white': programacion.estado === 'Aprobada' || programacion.estado === 'Pagada',
+            'bg-danger text-white': programacion.estado === 'Rechazada',
+            'bg-info text-dark': programacion.estado === 'EnEjecucion'
+          }"
+        >
+          {{ programacion.estado }}
+        </span>
+      </div>
     </header>
 
-    <div class="row g-4">
-      <div class="col-lg-7">
-        <article class="card border-0 shadow-sm h-100">
+    <div class="row g-4 mb-4">
+      <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
           <div class="card-body">
-            <h2 class="h5 fw-bold mb-3">Datos de la programación</h2>
-            <div class="datos-grid">
-              <div><span>Fecha de programación</span><strong>{{ programacion.fechaProgramacion | date:'dd/MM/yyyy' }}</strong></div>
-              <div><span>Fecha propuesta de pago</span><strong>{{ programacion.fechaPropuestaPago | date:'dd/MM/yyyy' }}</strong></div>
-              <div><span>Moneda</span><strong>{{ programacion.monedaCodigo }}</strong></div>
-              <div><span>Importe total</span><strong class="saldo">{{ programacion.importeTotal | number:'1.2-2' }}</strong></div>
-            </div>
+            <span class="text-muted small d-block">Fecha de programación</span>
+            <strong class="fs-6">{{ programacion.fechaProgramacion | date:'dd/MM/yyyy' }}</strong>
           </div>
-        </article>
+        </div>
       </div>
-      <div class="col-lg-5">
-        <article class="card border-0 shadow-sm h-100">
+      <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
           <div class="card-body">
-            <h2 class="h5 fw-bold mb-3">Estado</h2>
-            <p class="mb-0">
-              La programación se encuentra en estado
-              <strong>{{ programacion.estado }}</strong>.
-            </p>
+            <span class="text-muted small d-block">Fecha propuesta de pago</span>
+            <strong class="fs-6">{{ programacion.fechaPropuestaPago | date:'dd/MM/yyyy' }}</strong>
           </div>
-        </article>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Moneda</span>
+            <strong class="fs-6">{{ programacion.monedaCodigo }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100 bg-light">
+          <div class="card-body">
+            <span class="text-muted small d-block">Importe total programado</span>
+            <strong class="text-primary fs-5 font-monospace">{{ programacion.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
+          </div>
+        </div>
       </div>
     </div>
 
-    <article class="card border-0 shadow-sm mt-4">
-      <div class="card-body">
-        <h2 class="h5 fw-bold mb-3">Detalle de cuotas programadas</h2>
-        <div class="table-responsive">
-          <table class="table align-middle mb-0">
-            <thead>
-              <tr>
-                <th>Cuenta por pagar</th>
-                <th>Cuota</th>
-                <th>Proveedor</th>
-                <th>Factura</th>
-                <th>Vencimiento</th>
-                <th class="text-end">Saldo de cuota</th>
-                <th class="text-end">Importe programado</th>
-                <th class="text-center">Prioridad</th>
-                <th class="text-end">Descuento pronto pago</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                *ngFor="
-                  let detalle of programacion.detalles;
-                  trackBy: identificarDetalle
-                "
-              >
-                <td class="dato-principal">{{ detalle.cuentaPorPagar.codigo }}</td>
-                <td>{{ detalle.cuota.numeroCuota }}</td>
-                <td>
-                  {{ detalle.proveedor.nombre }}
-                  <small class="dato-secundario">{{ detalle.proveedor.ruc }}</small>
-                </td>
-                <td>
-                  {{ detalle.factura.serie }}-{{ detalle.factura.numero }}
-                </td>
-                <td>{{ detalle.cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
-                <td class="text-end">
-                  {{ detalle.cuota.saldoCuota | number:'1.2-2' }}
-                </td>
-                <td class="text-end fw-semibold">
-                  {{ detalle.importeProgramado | number:'1.2-2' }}
-                </td>
-                <td class="text-center">                {{ detalle.prioridad }}</td>
-                <td class="text-end">
-                  {{ detalle.descuentoProntoPago | number:'1.2-2' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+    <!-- Tabla de Cuotas y Cuentas Programadas -->
+    <article class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h5 fw-bold mb-0">Detalles de cuotas programadas</h2>
+        <span class="badge bg-light text-dark border">{{ programacion.detalles.length }} cuota(s)</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Proveedor</th>
+              <th scope="col">Comprobante</th>
+              <th scope="col">Cuenta CxP</th>
+              <th scope="col">Cuota</th>
+              <th scope="col">Vencimiento</th>
+              <th scope="col" class="text-end">Saldo cuota</th>
+              <th scope="col" class="text-end">Importe programado</th>
+              <th scope="col" class="text-center">Prioridad</th>
+              <th scope="col" class="text-end">Descuento</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let det of programacion.detalles; trackBy: identificarDetalle"
+            >
+              <td>
+                <div class="fw-semibold">{{ det.proveedor.nombre }}</div>
+                <div class="text-muted small">RUC: {{ det.proveedor.ruc }}</div>
+              </td>
+              <td>
+                {{ det.factura.tipoComprobanteCodigo }} {{ det.factura.serie }}-{{ det.factura.numero }}
+                <div class="text-muted small">{{ det.factura.fechaEmision | date:'dd/MM/yyyy' }}</div>
+              </td>
+              <td>
+                <a
+                  [routerLink]="['/contabilidad/cuentas-por-pagar/cuentas', det.cuentaPorPagar.cuentaPorPagarId]"
+                  class="fw-semibold text-decoration-none"
+                >
+                  {{ det.cuentaPorPagar.codigo }}
+                </a>
+              </td>
+              <td>Cuota #{{ det.cuota.numeroCuota }}</td>
+              <td>{{ det.cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
+              <td class="text-end">{{ det.cuota.saldoCuota | currency:'PEN':'symbol':'1.2-2' }}</td>
+              <td class="text-end font-monospace fw-bold">{{ det.importeProgramado | currency:'PEN':'symbol':'1.2-2' }}</td>
+              <td class="text-center"><span class="badge bg-light text-dark border">{{ det.prioridad }}</span></td>
+              <td class="text-end">{{ det.descuentoProntoPago | currency:'PEN':'symbol':'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </article>
 
-    <article class="card border-0 shadow-sm mt-4">
-      <div class="card-body">
-        <h2 class="h5 fw-bold mb-3">Autorizaciones</h2>
-
-        <div *ngIf="cargandoAutorizaciones" class="text-secondary" aria-live="polite">
-          <span class="spinner-border spinner-border-sm spinner-morado me-2" role="status"></span>
-          Cargando autorizaciones...
-        </div>
-
-        <div
-          *ngIf="!cargandoAutorizaciones && autorizaciones.length === 0"
-          class="text-secondary"
-        >
-          No hay solicitudes de autorización registradas.
-        </div>
-
-        <div
-          *ngIf="!cargandoAutorizaciones && autorizaciones.length > 0"
-          class="table-responsive"
-        >
-          <table class="table align-middle mb-0">
-            <thead>
-              <tr>
-                <th>AutorizacionPagoId</th>
-                <th>Usuario autorizador</th>
-                <th>Nivel</th>
-                <th>Decisión</th>
-                <th>Fecha de decisión</th>
-                <th>Comentario</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let autorizacion of autorizaciones">
-                <td>{{ autorizacion.autorizacionPagoId }}</td>
-                <td>{{ autorizacion.usuarioAutorizador }}</td>
-                <td>{{ autorizacion.nivelAutorizacion }}</td>
-                <td>
-                  <span [class]="claseDecision(autorizacion.decision)">
-                    {{ formatearDecision(autorizacion.decision) }}
-                  </span>
-                </td>
-                <td>
-                  {{
-                    autorizacion.fechaDecision
-                      ? (autorizacion.fechaDecision | date:'dd/MM/yyyy HH:mm')
-                      : 'Pendiente'
-                  }}
-                </td>
-                <td>{{ autorizacion.comentario || 'Sin comentario' }}</td>
-                <td>
-                  <div
-                    *ngIf="puedeDecidir(autorizacion)"
-                    class="d-flex flex-wrap gap-2"
-                  >
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-success"
-                      [disabled]="decidiendoAutorizacion"
-                      (click)="seleccionarDecision(autorizacion, 'Aprobada')"
-                    >
-                      Aprobar
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-danger"
-                      [disabled]="decidiendoAutorizacion"
-                      (click)="seleccionarDecision(autorizacion, 'Rechazada')"
-                    >
-                      Rechazar
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-warning"
-                      [disabled]="decidiendoAutorizacion"
-                      (click)="seleccionarDecision(autorizacion, 'Observada')"
-                    >
-                      Observar
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <section
-          *ngIf="autorizacionSeleccionada && decisionSeleccionada"
-          class="panel-decision mt-4"
-        >
-          <div class="d-flex justify-content-between align-items-start gap-3">
-            <div>
-              <h3 class="h6 fw-bold mb-1">Registrar decisión</h3>
-              <p class="text-secondary mb-0">
-                Autorización #{{ autorizacionSeleccionada.autorizacionPagoId }}
-              </p>
-            </div>
-            <span [class]="claseDecision(decisionSeleccionada)">
-              {{ nombreDecision(decisionSeleccionada) }}
-            </span>
-          </div>
-
-          <div
-            *ngIf="mensajeErrorDecision"
-            class="alert alert-danger mt-3 mb-3"
-            role="alert"
-          >
-            {{ mensajeErrorDecision }}
-          </div>
-
-          <label
-            class="form-label fw-semibold mt-3"
-            for="comentarioDecision"
-          >
-            Comentario
-          </label>
-          <textarea
-            id="comentarioDecision"
-            class="form-control"
-            rows="4"
-            maxlength="500"
-            [(ngModel)]="comentarioDecision"
-            [disabled]="decidiendoAutorizacion"
-          ></textarea>
-          <div class="d-flex justify-content-between text-secondary small mt-1">
-            <span>
-              {{
-                decisionSeleccionada === 'Aprobada'
-                  ? 'Opcional'
-                  : 'Obligatorio para esta decisión'
-              }}
-            </span>
-            <span>{{ comentarioDecision.length }} / 500</span>
-          </div>
-
-          <div class="d-flex justify-content-end gap-2 mt-3">
-            <button
-              type="button"
-              class="btn btn-outline-secondary"
-              [disabled]="decidiendoAutorizacion"
-              (click)="cancelarDecision()"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              [disabled]="decidiendoAutorizacion"
-              (click)="confirmarDecision()"
-            >
-              <span
-                *ngIf="decidiendoAutorizacion"
-                class="spinner-border spinner-border-sm me-2"
-                role="status"
-                aria-hidden="true"
-              ></span>
-              {{
-                decidiendoAutorizacion
-                  ? 'Procesando decisión...'
-                  : 'Confirmar decisión'
-              }}
-            </button>
-          </div>
-        </section>
+    <!-- Autorizaciones Asociadas -->
+    <article class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h5 fw-bold mb-0">Flujo de autorizaciones</h2>
+        <span *ngIf="cargandoAutorizaciones" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Nivel</th>
+              <th scope="col">Autorizador</th>
+              <th scope="col">Decisión</th>
+              <th scope="col">Fecha decisión</th>
+              <th scope="col">Comentario</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let aut of autorizaciones; trackBy: identificarAutorizacion">
+              <td>Nivel {{ aut.nivelAutorizacion }}</td>
+              <td>{{ aut.usuarioAutorizador || ('Usuario #' + aut.usuarioAutorizadorId) }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [ngClass]="{
+                    'bg-warning text-dark': aut.decision === 'Pendiente' || aut.decision === 'Observada',
+                    'bg-success text-white': aut.decision === 'Aprobada',
+                    'bg-danger text-white': aut.decision === 'Rechazada'
+                  }"
+                >
+                  {{ aut.decision }}
+                </span>
+              </td>
+              <td>{{ aut.fechaDecision ? (aut.fechaDecision | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+              <td>{{ aut.comentario || 'Sin observaciones' }}</td>
+            </tr>
+            <tr *ngIf="autorizaciones.length === 0 && !cargandoAutorizaciones">
+              <td colspan="5" class="text-center text-muted py-3">
+                No hay autorizaciones registradas para esta programación.
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </article>
 
-    <div class="acciones-detalle">
-      <a
-        routerLink="/contabilidad/cuentas-por-pagar/programaciones"
-        class="btn btn-outline-secondary"
-      >
-        Volver
+    <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+      <a routerLink="/contabilidad/cuentas-por-pagar/programaciones" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+        Volver a programaciones
       </a>
-      <button
-        type="button"
-        class="btn btn-primary"
-        [disabled]="!puedeEnviarAutorizacion"
-        (click)="enviarAutorizacion()"
-      >
-        <i class="bi bi-person-check me-1" aria-hidden="true"></i>
-        {{ enviandoAutorizacion ? 'Enviando...' : 'Enviar a autorización' }}
-      </button>
+
+      <ng-container *appTieneRol="['PROGRAMADOR_PAGOS']; requiereEscritura: true">
+        <button
+          *ngIf="puedeEnviarAutorizacion"
+          type="button"
+          class="btn btn-success"
+          [disabled]="enviandoAutorizacion"
+          (click)="enviarAutorizacion()"
+        >
+          <span
+            *ngIf="enviandoAutorizacion"
+            class="spinner-border spinner-border-sm me-2"
+            aria-hidden="true"
+          ></span>
+          <i *ngIf="!enviandoAutorizacion" class="bi bi-send-check me-1" aria-hidden="true"></i>
+          {{ enviandoAutorizacion ? 'Enviando...' : 'Enviar a autorización' }}
+        </button>
+      </ng-container>
     </div>
   </ng-container>
 </section>

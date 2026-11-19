@@ -1,0 +1,435 @@
+<section class="pagina-maestros-contables container-fluid py-3">
+  <header class="mb-4 pb-2 border-bottom d-flex flex-wrap justify-content-between align-items-center">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Configuración / Maestros Contables</p>
+      <h1 class="h3 fw-bold mb-1">Maestros Contables</h1>
+      <p class="text-muted mb-0">Gestión del plan contable, periodos fiscales y reglas de contabilización automática.</p>
+    </div>
+    <div class="mt-2 mt-md-0">
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        [disabled]="cargando"
+        (click)="cargarTodo()"
+      >
+        <i class="bi bi-arrow-clockwise me-1" [class.spin]="cargando"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <!-- Mensajes -->
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    <i class="bi bi-shield-x me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button *ngIf="errorConcurrencia" type="button" class="btn btn-sm btn-outline-danger ms-3" (click)="cargarTodo()">
+      <i class="bi bi-arrow-clockwise me-1"></i> Recargar datos
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="alert">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Pestañas -->
+  <ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="pestanaActiva === 'plan'"
+        (click)="pestanaActiva = 'plan'"
+        type="button"
+      >
+        <i class="bi bi-journal-bookmark me-1"></i> Plan de Cuentas ({{ cuentas.length }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="pestanaActiva === 'periodos'"
+        (click)="pestanaActiva = 'periodos'"
+        type="button"
+      >
+        <i class="bi bi-calendar3 me-1"></i> Periodos Contables ({{ periodos.length }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button
+        class="nav-link"
+        [class.active]="pestanaActiva === 'parametrizacion'"
+        (click)="pestanaActiva = 'parametrizacion'"
+        type="button"
+      >
+        <i class="bi bi-sliders me-1"></i> Parametrización Contable ({{ parametrizaciones.length }})
+      </button>
+    </li>
+  </ul>
+
+  <!-- PESTAÑA: PLAN DE CUENTAS -->
+  <div *ngIf="pestanaActiva === 'plan'" class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0">Cuentas Contables</h2>
+          <ng-container *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS']; requiereEscritura: true">
+            <button type="button" class="btn btn-sm btn-primary" (click)="nuevaCuenta()">
+              <i class="bi bi-plus-lg me-1"></i> Nueva Cuenta
+            </button>
+          </ng-container>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Código</th>
+                <th>Nombre</th>
+                <th>Naturaleza</th>
+                <th>Movimiento</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let cta of cuentas">
+                <td class="fw-semibold"><code>{{ cta.codigo }}</code></td>
+                <td>{{ cta.nombre }}</td>
+                <td>
+                  <span class="badge" [ngClass]="cta.naturalezaCodigo === 'DEUDORA' ? 'bg-info text-dark' : 'bg-warning text-dark'">
+                    {{ cta.naturalezaCodigo }}
+                  </span>
+                </td>
+                <td>{{ cta.permiteMovimiento ? 'Sí' : 'No' }}</td>
+                <td>
+                  <span class="badge" [ngClass]="cta.habilitado ? 'bg-success' : 'bg-secondary'">
+                    {{ cta.habilitado ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <ng-container *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS']; requiereEscritura: true">
+                    <div class="btn-group btn-group-sm">
+                      <button type="button" class="btn btn-outline-primary" title="Editar" (click)="editarCuenta(cta)">
+                        <i class="bi bi-pencil"></i>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn"
+                        [ngClass]="cta.habilitado ? 'btn-outline-danger' : 'btn-outline-success'"
+                        [title]="cta.habilitado ? 'Deshabilitar' : 'Habilitar'"
+                        (click)="cambiarEstadoCuenta(cta)"
+                      >
+                        <i class="bi" [ngClass]="cta.habilitado ? 'bi-slash-circle' : 'bi-check-circle'"></i>
+                      </button>
+                    </div>
+                  </ng-container>
+                </td>
+              </tr>
+              <tr *ngIf="cuentas.length === 0">
+                <td colspan="6" class="text-center text-muted py-4">No hay cuentas contables registradas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formulario Cuenta Contable -->
+    <div class="col-lg-4">
+      <ng-container *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS']; requiereEscritura: true">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3">
+            <h3 class="h6 fw-bold mb-0">
+              {{ modoEdicionCuenta ? 'Editar Cuenta Contable' : 'Crear Cuenta Contable' }}
+            </h3>
+          </div>
+          <div class="card-body">
+            <form (ngSubmit)="guardarCuenta()">
+              <div class="mb-3">
+                <label for="ctaCod" class="form-label fw-semibold">Código <span class="text-danger">*</span></label>
+                <input
+                  id="ctaCod"
+                  type="text"
+                  class="form-control"
+                  [(ngModel)]="formCuenta.codigo"
+                  name="codigo"
+                  placeholder="Ej. 4212"
+                  required
+                />
+              </div>
+              <div class="mb-3">
+                <label for="ctaNom" class="form-label fw-semibold">Nombre de la Cuenta <span class="text-danger">*</span></label>
+                <input
+                  id="ctaNom"
+                  type="text"
+                  class="form-control"
+                  [(ngModel)]="formCuenta.nombre"
+                  name="nombre"
+                  placeholder="Ej. Facturas por Pagar"
+                  required
+                />
+              </div>
+              <div class="mb-3">
+                <label for="ctaNat" class="form-label fw-semibold">Naturaleza</label>
+                <select id="ctaNat" class="form-select" [(ngModel)]="formCuenta.naturalezaCodigo" name="naturaleza">
+                  <option value="ACREEDORA">Acreedora (CxP, Pasivo, Patrimonio)</option>
+                  <option value="DEUDORA">Deudora (Activo, Tesorería, Gasto)</option>
+                </select>
+              </div>
+              <div class="form-check mb-4">
+                <input
+                  id="ctaMov"
+                  type="checkbox"
+                  class="form-check-input"
+                  [(ngModel)]="formCuenta.permiteMovimiento"
+                  name="permiteMov"
+                />
+                <label for="ctaMov" class="form-check-label fw-semibold">Permite Movimiento Directo</label>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary" (click)="nuevaCuenta()">
+                  Limpiar
+                </button>
+                <button type="submit" class="btn btn-primary" [disabled]="guardando || !formCuenta.codigo || !formCuenta.nombre">
+                  <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1"></span>
+                  {{ modoEdicionCuenta ? 'Actualizar' : 'Crear' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+  </div>
+
+  <!-- PESTAÑA: PERIODOS CONTABLES -->
+  <div *ngIf="pestanaActiva === 'periodos'" class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+          <h2 class="h5 fw-bold mb-0">Periodos Contables</h2>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Año</th>
+                <th>Mes</th>
+                <th>Estado</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let per of periodos">
+                <td class="fw-semibold">{{ per.anio }}</td>
+                <td>Mes {{ per.mes }}</td>
+                <td>
+                  <span class="badge" [ngClass]="per.estado === 'Abierto' ? 'bg-success' : 'bg-danger'">
+                    {{ per.estado }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <ng-container *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS']; requiereEscritura: true">
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [ngClass]="per.estado === 'Abierto' ? 'btn-outline-danger' : 'btn-outline-success'"
+                      (click)="alternarEstadoPeriodo(per)"
+                    >
+                      <i class="bi" [ngClass]="per.estado === 'Abierto' ? 'bi-lock' : 'bi-unlock'"></i>
+                      {{ per.estado === 'Abierto' ? 'Cerrar Periodo' : 'Reabrir Periodo' }}
+                    </button>
+                  </ng-container>
+                </td>
+              </tr>
+              <tr *ngIf="periodos.length === 0">
+                <td colspan="4" class="text-center text-muted py-4">No hay periodos contables registrados.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Apertura de nuevo periodo -->
+    <div class="col-lg-4">
+      <ng-container *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS']; requiereEscritura: true">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3">
+            <h3 class="h6 fw-bold mb-0">Abrir Nuevo Periodo</h3>
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <label for="perAnio" class="form-label fw-semibold">Año <span class="text-danger">*</span></label>
+              <input
+                id="perAnio"
+                type="number"
+                class="form-control"
+                [(ngModel)]="formPeriodo.anio"
+                name="anio"
+                min="2020"
+                max="2050"
+              />
+            </div>
+            <div class="mb-4">
+              <label for="perMes" class="form-label fw-semibold">Mes <span class="text-danger">*</span></label>
+              <select id="perMes" class="form-select" [(ngModel)]="formPeriodo.mes" name="mes">
+                <option *ngFor="let m of [1,2,3,4,5,6,7,8,9,10,11,12]" [value]="m">Mes {{ m }}</option>
+              </select>
+            </div>
+            <div class="d-flex justify-content-end">
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="guardando || !formPeriodo.anio || !formPeriodo.mes"
+                (click)="crearPeriodo()"
+              >
+                <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1"></span>
+                Abrir Periodo (Abierto)
+              </button>
+            </div>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+  </div>
+
+  <!-- PESTAÑA: PARAMETRIZACIÓN CONTABLE -->
+  <div *ngIf="pestanaActiva === 'parametrizacion'" class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0">Reglas de Parametrización Contable</h2>
+          <ng-container *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS']; requiereEscritura: true">
+            <button type="button" class="btn btn-sm btn-primary" (click)="nuevaParam()">
+              <i class="bi bi-plus-lg me-1"></i> Nueva Parametrización
+            </button>
+          </ng-container>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Operación</th>
+                <th>Cuenta Debe (CxP)</th>
+                <th>Cuenta Haber (Banco)</th>
+                <th>Moneda</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let param of parametrizaciones">
+                <td class="fw-semibold"><code>{{ param.tipoOperacionCodigo }}</code></td>
+                <td>{{ param.cuentaDebeNombre || 'Cuenta #' + param.cuentaDebeId }}</td>
+                <td>{{ param.cuentaHaberNombre || 'Cuenta #' + param.cuentaHaberId }}</td>
+                <td><span class="badge bg-secondary">{{ param.monedaCodigo }}</span></td>
+                <td>
+                  <span class="badge" [ngClass]="param.habilitado ? 'bg-success' : 'bg-secondary'">
+                    {{ param.habilitado ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <ng-container *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS']; requiereEscritura: true">
+                    <div class="btn-group btn-group-sm">
+                      <button type="button" class="btn btn-outline-primary" title="Editar" (click)="editarParam(param)">
+                        <i class="bi bi-pencil"></i>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn"
+                        [ngClass]="param.habilitado ? 'btn-outline-danger' : 'btn-outline-success'"
+                        [title]="param.habilitado ? 'Deshabilitar' : 'Habilitar'"
+                        (click)="cambiarEstadoParam(param)"
+                      >
+                        <i class="bi" [ngClass]="param.habilitado ? 'bi-slash-circle' : 'bi-check-circle'"></i>
+                      </button>
+                    </div>
+                  </ng-container>
+                </td>
+              </tr>
+              <tr *ngIf="parametrizaciones.length === 0">
+                <td colspan="6" class="text-center text-muted py-4">No hay parametrizaciones registradas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formulario Parametrizacion -->
+    <div class="col-lg-4">
+      <ng-container *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS']; requiereEscritura: true">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3">
+            <h3 class="h6 fw-bold mb-0">
+              {{ modoEdicionParam ? 'Editar Parametrización' : 'Parametrización PAGO_PROVEEDOR' }}
+            </h3>
+          </div>
+          <div class="card-body">
+            <form (ngSubmit)="guardarParam()">
+              <div class="mb-3">
+                <label for="paramOp" class="form-label fw-semibold">Tipo de Operación</label>
+                <input
+                  id="paramOp"
+                  type="text"
+                  class="form-control bg-light"
+                  value="PAGO_PROVEEDOR"
+                  readonly
+                />
+              </div>
+
+              <div class="mb-3">
+                <label for="paramDebe" class="form-label fw-semibold">Cuenta Debe (Naturaleza Acreedora CxP) <span class="text-danger">*</span></label>
+                <select id="paramDebe" class="form-select" [(ngModel)]="formParam.cuentaDebeId" name="cuentaDebe" required>
+                  <option *ngFor="let c of cuentas" [value]="c.cuentaContableId">
+                    {{ c.codigo }} - {{ c.nombre }} ({{ c.naturalezaCodigo }})
+                  </option>
+                </select>
+              </div>
+
+              <div class="mb-3">
+                <label for="paramHaber" class="form-label fw-semibold">Cuenta Haber (Naturaleza Deudora Tesorería) <span class="text-danger">*</span></label>
+                <select id="paramHaber" class="form-select" [(ngModel)]="formParam.cuentaHaberId" name="cuentaHaber" required>
+                  <option *ngFor="let c of cuentas" [value]="c.cuentaContableId">
+                    {{ c.codigo }} - {{ c.nombre }} ({{ c.naturalezaCodigo }})
+                  </option>
+                </select>
+              </div>
+
+              <div class="row g-2 mb-4">
+                <div class="col-6">
+                  <label for="paramMoneda" class="form-label fw-semibold">Moneda</label>
+                  <select id="paramMoneda" class="form-select" [(ngModel)]="formParam.monedaCodigo" name="moneda">
+                    <option value="PEN">PEN (S/)</option>
+                    <option value="USD">USD ($)</option>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <label for="paramFecha" class="form-label fw-semibold">Fecha Inicio</label>
+                  <input
+                    id="paramFecha"
+                    type="date"
+                    class="form-control"
+                    [(ngModel)]="formParam.fechaInicio"
+                    name="fechaInicio"
+                  />
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary" (click)="nuevaParam()">
+                  Limpiar
+                </button>
+                <button type="submit" class="btn btn-primary" [disabled]="guardando || !formParam.cuentaDebeId || !formParam.cuentaHaberId">
+                  <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1"></span>
+                  {{ modoEdicionParam ? 'Actualizar' : 'Crear Regla' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+  </div>
+</section>

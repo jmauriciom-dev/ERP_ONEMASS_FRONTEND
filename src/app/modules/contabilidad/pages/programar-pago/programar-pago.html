@@ -11,152 +11,200 @@
     Volver a cuenta por pagar
   </a>
 
-  <header class="encabezado-pagina">
-    <div>
-      <p class="ruta-pagina">
-        Contabilidad y Finanzas / Cuentas por pagar / Programar pago
-      </p>
-      <h1>Programar pago</h1>
-      <p class="descripcion">
-        Registra una programación para la cuota pendiente seleccionada.
-      </p>
-    </div>
+  <header class="encabezado-pagina mb-4 pb-2 border-bottom">
+    <p class="text-muted small mb-1">
+      Contabilidad y Finanzas / Cuentas por pagar / Programar pago
+    </p>
+    <h1 class="h3 fw-bold mb-1">Programar pago</h1>
+    <p class="text-muted mb-0">
+      Registra una programación de pago para la cuota pendiente seleccionada.
+    </p>
   </header>
 
-  <section *ngIf="cargando" class="estado-panel" aria-live="polite">
-    <div class="spinner-border spinner-morado" role="status">
+  <section *ngIf="cargando" class="estado-panel text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
       <span class="visually-hidden">Cargando cuota</span>
     </div>
-    <p>Cargando información de la cuota...</p>
+    <p class="mt-2 text-muted">Cargando información de la cuota...</p>
   </section>
 
   <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
     {{ mensajeError }}
   </div>
 
   <div *ngIf="mensajeExito" class="alert alert-success" role="alert">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
     {{ mensajeExito }}
   </div>
 
   <ng-container *ngIf="cuenta && cuota">
     <div class="row g-4">
-      <div class="col-lg-6">
+      <div class="col-lg-5">
         <article class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <h2 class="h5 fw-bold mb-3">Cuenta y cuota</h2>
-            <div class="datos-grid">
-              <div><span>Cuenta por pagar</span><strong>{{ cuenta.codigo }}</strong></div>
-              <div><span>Número de cuota</span><strong>{{ cuota.numeroCuota }}</strong></div>
-              <div><span>Proveedor</span><strong>{{ cuenta.proveedor.nombre }}</strong></div>
-              <div><span>RUC</span><strong>{{ cuenta.proveedor.ruc }}</strong></div>
-              <div><span>Factura</span><strong>{{ cuenta.comprobante.serie }}-{{ cuenta.comprobante.numero }}</strong></div>
-              <div><span>Vencimiento</span><strong>{{ cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</strong></div>
-              <div><span>Saldo de cuota</span><strong class="saldo">{{ cuota.saldoCuota | number:'1.2-2' }} {{ cuenta.monedaCodigo }}</strong></div>
-            </div>
+          <div class="card-header bg-white py-3">
+            <h2 class="h5 fw-bold mb-0">Datos de la Cuenta y Cuota</h2>
           </div>
-        </article>
-      </div>
-
-      <div class="col-lg-6">
-        <article class="card border-0 shadow-sm h-100">
           <div class="card-body">
-            <h2 class="h5 fw-bold mb-3">Datos de programación</h2>
             <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label" for="fechaProgramacion">
-                  Fecha de programación
-                </label>
-                <input
-                  id="fechaProgramacion"
-                  type="date"
-                  class="form-control"
-                  [(ngModel)]="fechaProgramacion"
-                />
+              <div class="col-sm-6">
+                <span class="text-muted small d-block">Cuenta por pagar</span>
+                <strong>{{ cuenta.codigo }}</strong>
               </div>
-              <div class="col-md-6">
-                <label class="form-label" for="fechaPropuestaPago">
-                  Fecha propuesta de pago
-                </label>
-                <input
-                  id="fechaPropuestaPago"
-                  type="date"
-                  class="form-control"
-                  [(ngModel)]="fechaPropuestaPago"
-                />
+              <div class="col-sm-6">
+                <span class="text-muted small d-block">Número de cuota</span>
+                <strong>Cuota #{{ cuota.numeroCuota }}</strong>
               </div>
-              <div class="col-md-6">
-                <label class="form-label" for="monedaCodigo">Moneda</label>
-                <input
-                  id="monedaCodigo"
-                  type="text"
-                  class="form-control"
-                  [value]="cuenta.monedaCodigo"
-                  readonly
-                />
+              <div class="col-12">
+                <span class="text-muted small d-block">Proveedor</span>
+                <strong>{{ cuenta.proveedor.nombre }}</strong>
+                <div class="text-muted small">RUC: {{ cuenta.proveedor.ruc }}</div>
               </div>
-              <div class="col-md-6">
-                <label class="form-label" for="importeProgramado">
-                  Importe programado
-                </label>
-                <input
-                  id="importeProgramado"
-                  type="number"
-                  class="form-control"
-                  [value]="importeProgramado"
-                  readonly
-                />
+              <div class="col-sm-6">
+                <span class="text-muted small d-block">Comprobante</span>
+                <strong>{{ cuenta.comprobante.tipoCodigo }} {{ cuenta.comprobante.serie }}-{{ cuenta.comprobante.numero }}</strong>
               </div>
-              <div class="col-md-6">
-                <label class="form-label" for="prioridad">Prioridad</label>
-                <input
-                  id="prioridad"
-                  type="number"
-                  min="1"
-                  class="form-control"
-                  [(ngModel)]="prioridad"
-                />
+              <div class="col-sm-6">
+                <span class="text-muted small d-block">Vencimiento</span>
+                <strong>{{ cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</strong>
               </div>
-              <div class="col-md-6">
-                <label class="form-label" for="descuentoProntoPago">
-                  Descuento pronto pago
-                </label>
-                <input
-                  id="descuentoProntoPago"
-                  type="number"
-                  min="0"
-                  class="form-control"
-                  [(ngModel)]="descuentoProntoPago"
-                />
+              <div class="col-12 border-top pt-2">
+                <span class="text-muted small d-block">Saldo de cuota a programar</span>
+                <strong class="text-danger fs-5">{{ cuota.saldoCuota | currency:'PEN':'symbol':'1.2-2' }} ({{ cuenta.monedaCodigo }})</strong>
               </div>
             </div>
           </div>
         </article>
       </div>
-    </div>
 
-    <div class="acciones-detalle">
-      <a
-        [routerLink]="[
-          '/contabilidad/cuentas-por-pagar/cuentas',
-          cuenta.cuentaPorPagarId
-        ]"
-        class="btn btn-outline-secondary"
-      >
-        Cancelar
-      </a>
-      <button
-        type="button"
-        class="btn btn-primary"
-        [disabled]="guardando || importeProgramado <= 0"
-        (click)="confirmar()"
-      >
-        <span
-          *ngIf="guardando"
-          class="spinner-border spinner-border-sm me-2"
-          aria-hidden="true"
-        ></span>
-        {{ guardando ? 'Guardando...' : 'Confirmar programación' }}
-      </button>
+      <div class="col-lg-7">
+        <article class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white py-3">
+            <h2 class="h5 fw-bold mb-0">Parámetros de la Programación</h2>
+          </div>
+          <div class="card-body">
+            <form [formGroup]="form" (ngSubmit)="confirmar()" novalidate>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="fechaProgramacion">
+                    Fecha de programación <span class="text-danger">*</span>
+                  </label>
+                  <input
+                    id="fechaProgramacion"
+                    type="date"
+                    class="form-control"
+                    formControlName="fechaProgramacion"
+                    [class.is-invalid]="form.get('fechaProgramacion')?.invalid && form.get('fechaProgramacion')?.touched"
+                  />
+                  <div class="invalid-feedback">La fecha de programación es obligatoria.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="fechaPropuestaPago">
+                    Fecha propuesta de pago <span class="text-danger">*</span>
+                  </label>
+                  <input
+                    id="fechaPropuestaPago"
+                    type="date"
+                    class="form-control"
+                    formControlName="fechaPropuestaPago"
+                    [class.is-invalid]="form.get('fechaPropuestaPago')?.invalid && form.get('fechaPropuestaPago')?.touched"
+                  />
+                  <div class="invalid-feedback">La fecha propuesta de pago es obligatoria.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="monedaCodigo">Moneda</label>
+                  <input
+                    id="monedaCodigo"
+                    type="text"
+                    class="form-control bg-light"
+                    formControlName="monedaCodigo"
+                    readonly
+                  />
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="importeProgramado">
+                    Importe programado <span class="text-danger">*</span>
+                  </label>
+                  <div class="input-group">
+                    <span class="input-group-text">S/</span>
+                    <input
+                      id="importeProgramado"
+                      type="number"
+                      class="form-control bg-light font-monospace"
+                      formControlName="importeProgramado"
+                      readonly
+                    />
+                  </div>
+                  <div class="form-text small">El contrato requiere programar el saldo íntegro de la cuota.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="prioridad">
+                    Prioridad <span class="text-danger">*</span>
+                  </label>
+                  <input
+                    id="prioridad"
+                    type="number"
+                    min="1"
+                    class="form-control"
+                    formControlName="prioridad"
+                    [class.is-invalid]="form.get('prioridad')?.invalid && form.get('prioridad')?.touched"
+                  />
+                  <div class="invalid-feedback">La prioridad debe ser un entero mayor o igual a 1.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold" for="descuentoProntoPago">
+                    Descuento pronto pago
+                  </label>
+                  <div class="input-group">
+                    <span class="input-group-text">S/</span>
+                    <input
+                      id="descuentoProntoPago"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      class="form-control"
+                      formControlName="descuentoProntoPago"
+                      [class.is-invalid]="form.get('descuentoProntoPago')?.invalid && form.get('descuentoProntoPago')?.touched"
+                    />
+                  </div>
+                  <div class="invalid-feedback">El descuento no puede ser negativo.</div>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                <a
+                  [routerLink]="[
+                    '/contabilidad/cuentas-por-pagar/cuentas',
+                    cuenta.cuentaPorPagarId
+                  ]"
+                  class="btn btn-outline-secondary"
+                >
+                  Cancelar
+                </a>
+                <ng-container *appTieneRol="['PROGRAMADOR_PAGOS']; requiereEscritura: true">
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    [disabled]="guardando || form.invalid || cuenta.bloqueada || cuota.saldoCuota <= 0"
+                  >
+                    <span
+                      *ngIf="guardando"
+                      class="spinner-border spinner-border-sm me-2"
+                      aria-hidden="true"
+                    ></span>
+                    {{ guardando ? 'Guardando...' : 'Confirmar programación' }}
+                  </button>
+                </ng-container>
+              </div>
+            </form>
+          </div>
+        </article>
+      </div>
     </div>
   </ng-container>
 </section>

@@ -1,0 +1,228 @@
+import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectorRef,
+  Component,
+  inject,
+  OnInit,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
+
+import {
+  AutorizacionPagoDto,
+  DecidirAutorizacionPagoDto,
+  DecisionAutorizacion,
+  ProgramacionPagoDetalleRespuestaDto,
+  ProgramacionPagoListaDto,
+} from '../../../../core/models/finanzas';
+import { ProgramacionesPagoService } from '../../../../core/services/finanzas/programaciones-pago.service';
+import { AutorizacionesPagoService } from '../../../../core/services/finanzas/autorizaciones-pago.service';
+import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
+import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+
+@Component({
+  selector: 'app-autorizaciones-pago',
+  standalone: true,
+  imports: [CommonModule, FormsModule, TieneRolDirective],
+  templateUrl: './autorizaciones-pago.html',
+  styleUrl: './autorizaciones-pago.css',
+})
+export class AutorizacionesPago implements OnInit {
+  private readonly programacionService = inject(ProgramacionesPagoService);
+  private readonly autorizacionService = inject(AutorizacionesPagoService);
+  private readonly errorService = inject(ErrorFinanzasService);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  programaciones: ProgramacionPagoListaDto[] = [];
+  programacionSeleccionada: ProgramacionPagoDetalleRespuestaDto | null = null;
+  autorizaciones: AutorizacionPagoDto[] = [];
+
+  autorizacionParaDecidir: AutorizacionPagoDto | null = null;
+  decisionSeleccionada: DecisionAutorizacion = 'Aprobada';
+  comentario: string = '';
+  confirmandoDecision: boolean = false;
+
+  cargandoLista = false;
+  cargandoDetalle = false;
+  procesandoDecision = false;
+
+  mensajeExito = '';
+  mensajeError = '';
+  errorConcurrencia = false;
+  filtroEstado = 'Pendientes';
+
+  ngOnInit(): void {
+    this.cargarBandeja();
+  }
+
+  cargarBandeja(): void {
+    this.cargandoLista = true;
+    this.mensajeError = '';
+    this.errorConcurrencia = false;
+
+    this.programacionService
+      .listar()
+      .pipe(
+        finalize(() => {
+          this.cargandoLista = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: lista => {
+          this.programaciones = Array.isArray(lista) ? lista : [];
+          this.cdr.detectChanges();
+        },
+        error: error => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  get programacionesFiltradas(): ProgramacionPagoListaDto[] {
+    if (this.filtroEstado === 'Pendientes') {
+      return this.programaciones.filter(p =>
+        ['PendienteAprobacion', 'EnAutorizacion'].includes(p.estado),
+      );
+    }
+    return this.programaciones;
+  }
+
+  seleccionarProgramacion(p: ProgramacionPagoListaDto): void {
+    this.cargandoDetalle = true;
+    this.mensajeError = '';
+    this.mensajeExito = '';
+    this.autorizacionParaDecidir = null;
+    this.confirmandoDecision = false;
+    this.errorConcurrencia = false;
+
+    this.programacionService
+      .obtenerPorId(p.programacionPagoId)
+      .pipe(
+        finalize(() => {
+          this.cargandoDetalle = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: det => {
+          this.programacionSeleccionada = det;
+          this.cargarAutorizaciones(det.programacionPagoId);
+          this.cdr.detectChanges();
+        },
+        error: error => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  cargarAutorizaciones(programacionId: number): void {
+    this.autorizaciones = [];
+    this.programacionService.obtenerAutorizaciones(programacionId).subscribe({
+      next: auts => {
+        this.autorizaciones = Array.isArray(auts) ? auts : [];
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.autorizaciones = [];
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  iniciarDecision(aut: AutorizacionPagoDto, tipo: DecisionAutorizacion): void {
+    this.autorizacionParaDecidir = aut;
+    this.decisionSeleccionada = tipo;
+    this.comentario = '';
+    this.confirmandoDecision = true;
+    this.mensajeError = '';
+    this.errorConcurrencia = false;
+  }
+
+  cancelarDecision(): void {
+    this.autorizacionParaDecidir = null;
+    this.confirmandoDecision = false;
+    this.comentario = '';
+    this.mensajeError = '';
+  }
+
+  get esComentarioValido(): boolean {
+    if (this.decisionSeleccionada === 'Aprobada') {
+      return this.comentario.length <= 500;
+    }
+    const comentarioLimpio = this.comentario.trim();
+    return comentarioLimpio.length > 0 && comentarioLimpio.length <= 500;
+  }
+
+  ejecutarDecision(): void {
+    if (
+      !this.programacionSeleccionada ||
+      !this.autorizacionParaDecidir ||
+      !this.esComentarioValido ||
+      this.procesandoDecision
+    ) {
+      return;
+    }
+
+    const programacionId = this.programacionSeleccionada.programacionPagoId;
+    const autorizacionId = this.autorizacionParaDecidir.autorizacionPagoId;
+
+    const dto: DecidirAutorizacionPagoDto = {
+      decision: this.decisionSeleccionada,
+      comentario: this.comentario.trim() || null,
+      rowVersion: this.autorizacionParaDecidir.rowVersion,
+    };
+
+    this.procesandoDecision = true;
+    this.mensajeError = '';
+    this.mensajeExito = '';
+    this.errorConcurrencia = false;
+
+    this.autorizacionService
+      .decidir(programacionId, autorizacionId, dto)
+      .pipe(
+        finalize(() => {
+          this.procesandoDecision = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: resp => {
+          this.mensajeExito =
+            resp.mensaje ||
+            `Decisión '${this.decisionSeleccionada}' registrada exitosamente.`;
+          this.confirmandoDecision = false;
+          this.autorizacionParaDecidir = null;
+          this.comentario = '';
+          // Refrescar detalle y lista
+          this.cargarBandeja();
+          this.seleccionarProgramacion({
+            programacionPagoId: programacionId,
+          } as ProgramacionPagoListaDto);
+        },
+        error: error => {
+          if (error.status === 409) {
+            this.errorConcurrencia = true;
+            this.mensajeError =
+              'La autorización fue modificada por otro usuario o ya fue decidida. Por favor recargue los datos.';
+          } else if (error.status === 403) {
+            this.mensajeError =
+              'No tiene asignada esta autorización o existe un conflicto por separación de funciones (el creador no puede autorizar su propio pago).';
+          } else {
+            this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
+          }
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  recargarDetalle(): void {
+    if (this.programacionSeleccionada) {
+      this.seleccionarProgramacion({
+        programacionPagoId: this.programacionSeleccionada.programacionPagoId,
+      } as ProgramacionPagoListaDto);
+    }
+  }
+}

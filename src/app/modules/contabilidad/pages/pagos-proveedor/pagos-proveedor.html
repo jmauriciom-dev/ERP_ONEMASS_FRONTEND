@@ -1,0 +1,142 @@
+<section class="pagina-pagos-proveedor container-fluid py-3">
+  <header class="mb-4 pb-2 border-bottom d-flex flex-wrap justify-content-between align-items-center">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Tesorería / Pagos / Aplicación</p>
+      <h1 class="h3 fw-bold mb-1">Aplicación de Pagos a Proveedores</h1>
+      <p class="text-muted mb-0">Imputación y cierre de saldos en cuentas por pagar a partir de pagos confirmados.</p>
+    </div>
+  </header>
+
+  <!-- Mensajes -->
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert">
+    <i class="bi bi-shield-x me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button
+      *ngIf="errorConcurrencia"
+      type="button"
+      class="btn btn-sm btn-outline-danger ms-3"
+      (click)="recargar()"
+    >
+      <i class="bi bi-arrow-clockwise me-1"></i>
+      Recargar
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="alert">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Formulario de Búsqueda / Selección -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-6 col-lg-4">
+          <label for="pagoIdInput" class="form-label fw-semibold">ID de Pago a Proveedor</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-hash"></i></span>
+            <input
+              id="pagoIdInput"
+              type="number"
+              class="form-control"
+              [(ngModel)]="pagoIdInput"
+              placeholder="Ej. 1"
+            />
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="cargando || !pagoIdInput"
+              (click)="consultar()"
+            >
+              <i class="bi bi-search me-1"></i> Consultar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-muted small mt-2">Cargando datos del pago...</p>
+  </div>
+
+  <!-- Detalle del Pago y Aplicación -->
+  <div *ngIf="pago && !cargando" class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <div>
+        <span class="text-muted small">Pago a Proveedor</span>
+        <h2 class="h5 fw-bold mb-0">Pago #{{ pago.pagoProveedorId }}</h2>
+      </div>
+      <span
+        class="badge fs-6"
+        [ngClass]="yaAplicado ? 'bg-success text-white' : 'bg-primary text-white'"
+      >
+        {{ yaAplicado ? 'Aplicado' : pago.estado }}
+      </span>
+    </div>
+
+    <div class="card-body">
+      <div class="row g-4 mb-4">
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Orden de Pago</span>
+          <strong>#{{ pago.ordenPagoId }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Referencia Bancaria</span>
+          <strong class="font-monospace">{{ pago.referenciaBancaria }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Fecha de Confirmación</span>
+          <strong>{{ pago.fechaPago | date:'dd/MM/yyyy HH:mm' }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Importe Confirmado</span>
+          <strong class="text-primary font-monospace fs-5">{{ pago.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
+        </div>
+      </div>
+
+      <!-- Cuadro Comparativo de Saldos -->
+      <div class="card bg-light border-0 p-3 mb-4">
+        <h3 class="h6 fw-bold mb-3 text-secondary">
+          <i class="bi bi-calculator me-1"></i> Impacto en Cuentas por Pagar
+        </h3>
+        <div class="row g-3 text-center">
+          <div class="col-md-4">
+            <span class="text-muted small d-block">Saldo Anterior de Cuotas</span>
+            <span class="fs-5 fw-bold text-dark font-monospace">{{ saldoAnterior | currency:'PEN':'symbol':'1.2-2' }}</span>
+          </div>
+          <div class="col-md-4">
+            <span class="text-muted small d-block">Importe a Imputar</span>
+            <span class="fs-5 fw-bold text-danger font-monospace">- {{ pago.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</span>
+          </div>
+          <div class="col-md-4">
+            <span class="text-muted small d-block">Saldo Posterior Esperado</span>
+            <span class="fs-5 fw-bold text-success font-monospace">{{ saldoPosteriorEsperado | currency:'PEN':'symbol':'1.2-2' }}</span>
+          </div>
+        </div>
+        <div class="text-center mt-3 small text-muted">
+          Estado posterior proyectado de las cuotas:
+          <span class="badge bg-success ms-1" *ngIf="saldoPosteriorEsperado === 0">Pagada</span>
+          <span class="badge bg-info text-dark ms-1" *ngIf="saldoPosteriorEsperado > 0">ParcialmentePagada</span>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+        <span class="text-muted small">RowVersion validado en servidor de manera concurrente.</span>
+        <ng-container *appTieneRol="['EJECUTOR_TESORERIA']; requiereEscritura: true">
+          <button
+            type="button"
+            class="btn btn-success"
+            [disabled]="yaAplicado || aplicando"
+            (click)="aplicarPago()"
+          >
+            <span *ngIf="aplicando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            <i *ngIf="!aplicando && !yaAplicado" class="bi bi-check2-circle me-1"></i>
+            {{ yaAplicado ? 'Pago Ya Aplicado' : (aplicando ? 'Aplicando...' : 'Aplicar Pago') }}
+          </button>
+        </ng-container>
+      </div>
+    </div>
+  </div>
+</section>
