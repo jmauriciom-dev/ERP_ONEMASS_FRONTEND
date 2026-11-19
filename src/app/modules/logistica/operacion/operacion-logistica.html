@@ -129,7 +129,7 @@
           </p>
         }
       </div>
-      @if (seccion !== 'viajes') {
+      @if (seccion !== 'viajes' && puede('COORDINADOR_DISTRIBUCION')) {
         <button class="primario" type="button" [disabled]="ocupado()" (click)="editar()">
           <i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar {{ nombreRegistro }}
         </button>
@@ -337,7 +337,7 @@
                     >
                       <i class="bi bi-eye" aria-hidden="true"></i> Ver
                     </button>
-                    <button type="button" [disabled]="ocupado()" (click)="editar(registro)">
+                    @if (puede('COORDINADOR_DISTRIBUCION')) { <button type="button" [disabled]="ocupado()" (click)="editar(registro)">
                       <i class="bi bi-pencil" aria-hidden="true"></i> Editar
                     </button>
                     <button
@@ -347,7 +347,7 @@
                       (click)="confirmarEliminar(registro)"
                     >
                       <i class="bi bi-trash3" aria-hidden="true"></i> Eliminar
-                    </button>
+                    </button> }
                     @if (seccion === 'camaras') {
                       <button type="button" [disabled]="ocupado()" (click)="ver(registro)">
                         Lecturas y alertas
@@ -418,7 +418,7 @@
               <span class="solicitudes-total">{{ lecturas().length }}</span>
             </div>
 
-            @if (camara['estado'] === 'Operativa' && camara['habilitado']) {
+            @if (camara['estado'] === 'Operativa' && camara['habilitado'] && puede('CONDUCTOR')) {
               <form
                 class="camara-lectura-form"
                 #medicion="ngForm"
@@ -646,7 +646,7 @@
                   <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Descargar constancia PDF
                 </button>
               </article>
-              <form
+              @if (puede('CONDUCTOR')) { <form
                 class="viaje-evidencia-form"
                 (ngSubmit)="adjuntarEvidencia(registro, archivoEvidencia)"
               >
@@ -667,7 +667,7 @@
                 <button type="submit" [disabled]="ocupado() || !archivoEntrega()">
                   <i class="bi bi-paperclip" aria-hidden="true"></i> Adjuntar
                 </button>
-              </form>
+              </form> }
               <ul class="viaje-archivos">
                 @for (archivo of datos.archivos; track archivo.id) {
                   <li>
@@ -709,7 +709,7 @@
             @if (!datos.monedas.length) {
               <p class="aviso">No hay monedas habilitadas para registrar el flete.</p>
             }
-            <form class="viaje-flete-form" #fleteForm="ngForm" (ngSubmit)="guardarFlete(registro)">
+            @if (puede('COORDINADOR_DISTRIBUCION')) { <form class="viaje-flete-form" #fleteForm="ngForm" (ngSubmit)="guardarFlete(registro)">
               <label
                 >Importe
                 <input
@@ -746,7 +746,9 @@
               >
                 Guardar flete
               </button>
-            </form>
+            </form> } @else if (datos.flete) {
+              <p>{{ datos.flete.importe }} {{ datos.flete.monedaCodigo }} · {{ datos.flete.referencia || 'Sin referencia' }}</p>
+            }
           } @else if (ocupado()) {
             <p class="secundario" role="status">Cargando flete…</p>
           }
@@ -754,7 +756,7 @@
       } @else {
         <div class="incidencias-viaje">
           <h3>Incidencias</h3>
-          <form #inc="ngForm" (ngSubmit)="registrarEvento(registro)">
+          @if (puede('CONDUCTOR')) { <form #inc="ngForm" (ngSubmit)="registrarEvento(registro)">
             <label
               >Tipo
               <input name="tipo" required maxlength="50" [(ngModel)]="incidencia.tipoIncidencia"
@@ -779,7 +781,7 @@
             <button type="submit" [disabled]="inc.invalid || ocupado()">
               Registrar incidencia
             </button>
-          </form>
+          </form> }
           <ng-container [ngTemplateOutlet]="eventosDetalle"></ng-container>
         </div>
       }
@@ -796,7 +798,7 @@
         <span class="estado" [attr.data-estado]="evento['estado']">{{ evento['estado'] }}</span>
       </div>
       <p>{{ evento['descripcion'] }}</p>
-      @if (evento['estado'] === 'Pendiente') {
+      @if (evento['estado'] === 'Pendiente' && puede('COORDINADOR_DISTRIBUCION')) {
         <form #accion="ngForm" (ngSubmit)="cerrarEvento(idEvento(evento))">
           <label
             >Acción correctiva
