@@ -52,4 +52,10 @@ export const PLANEAMIENTO_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/clasificacion-abc/clasificacion-abc').then((m) => m.ClasificacionAbcPagina),
   },
+    // PE.01.03.02 - Políticas de stock
+  {
+    path: 'politicas-stock',
+    loadComponent: () =>
+      import('./pages/politicas-stock/politicas-stock').then((m) => m.PoliticasStock),
+  },
 ];

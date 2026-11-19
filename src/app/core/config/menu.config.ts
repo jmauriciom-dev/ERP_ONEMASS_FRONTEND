@@ -460,6 +460,7 @@ export const MENU: AppMenu[] = [
       nombre: 'Clasificación ABC y rotación',
       opciones: [
         { nombre: 'Clasificación ABC', ruta: '/planeamiento/clasificacion-abc', proceso: 'PE.01.03.01' },
+        { nombre: 'Política de stock', ruta: '/planeamiento/politicas-stock', proceso: 'PE.01.03.02' },
       ],
     },
   ],
