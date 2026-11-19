@@ -1,12 +1,12 @@
 <div class="titulo">
-  <p class="miga">{{ personal ? 'Mis solicitudes de pedido' : 'Compras › Solicitudes de pedido' }}</p>
+  <p class="miga">{{ personal ? 'Solicitudes de mi sucursal' : 'Compras › Solicitudes de pedido' }}</p>
   <div class="titulo-fila">
     <div>
       <h2>{{ corrigiendo() ? 'Corregir solicitud de pedido' : 'Solicitud de pedido' }}</h2>
       <p class="descripcion">Registra lo que necesita tu área para enviarlo a autorización.</p>
     </div>
     <a class="btn-secundario" [routerLink]="rutaBandeja">
-      <i class="bi bi-arrow-left" aria-hidden="true"></i> {{ personal ? 'Mis solicitudes' : 'Ver bandeja' }}
+      <i class="bi bi-arrow-left" aria-hidden="true"></i> {{ personal ? 'Solicitudes de mi sucursal' : 'Ver bandeja' }}
     </a>
   </div>
 </div>

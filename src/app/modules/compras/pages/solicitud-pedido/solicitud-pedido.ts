@@ -103,7 +103,9 @@ export class SolicitudPedido implements OnInit {
       original.sucursalId === null ||
       !Number.isInteger(original.sucursalId) ||
       original.sucursalId <= 0 ||
-      !this.puedeSolicitarRol()
+      !this.puedeSolicitarRol() ||
+      (!this.auth.tieneRol(ROL_GENERAL_PRUEBAS) &&
+        original.creadoPorUsuarioId !== this.auth.usuario()?.usuarioId)
     ) {
       return false;
     }

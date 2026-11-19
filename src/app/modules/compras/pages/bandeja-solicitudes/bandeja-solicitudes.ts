@@ -115,7 +115,9 @@ export class BandejaSolicitudes implements OnInit {
     if (
       solicitud.estado !== 'RECHAZADA' ||
       solicitud.sucursalId === null ||
-      !this.puedeSolicitar()
+      !this.puedeSolicitar() ||
+      (!this.auth.tieneRol(ROL_GENERAL_PRUEBAS) &&
+        solicitud.creadoPorUsuarioId !== this.auth.usuario()?.usuarioId)
     ) {
       return false;
     }
