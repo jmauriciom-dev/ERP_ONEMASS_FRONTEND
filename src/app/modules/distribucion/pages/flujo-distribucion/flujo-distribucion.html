@@ -193,6 +193,9 @@
   @if (etapa === 'despacho/transporte' && p.estado === 'POR_DESPACHAR' && guia) {
     <section class="tarjeta detalle">
       <h3>5. Asignar transporte y despachar</h3>
+      @if (guia.pesoBrutoTotalKg <= 0) {
+        <p class="mensaje aviso">Esta guía no tiene peso registrado porque el producto carece de peso en el catálogo. Se podrá asignar el transporte, pero la capacidad por peso no podrá verificarse automáticamente; completa el peso del producto en Maestros.</p>
+      }
       @if (transporte; as t) {
         <p>{{ t.placa }} · {{ t.conductor }} · {{ t.ruta }} · {{ t.estado }}</p>
         @if (puede('OPERARIO_CEDI')) { <button type="button" class="btn-primario" [disabled]="ocupado" (click)="despachar()">Confirmar despacho</button> }

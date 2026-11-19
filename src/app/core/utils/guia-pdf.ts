@@ -1,4 +1,5 @@
 import type { GuiaRemision } from '../models/distribucion/distribucion';
+import { agregarCabeceraOneMass } from './pdf-cabecera';
 
 const numero = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 4 });
 
@@ -11,22 +12,14 @@ export async function generarGuiaPdf(guia: GuiaRemision, pedido: string) {
   const margen = 15;
 
   doc.setProperties({ title: `Guía de remisión ${guia.numeroCompleto}`, author: 'OneMASS' });
-  doc.setTextColor(64, 59, 150);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('OneMASS', margen, 16);
-  doc.setFontSize(22);
-  doc.text('Guía de remisión', margen, 26);
-  doc.setTextColor(32, 35, 56);
-  doc.setFontSize(10);
-  doc.text(`${guia.numeroCompleto}  |  Pedido ${pedido}`, margen, 33);
-  doc.setDrawColor(64, 59, 150);
-  doc.line(margen, 37, 195, 37);
+  await agregarCabeceraOneMass(doc, 'GUÍA DE REMISIÓN', guia.numeroCompleto);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
   doc.setTextColor(115, 77, 0);
-  doc.text('Documento de prueba · Emisión simulada', margen, 44);
+  doc.text(`Pedido ${pedido} · Documento de prueba · Emisión simulada`, margen, 48);
 
   autoTable(doc, {
-    startY: 49,
+    startY: 53,
     margin: { top: margen, right: margen, bottom: 18, left: margen },
     theme: 'grid',
     styles: { fontSize: 9, cellPadding: 2.4, overflow: 'linebreak' },
