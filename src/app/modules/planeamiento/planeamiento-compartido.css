@@ -1033,3 +1033,79 @@
   font-size: 1.1rem;
   color: var(--pl-texto);
 }
+
+/* ================= Validación y selección (PE.01.02.02) ================= */
+
+.chip-recomendado {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1d5fa8;
+  background: #e0efff;
+  border-radius: 999px;
+}
+
+.fila-seleccionada td {
+  background-color: #f1efff;
+}
+
+.btn-enlace-boton {
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.panel-validacion {
+  margin-top: 24px;
+}
+
+.panel-validacion-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.panel-validacion-cabecera h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.panel-validacion-cabecera p {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--pl-texto-suave);
+}
+
+.acciones-modelo {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-peligro {
+  color: #b42318;
+  border-color: #f0b4b0;
+}
+
+.btn-peligro:hover {
+  background: #fdecec;
+}
+
+.historial-decision {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  font-size: 0.86rem;
+  list-style: none;
+  background: var(--pl-fondo);
+  border: 1px solid var(--pl-borde);
+  border-left: 4px solid var(--pl-primario);
+  border-radius: 10px;
+}

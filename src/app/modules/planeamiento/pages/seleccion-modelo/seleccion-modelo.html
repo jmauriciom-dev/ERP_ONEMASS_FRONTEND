@@ -1,0 +1,219 @@
+<div class="contenedor-pagina">
+  <div class="cabecera">
+    <div>
+      <h2>Validación y selección del modelo</h2>
+      <p>PE.01.02.02 · Compara los modelos candidatos, elige el óptimo y su aprobación</p>
+    </div>
+
+    <div class="selector-dataset">
+      <label for="selectorCiclo">Ciclo</label>
+      <select
+        id="selectorCiclo"
+        [disabled]="cargando()"
+        (change)="alSeleccionarCiclo($any($event.target).value)">
+        <option value="0">Seleccione un ciclo</option>
+        @for (c of ciclos(); track c.id) {
+          <option [value]="c.id">{{ c.codigo }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <div class="estado-mensaje">Cargando ciclos desde el servidor...</div>
+  } @else if (errorMensaje()) {
+    <div class="estado-error">{{ errorMensaje() }}</div>
+  } @else if (!cicloId()) {
+    <div class="estado-mensaje">Seleccione un ciclo para ver sus modelos candidatos.</div>
+  } @else if (cargandoModelos()) {
+    <div class="estado-mensaje">Cargando modelos del ciclo...</div>
+  } @else {
+    <!-- Comparativo de modelos candidatos -->
+    <div class="tabla-contenedor">
+      <table class="tabla-erp">
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th>Algoritmo</th>
+            <th>Dataset</th>
+            <th class="texto-derecha">MAPE</th>
+            <th class="texto-derecha">WAPE</th>
+            <th class="texto-derecha">Sesgo</th>
+            <th>Entrenamiento</th>
+            <th>Aprobación</th>
+            <th class="texto-centro">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of modelos(); track m.id) {
+            <tr [class.fila-seleccionada]="m.id === modeloSeleccionadoId()">
+              <td>
+                <strong>{{ m.versionModelo }}</strong>
+                @if (m.esModeloOptimo) {
+                  <span class="chip-optimo">★ Óptimo</span>
+                }
+                @if (m.id === recomendadoId() && !m.esModeloOptimo) {
+                  <span class="chip-recomendado">Menor WAPE</span>
+                }
+              </td>
+              <td>{{ m.algoritmo }}</td>
+              <td>v{{ m.datasetVersion }}</td>
+              <td class="texto-derecha">{{ m.mape !== null ? (m.mape | number: '1.0-2') + '%' : '-' }}</td>
+              <td class="texto-derecha">{{ m.wape !== null ? (m.wape | number: '1.0-2') + '%' : '-' }}</td>
+              <td class="texto-derecha">{{ m.sesgo !== null ? (m.sesgo | number: '1.0-2') + '%' : '-' }}</td>
+              <td><span [class]="claseEntrenamiento(m)">{{ etiquetaEntrenamiento(m) }}</span></td>
+              <td><span [class]="claseAprobacion(m)">{{ etiquetaAprobacion(m) }}</span></td>
+              <td class="texto-centro">
+                <button type="button" class="btn-enlace btn-enlace-boton" (click)="verValidacion(m)">
+                  Ver validación
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="sin-datos">
+                Este ciclo todavía no tiene modelos candidatos.
+                <a class="btn-enlace" routerLink="/planeamiento/modelos">Registrar un entrenamiento</a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Detalle del modelo elegido -->
+    @if (modeloSeleccionado(); as m) {
+      <section class="panel-validacion">
+        <div class="panel-validacion-cabecera">
+          <div>
+            <h3>Validación de {{ m.versionModelo }}</h3>
+            <p>
+              {{ m.algoritmo }} · Cumple la meta en
+              {{ resumenValidacion().cumplen }} de {{ resumenValidacion().total }} categorías
+            </p>
+          </div>
+
+          <div class="acciones-modelo">
+            @if (puedeSeleccionar(m)) {
+              <button type="button" class="btn-primario" (click)="abrirAccion('seleccionar')">
+                Seleccionar como óptimo
+              </button>
+            }
+            @if (puedeDecidir(m)) {
+              <button type="button" class="btn-primario" (click)="abrirAccion('aprobar')">Aprobar</button>
+              <button type="button" class="btn-secundario btn-peligro" (click)="abrirAccion('rechazar')">
+                Rechazar
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (aprobacion(); as a) {
+          @if (a.seleccionadoPorNombre || a.aprobadoPorNombre) {
+            <ul class="historial-decision">
+              @if (a.seleccionadoPorNombre) {
+                <li><strong>Seleccionado por:</strong> {{ a.seleccionadoPorNombre }}</li>
+              }
+              @if (a.aprobadoPorNombre) {
+                <li>
+                  <strong>{{ m.estadoAprobacionId === 3 ? 'Rechazado por:' : 'Aprobado por:' }}</strong>
+                  {{ a.aprobadoPorNombre }}
+                  @if (a.fechaAprobacion) {
+                    · {{ a.fechaAprobacion | date: 'dd/MM/yyyy HH:mm' }}
+                  }
+                </li>
+              }
+              @if (a.comentarioAprobacion) {
+                <li><strong>Comentario:</strong> {{ a.comentarioAprobacion }}</li>
+              }
+            </ul>
+          }
+        }
+
+        @if (cargandoDetalle()) {
+          <div class="estado-mensaje">Cargando validaciones...</div>
+        } @else {
+          <div class="tabla-contenedor">
+            <table class="tabla-erp">
+              <thead>
+                <tr>
+                  <th>Categoría</th>
+                  <th>Período validado</th>
+                  <th class="texto-derecha">MAPE</th>
+                  <th class="texto-derecha">Meta MAPE</th>
+                  <th class="texto-derecha">WAPE</th>
+                  <th class="texto-derecha">Meta WAPE</th>
+                  <th class="texto-derecha">Sesgo</th>
+                  <th class="texto-centro">¿Cumple?</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (v of validaciones(); track v.id) {
+                  <tr>
+                    <td><strong>{{ v.categoria }}</strong></td>
+                    <td>{{ v.periodoDesde | date: 'dd/MM/yy' }} – {{ v.periodoHasta | date: 'dd/MM/yy' }}</td>
+                    <td class="texto-derecha">{{ v.mape | number: '1.0-2' }}%</td>
+                    <td class="texto-derecha">{{ v.metaMape | number: '1.0-2' }}%</td>
+                    <td class="texto-derecha">{{ v.wape | number: '1.0-2' }}%</td>
+                    <td class="texto-derecha">{{ v.metaWape | number: '1.0-2' }}%</td>
+                    <td class="texto-derecha">{{ v.sesgo | number: '1.0-2' }}%</td>
+                    <td class="texto-centro">
+                      <span [class]="v.cumpleMeta ? 'badge-activo' : 'badge-inactivo'">
+                        {{ v.cumpleMeta ? 'Sí' : 'No' }}
+                      </span>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="8" class="sin-datos">
+                      Este modelo todavía no tiene validaciones por categoría.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  @if (accion()) {
+    <div class="modal-overlay">
+      <div class="modal-card">
+        <h3>{{ tituloAccion() }}</h3>
+        <p class="modal-subtitulo">
+          Modelo {{ modeloSeleccionado()?.versionModelo }}.
+          @if (accion() === 'aprobar') {
+            La aprobación debe hacerla un usuario distinto al que seleccionó el modelo.
+          }
+        </p>
+
+        @if (errorModal()) {
+          <div class="estado-error modal-error">{{ errorModal() }}</div>
+        }
+
+        <form [formGroup]="decisionForm" (ngSubmit)="confirmarAccion()">
+          <div class="form-group">
+            <label>Id del usuario que realiza la acción *</label>
+            <input type="number" formControlName="usuarioId" min="1" placeholder="Ej. 1" />
+          </div>
+
+          @if (accion() !== 'seleccionar') {
+            <div class="form-group">
+              <label>{{ accion() === 'rechazar' ? 'Motivo del rechazo *' : 'Comentario (opcional)' }}</label>
+              <textarea formControlName="comentario" rows="3" maxlength="500"></textarea>
+            </div>
+          }
+
+          <div class="modal-acciones">
+            <button type="button" class="btn-secundario" (click)="cerrarAccion()">Cancelar</button>
+            <button type="submit" class="btn-primario" [disabled]="decisionForm.invalid || procesando()">
+              {{ procesando() ? 'Procesando...' : 'Confirmar' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>
