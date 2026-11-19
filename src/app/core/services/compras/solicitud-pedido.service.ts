@@ -1,9 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { inject, Injectable, isDevMode } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_CONFIG } from '../../config/api.config';
-import { SOLICITUDES_PERSONALES } from '../../config/solicitudes.config';
 import {
   SolicitudPedido,
   SolicitudPedidoGuardar,
@@ -13,9 +12,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class SolicitudPedidoService {
   private readonly http = inject(HttpClient);
-  private readonly url = inject(SOLICITUDES_PERSONALES)
-    ? `${isDevMode() ? '/api' : API_CONFIG.baseUrl}/solicitudes-area`
-    : `${API_CONFIG.baseUrl}/solicitudes-pedido`;
+  private readonly url = `${API_CONFIG.baseUrl}/solicitudes-pedido`;
 
   listar(estado?: string): Observable<SolicitudPedidoLista[]> {
     const params = estado ? new HttpParams().set('estado', estado) : undefined;

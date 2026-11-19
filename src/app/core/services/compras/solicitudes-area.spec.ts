@@ -11,7 +11,7 @@ import { SolicitudPedidoService } from './solicitud-pedido.service';
 import { sesionInterceptor } from '../../interceptors/jwt';
 import { AuthService } from '../auth';
 
-describe('Solicitudes compartidas por las áreas', () => {
+describe('Solicitudes de Compras en ambas rutas', () => {
   let area: EnvironmentInjector;
   let http: HttpTestingController;
 
@@ -31,9 +31,9 @@ describe('Solicitudes compartidas por las áreas', () => {
     area.destroy();
   });
 
-  it('usa el servicio personal en la ruta compartida y conserva el servicio de Compras', () => {
+  it('usa el mismo endpoint protegido en la ruta personal y en Compras', () => {
     area.get(SolicitudPedidoService).listar().subscribe();
-    const personales = http.expectOne('/api/solicitudes-area');
+    const personales = http.expectOne(API_CONFIG.baseUrl + '/solicitudes-pedido');
     expect(personales.request.headers.get('Authorization')).toBe('Bearer sesion-prueba');
     personales.flush([]);
 
@@ -45,22 +45,22 @@ describe('Solicitudes compartidas por las áreas', () => {
     const solicitud: SolicitudPedidoGuardar = { areaSolicitante: 'Transporte', tipo: 'SERVICIO', detalles: [{ cantidad: 1, descripcion: 'Mantenimiento' }] };
     const servicio = area.get(SolicitudPedidoService);
     servicio.crear(solicitud).subscribe();
-    const crear = http.expectOne('/api/solicitudes-area');
+    const crear = http.expectOne(API_CONFIG.baseUrl + '/solicitudes-pedido');
     expect(crear.request.method).toBe('POST');
     expect(crear.request.body).toEqual(solicitud);
     crear.flush({ id: 15 });
 
     servicio.corregir(15, solicitud).subscribe();
-    const corregir = http.expectOne('/api/solicitudes-area/15');
+    const corregir = http.expectOne(API_CONFIG.baseUrl + '/solicitudes-pedido/15');
     expect(corregir.request.method).toBe('PUT');
     corregir.flush({ id: 15 });
   });
 
   it('carga los catálogos de consulta del acceso compartido', () => {
     area.get(CatalogosService).productos().subscribe();
-    http.expectOne('/api/solicitudes-area/catalogos/productos').flush([]);
+    http.expectOne(API_CONFIG.baseUrl + '/catalogos/productos').flush([]);
     area.get(CatalogoServicioService).listar().subscribe();
-    http.expectOne('/api/solicitudes-area/catalogos/servicios').flush([]);
+    http.expectOne(API_CONFIG.baseUrl + '/catalogo-servicios').flush([]);
   });
 
   it('mantiene el token fuera de otros destinos', () => {

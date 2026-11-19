@@ -1,4 +1,8 @@
 import { Routes } from '@angular/router';
+import { authGuard } from '../../core/guards/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../core/config/acceso.config';
+
+const solo = (...roles: string[]) => ({ canActivate: [authGuard], data: { roles: [...roles, ROL_GENERAL_PRUEBAS] } });
 
 export const COMPRAS_ROUTES: Routes = [
   {
@@ -21,11 +25,13 @@ export const COMPRAS_ROUTES: Routes = [
   },
   {
     path: 'solicitudes/nueva',
+    ...solo('SOLICITANTE_AREA'),
     loadComponent: () =>
       import('./pages/solicitud-pedido/solicitud-pedido').then((m) => m.SolicitudPedido),
   },
   {
     path: 'solicitudes/autorizacion',
+    ...solo('JEFATURA_AREA'),
     loadComponent: () =>
       import('./pages/autorizacion-solicitudes/autorizacion-solicitudes').then(
         (m) => m.AutorizacionSolicitudes
@@ -33,6 +39,7 @@ export const COMPRAS_ROUTES: Routes = [
   },
   {
     path: 'cotizaciones/consolidacion',
+    ...solo('ANALISTA_COMPRAS'),
     loadComponent: () =>
       import('./pages/consolidacion-cotizaciones/consolidacion-cotizaciones').then(
         (m) => m.ConsolidacionCotizaciones
@@ -40,6 +47,7 @@ export const COMPRAS_ROUTES: Routes = [
   },
   {
     path: 'cotizaciones/registro',
+    ...solo('ANALISTA_COMPRAS'),
     loadComponent: () =>
       import('./pages/registro-cotizaciones/registro-cotizaciones').then(
         (m) => m.RegistroCotizaciones
@@ -47,11 +55,13 @@ export const COMPRAS_ROUTES: Routes = [
   },
   {
     path: 'cotizaciones/comparativo',
+    ...solo('ANALISTA_COMPRAS', 'COMITE_COMPRAS'),
     loadComponent: () =>
       import('./pages/cuadro-comparativo/cuadro-comparativo').then((m) => m.CuadroComparativo),
   },
   {
     path: 'ordenes/emision',
+    ...solo('ANALISTA_COMPRAS', 'JEFATURA_AREA'),
     loadComponent: () =>
       import('./pages/orden-compra/orden-compra').then((m) => m.OrdenCompra),
   },

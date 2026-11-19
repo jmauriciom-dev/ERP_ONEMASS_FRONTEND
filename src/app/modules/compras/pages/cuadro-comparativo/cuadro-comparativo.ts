@@ -5,10 +5,15 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Comparativo, SolicitudCotizacionLista } from '../../../../core/models/compras/cotizacion';
 import { CotizacionService } from '../../../../core/services/compras/cotizacion.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
+import { AuthService } from '../../../../core/services/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 
 @Component({ selector: 'app-cuadro-comparativo', imports: [FormsModule, DecimalPipe, RouterLink], templateUrl: './cuadro-comparativo.html', styleUrl: './cuadro-comparativo.css' })
 export class CuadroComparativo implements OnInit {
   private readonly api = inject(CotizacionService); private readonly ruta = inject(ActivatedRoute);
+  readonly auth = inject(AuthService);
+  readonly puedeProponer = () => this.auth.tieneRol('ANALISTA_COMPRAS', ROL_GENERAL_PRUEBAS);
+  readonly puedeDecidir = () => this.auth.tieneRol('COMITE_COMPRAS', ROL_GENERAL_PRUEBAS);
   solicitudes = signal<SolicitudCotizacionLista[]>([]); cuadro = signal<Comparativo | null>(null);
   seleccionado = signal<number | null>(null); justificacion = signal(''); motivo = signal('');
   error = signal(''); mensaje = signal(''); procesando = signal(false);

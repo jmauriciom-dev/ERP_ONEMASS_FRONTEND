@@ -7,6 +7,7 @@ export interface OpcionMenu {
   nombre: string;
   ruta: string;
   proceso?: string; // código del proceso que la justifica
+  roles?: string[];
 }
 
 // Un grupo = un desplegable de la barra morada (ej. "Caja")
@@ -56,21 +57,21 @@ export const MENU: AppMenu[] = [
         nombre: 'Solicitudes',
         opciones: [
           { nombre: 'Bandeja de solicitudes', ruta: '/compras/solicitudes/bandeja' },
-          { nombre: 'Solicitud de pedido', ruta: '/compras/solicitudes/nueva' },
-          { nombre: 'Autorización', ruta: '/compras/solicitudes/autorizacion' },
+          { nombre: 'Solicitud de pedido', ruta: '/compras/solicitudes/nueva', roles: ['SOLICITANTE_AREA'] },
+          { nombre: 'Autorización', ruta: '/compras/solicitudes/autorizacion', roles: ['JEFATURA_AREA'] },
         ],
       },
       {
         nombre: 'Cotizaciones',
         opciones: [
-          { nombre: 'Consolidación', ruta: '/compras/cotizaciones/consolidacion' },
-          { nombre: 'Registro', ruta: '/compras/cotizaciones/registro' },
-          { nombre: 'Cuadro comparativo', ruta: '/compras/cotizaciones/comparativo' },
+          { nombre: 'Consolidación', ruta: '/compras/cotizaciones/consolidacion', roles: ['ANALISTA_COMPRAS'] },
+          { nombre: 'Registro', ruta: '/compras/cotizaciones/registro', roles: ['ANALISTA_COMPRAS'] },
+          { nombre: 'Cuadro comparativo', ruta: '/compras/cotizaciones/comparativo', roles: ['ANALISTA_COMPRAS', 'COMITE_COMPRAS'] },
         ],
       },
       {
         nombre: 'Órdenes de compra',
-        opciones: [{ nombre: 'Emitir orden', ruta: '/compras/ordenes/emision' }],
+        opciones: [{ nombre: 'Órdenes de compra', ruta: '/compras/ordenes/emision', roles: ['ANALISTA_COMPRAS', 'JEFATURA_AREA'] }],
       },
     ],
   },

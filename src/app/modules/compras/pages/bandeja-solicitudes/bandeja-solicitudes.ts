@@ -13,6 +13,8 @@ import { SolicitudPedidoService } from '../../../../core/services/compras/solici
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 import { descargarSolicitudPedidoPdf, verSolicitudPedidoPdf } from '../../../../core/utils/solicitud-pedido-pdf';
 import { SOLICITUDES_PERSONALES } from '../../../../core/config/solicitudes.config';
+import { AuthService } from '../../../../core/services/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 
 @Component({
   selector: 'app-bandeja-solicitudes',
@@ -24,6 +26,10 @@ export class BandejaSolicitudes implements OnInit {
   readonly personal = inject(SOLICITUDES_PERSONALES);
   readonly rutaNueva = this.personal ? '/solicitudes-compra/nueva' : '/compras/solicitudes/nueva';
   private readonly servicio = inject(SolicitudPedidoService);
+  readonly auth = inject(AuthService);
+  readonly puedeSolicitar = () => this.auth.tieneRol('SOLICITANTE_AREA', ROL_GENERAL_PRUEBAS);
+  readonly puedeAutorizar = () => this.auth.tieneRol('JEFATURA_AREA', ROL_GENERAL_PRUEBAS);
+  readonly puedeCotizar = () => this.auth.tieneRol('ANALISTA_COMPRAS', ROL_GENERAL_PRUEBAS);
 
   readonly estados = ESTADOS_SOLICITUD;
   readonly filtros = [{ valor: 'TODAS', etiqueta: 'Todas', clase: '' }, ...ESTADOS_SOLICITUD];

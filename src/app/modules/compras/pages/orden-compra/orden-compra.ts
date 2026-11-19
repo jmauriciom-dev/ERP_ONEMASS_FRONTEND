@@ -8,10 +8,15 @@ import { OrdenCompraService } from '../../../../core/services/compras/orden-comp
 import { SolicitudCotizacion, SolicitudCotizacionLista } from '../../../../core/models/compras/cotizacion';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 import { abrirDocumentoCompras, imprimirOrdenCompra } from '../../../../core/utils/imprimir-compras';
+import { AuthService } from '../../../../core/services/auth';
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 
 @Component({ selector: 'app-orden-compra', imports: [DecimalPipe, FormsModule], templateUrl: './orden-compra.html', styleUrl: './orden-compra.css' })
 export class OrdenCompra implements OnInit {
   private readonly api = inject(OrdenCompraService); private readonly cotizaciones = inject(CotizacionService); private readonly ruta = inject(ActivatedRoute);
+  readonly auth = inject(AuthService);
+  readonly puedeGestionar = () => this.auth.tieneRol('ANALISTA_COMPRAS', ROL_GENERAL_PRUEBAS);
+  readonly puedeConformar = () => this.auth.tieneRol('JEFATURA_AREA', ROL_GENERAL_PRUEBAS);
   ordenes = signal<OrdenCompraLista[]>([]); orden = signal<OrdenCompraModelo | null>(null); condiciones = signal<CondicionPago[]>([]);
   solicitudesCotizacion = signal<SolicitudCotizacionLista[]>([]); cotizacion = signal<SolicitudCotizacion | null>(null);
   cotizacionId = signal<number | null>(null); condicionId = signal<number | null>(null); tipoCambio = signal<number>(0);
@@ -19,10 +24,12 @@ export class OrdenCompra implements OnInit {
   error = signal(''); procesando = signal(false);
   ngOnInit() {
     this.recargar();
-    this.cotizaciones.listar().subscribe({ next: x => this.solicitudesCotizacion.set(x.filter(s => s.estado === 'ADJUDICADA' || s.estado === 'CON_ORDEN_COMPRA')), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las cotizaciones aprobadas.')) });
-    this.api.condiciones().subscribe({ next: x => this.condiciones.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las condiciones de pago.')) });
+    if (this.puedeGestionar()) {
+      this.cotizaciones.listar().subscribe({ next: x => this.solicitudesCotizacion.set(x.filter(s => s.estado === 'ADJUDICADA' || s.estado === 'CON_ORDEN_COMPRA')), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las cotizaciones aprobadas.')) });
+      this.api.condiciones().subscribe({ next: x => this.condiciones.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las condiciones de pago.')) });
+    }
     const cotizacionId = Number(this.ruta.snapshot.queryParamMap.get('cotizacionId'));
-    if (cotizacionId) this.seleccionarCotizacion(cotizacionId);
+    if (cotizacionId && this.puedeGestionar()) this.seleccionarCotizacion(cotizacionId);
     const ordenId = Number(this.ruta.snapshot.queryParamMap.get('ordenId'));
     if (ordenId) this.cargar(ordenId);
   }
@@ -36,7 +43,7 @@ export class OrdenCompra implements OnInit {
   sinSaldo() { return !this.saldo()?.lineas.some(l => l.cantidadPendiente > 0); }
   get proveedorGanador() { return this.cotizacion()?.cotizaciones.find(x => x.estado === 'SELECCIONADA') ?? null; }
   get requiereTipoCambio() { return !!this.proveedorGanador && this.proveedorGanador.monedaCodigo !== 'PEN'; }
-  recargar() { this.api.listar().subscribe({ next: x => this.ordenes.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las órdenes.')) }); }
+  recargar() { this.api.listar().subscribe({ next: x => this.ordenes.set(this.puedeGestionar() ? x : x.filter(o => o.tipoCompra === 'SERVICIO')), error: e => this.error.set(mensajeDeError(e, 'No se pudieron cargar las órdenes.')) }); }
   cargar(id: number) { this.orden.set(null); if (!id) return; this.api.obtener(id).subscribe({ next: x => this.orden.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudo cargar la orden.')) }); }
   generar() { const id = this.cotizacionId(), condicion = this.condicionId(), saldo = this.saldo(); if (!id || !condicion || !saldo || !this.proveedorGanador || (this.requiereTipoCambio && this.tipoCambio() <= 0)) return; const lineas = saldo.lineas.filter(l => Number(this.cantidades[l.solicitudCotizacionItemId]) > 0).map(l => ({ solicitudCotizacionItemId: l.solicitudCotizacionItemId, cantidad: Number(this.cantidades[l.solicitudCotizacionItemId]) })); if (!lineas.length || lineas.some(l => l.cantidad > (saldo.lineas.find(x => x.solicitudCotizacionItemId === l.solicitudCotizacionItemId)?.cantidadPendiente ?? 0))) { this.error.set('Indica cantidades positivas que no superen el saldo pendiente.'); return; } this.procesando.set(true); this.cotizaciones.generarOrden(id, condicion, this.requiereTipoCambio ? this.tipoCambio() : undefined, lineas).subscribe({ next: x => { this.orden.set(x); this.recargar(); this.consultarSaldo(); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo generar la orden.')); this.procesando.set(false); } }); }
   emitir() { const id = this.orden()?.ordenCompraId; if (!id) return; this.procesando.set(true); this.api.emitir(id).subscribe({ next: x => { this.orden.set(x); this.recargar(); this.procesando.set(false); }, error: e => { this.error.set(mensajeDeError(e, 'No se pudo emitir la orden.')); this.procesando.set(false); } }); }
