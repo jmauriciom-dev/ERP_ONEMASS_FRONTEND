@@ -25,7 +25,7 @@ export const PLANEAMIENTO_ROUTES: Routes = [
   },
   // PE.01.01.02 - Limpieza e ingeniería de variables
   {
-    path: 'features',
+    path: 'features-demanda',
     loadComponent: () =>
       import('./pages/features-demanda/features-demanda').then((m) => m.FeaturesDemanda),
   },
