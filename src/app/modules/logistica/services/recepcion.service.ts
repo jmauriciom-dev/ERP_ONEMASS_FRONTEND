@@ -32,6 +32,7 @@ export interface RecepcionBandejaDto {
   id: number;
   numero: string;
   numeroOC: string;
+  sucursalId: number | null;
   proveedor: string;
   fechaLlegada: string;
   guia: string;
