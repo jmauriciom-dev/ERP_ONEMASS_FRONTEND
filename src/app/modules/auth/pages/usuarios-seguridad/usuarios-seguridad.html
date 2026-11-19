@@ -1,7 +1,7 @@
 <div class="titulo">
   <p>Seguridad › Usuarios y roles</p>
   <h2>Administración de accesos</h2>
-  <p>Crea cuentas y define qué procesos del ERP puede utilizar cada persona.</p>
+  <p>Crea cuentas y define qué procesos y sucursales del ERP puede utilizar cada persona.</p>
 </div>
 
 @if (!modalAbierto() && error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
@@ -15,7 +15,14 @@
     </div>
     <div class="tabla-contenedor" tabindex="0" aria-label="Lista de usuarios; desplázate para ver más">
       <table>
-        <thead><tr><th>Usuario</th><th>Acceso</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Acceso</th>
+            <th>Sucursales</th>
+            <th><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
         <tbody>
           @for (usuario of usuarios(); track usuario.usuarioId) {
             <tr>
@@ -29,9 +36,30 @@
                   <span class="etiqueta sin-rol">Sin rol</span>
                 }
               </td>
-              <td><button type="button" class="secundario" (click)="editar(usuario)">Editar roles</button></td>
+              <td>
+                <span [class]="claseIndicadorTerritorial(usuario)">{{ indicadorTerritorial(usuario) }}</span>
+              </td>
+              <td>
+                <div class="fila-acciones">
+                  <button type="button" class="secundario" (click)="editar(usuario)">Editar roles</button>
+                  @if (puedeAdministrarSucursales()) {
+                    <button
+                      type="button"
+                      class="secundario btn-sucursales"
+                      [disabled]="esUsuarioAutenticado(usuario)"
+                      [title]="esUsuarioAutenticado(usuario) ? mensajeAutoasignacion : 'Asignar sucursales'"
+                      [attr.aria-label]="'Asignar sucursales a ' + usuario.nombre + ' ' + usuario.apellidos"
+                      (click)="abrirSucursales(usuario)">
+                      Asignar sucursales
+                    </button>
+                  }
+                </div>
+                @if (puedeAdministrarSucursales() && esUsuarioAutenticado(usuario)) {
+                  <small class="aviso-autoasignacion">{{ mensajeAutoasignacion }}</small>
+                }
+              </td>
             </tr>
-          } @empty { <tr><td colspan="3">No hay usuarios registrados.</td></tr> }
+          } @empty { <tr><td colspan="4">No hay usuarios registrados.</td></tr> }
         </tbody>
       </table>
     </div>
@@ -56,56 +84,260 @@
   </section>
 </div>
 
-@if (modalAbierto(); as modo) {
+@if (modalAbierto() === 'nuevo' || modalAbierto() === 'editar') {
+  @if (modalAbierto(); as modo) {
+    <div class="modal-capa">
+      <section class="roles-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-roles">
+        <div class="modal-cabecera">
+          <div>
+            <p class="sobretitulo">{{ modo === 'nuevo' ? 'Nueva cuenta' : 'Editar permisos' }}</p>
+            <h3 id="titulo-roles">{{ modo === 'nuevo' ? 'Roles del nuevo usuario' : 'Roles a seleccionar' }}</h3>
+            @if (modo === 'editar') {
+              @if (editando(); as usuario) { <p class="correo"><strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong> · {{ usuario.correo }}</p> }
+            } @else {
+              <p class="correo"><strong>{{ nuevo.nombre }} {{ nuevo.apellidos }}</strong> · {{ nuevo.correo }}</p>
+            }
+          </div>
+          <button type="button" class="cerrar-modal" aria-label="Cerrar selección de roles" [disabled]="procesando()" (click)="cerrarModal()">×</button>
+        </div>
+        <div class="modal-contenido">
+          @if (error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
+          <div class="resumen-roles">
+            <span>{{ modo === 'editar' ? rolesEdicion().length : nuevo.roles.length }} roles seleccionados</span>
+            <span>Selecciona las funciones que necesita esta cuenta.</span>
+          </div>
+          @if (accesoGeneralDisponible(modo === 'editar') && !(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rolGeneral)) {
+            <div class="acceso-rapido">
+              <div><strong>Cuenta compartida de pruebas</strong><p>Habilita todos los módulos para las pruebas del equipo.</p></div>
+              <button type="button" class="secundario" (click)="seleccionarAccesoGeneral(modo === 'editar')">Dar acceso general</button>
+            </div>
+          }
+          <div class="grupos-roles">
+            @for (grupo of grupos; track grupo.nombre) {
+              @if (rolesDelGrupo(grupo.codigos).length) {
+                <fieldset class="grupo-roles"><legend>{{ grupo.nombre }}</legend>
+                  @for (rol of rolesDelGrupo(grupo.codigos); track rol.codigo) {
+                    <label class="rol" [class.seleccionado]="(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rol.codigo)" [class.bloqueado]="rolIncompatible(rol.codigo, modo === 'editar')">
+                      <input type="checkbox" [checked]="(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo, modo === 'editar') || procesando()" (change)="cambiarRol(rol.codigo, $any($event.target).checked, modo === 'editar')" />
+                      <span>{{ rol.nombre }}</span>
+                    </label>
+                  }
+                </fieldset>
+              }
+            }
+          </div>
+          <p class="nota">Administrador, Auditor, Gerencia y Acceso general requieren cuentas exclusivas. El acceso general solo puede asignarse a una cuenta.</p>
+        </div>
+        <div class="modal-acciones">
+          <button type="button" class="secundario" [disabled]="procesando()" (click)="cerrarModal()">Cancelar</button>
+          @if (modo === 'editar') {
+            <button type="button" class="primario" [disabled]="procesando() || !rolesEdicion().length" (click)="guardarRoles()">Guardar roles</button>
+          } @else {
+            <button type="button" class="primario" [disabled]="procesando() || !nuevo.roles.length" (click)="crear()">Confirmar y crear usuario</button>
+          }
+        </div>
+      </section>
+    </div>
+  }
+}
+
+@if (modalAbierto() === 'sucursales') {
   <div class="modal-capa">
-    <section class="roles-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-roles">
+    <section class="sucursales-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-sucursales">
       <div class="modal-cabecera">
         <div>
-          <p class="sobretitulo">{{ modo === 'nuevo' ? 'Nueva cuenta' : 'Editar permisos' }}</p>
-          <h3 id="titulo-roles">{{ modo === 'nuevo' ? 'Roles del nuevo usuario' : 'Roles a seleccionar' }}</h3>
-          @if (modo === 'editar') {
-            @if (editando(); as usuario) { <p class="correo"><strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong> · {{ usuario.correo }}</p> }
-          } @else {
-            <p class="correo"><strong>{{ nuevo.nombre }} {{ nuevo.apellidos }}</strong> · {{ nuevo.correo }}</p>
+          <p class="sobretitulo">Alcance territorial</p>
+          <h3 id="titulo-sucursales">Asignar sucursales</h3>
+          @if (usuarioSeleccionadoSucursales(); as usuarioSel) {
+            @let detalle = usuarioSucursales();
+            <p class="correo">
+              <strong>{{ detalle?.nombre ?? usuarioSel.nombre }} {{ detalle?.apellidos ?? usuarioSel.apellidos }}</strong>
+              · {{ detalle?.correo ?? usuarioSel.correo }}
+            </p>
+            <div class="usuario-meta">
+              <span class="etiqueta">{{ (detalle?.roles ?? usuarioSel.roles).join(', ') || 'Sin rol' }}</span>
+              <span class="etiqueta estado-cuenta">{{ detalle?.estado ?? usuarioSel.estado }}</span>
+            </div>
           }
         </div>
-        <button type="button" class="cerrar-modal" aria-label="Cerrar selección de roles" [disabled]="procesando()" (click)="cerrarModal()">×</button>
+        <button
+          type="button"
+          class="cerrar-modal"
+          aria-label="Cerrar asignación de sucursales"
+          [disabled]="guardandoSucursales()"
+          (click)="cerrarModal()">
+          ×
+        </button>
       </div>
+
       <div class="modal-contenido">
-        @if (error()) { <div class="mensaje error" role="alert">{{ error() }}</div> }
-        <div class="resumen-roles">
-          <span>{{ modo === 'editar' ? rolesEdicion().length : nuevo.roles.length }} roles seleccionados</span>
-          <span>Selecciona las funciones que necesita esta cuenta.</span>
-        </div>
-        @if (accesoGeneralDisponible(modo === 'editar') && !(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rolGeneral)) {
-          <div class="acceso-rapido">
-            <div><strong>Cuenta compartida de pruebas</strong><p>Habilita todos los módulos para las pruebas del equipo.</p></div>
-            <button type="button" class="secundario" (click)="seleccionarAccesoGeneral(modo === 'editar')">Dar acceso general</button>
+        @if (usuarioSeleccionadoSucursales(); as usuarioSel) {
+          @if (esCuentaGlobal(usuarioSucursales()?.roles ?? usuarioSel.roles)) {
+            <div class="aviso-global" role="note">
+              <strong>Cuenta con alcance global por rol</strong>
+              <p>El alcance global proviene de su rol actual y no requiere asignar cada sucursal manualmente.</p>
+            </div>
+          }
+        }
+
+        @if (errorSucursalesModal()) {
+          <div class="mensaje error" role="alert">
+            <span>{{ errorSucursalesModal() }}</span>
+            @if (necesitaRecargarSucursales()) {
+              <button
+                type="button"
+                class="secundario btn-recargar"
+                [disabled]="cargandoSucursalesModal() || guardandoSucursales()"
+                (click)="recargarSucursales()">
+                Recargar asignaciones
+              </button>
+            }
           </div>
         }
-        <div class="grupos-roles">
-          @for (grupo of grupos; track grupo.nombre) {
-            @if (rolesDelGrupo(grupo.codigos).length) {
-              <fieldset class="grupo-roles"><legend>{{ grupo.nombre }}</legend>
-                @for (rol of rolesDelGrupo(grupo.codigos); track rol.codigo) {
-                  <label class="rol" [class.seleccionado]="(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rol.codigo)" [class.bloqueado]="rolIncompatible(rol.codigo, modo === 'editar')">
-                    <input type="checkbox" [checked]="(modo === 'editar' ? rolesEdicion() : nuevo.roles).includes(rol.codigo)" [disabled]="rolIncompatible(rol.codigo, modo === 'editar') || procesando()" (change)="cambiarRol(rol.codigo, $any($event.target).checked, modo === 'editar')" />
-                    <span>{{ rol.nombre }}</span>
-                  </label>
-                }
-              </fieldset>
-            }
-          }
-        </div>
-        <p class="nota">Administrador, Auditor, Gerencia y Acceso general requieren cuentas exclusivas. El acceso general solo puede asignarse a una cuenta.</p>
-      </div>
-      <div class="modal-acciones">
-        <button type="button" class="secundario" [disabled]="procesando()" (click)="cerrarModal()">Cancelar</button>
-        @if (modo === 'editar') {
-          <button type="button" class="primario" [disabled]="procesando() || !rolesEdicion().length" (click)="guardarRoles()">Guardar roles</button>
+
+        @if (cargandoSucursalesModal()) {
+          <p class="estado-modal" role="status">Cargando asignaciones…</p>
         } @else {
-          <button type="button" class="primario" [disabled]="procesando() || !nuevo.roles.length" (click)="crear()">Confirmar y crear usuario</button>
+          @if (!haySucursalesActivas() || filasSucursales().length === 0) {
+            <div class="estado-vacio" role="status">
+              No hay sucursales activas disponibles. Registre primero una sucursal en Maestros.
+            </div>
+          }
+
+          @if (filasSucursales().length > 0) {
+            <div class="resumen-roles">
+              <span>{{ sucursalesAsignadasCount() }} sucursales asignadas</span>
+              <span>Define la sucursal principal, vigencia y permisos por sucursal.</span>
+            </div>
+
+            <div class="sucursales-grid" role="region" aria-label="Sucursales disponibles para asignar">
+              <div class="sucursales-cabecera" aria-hidden="true">
+                <span>Asignada</span>
+                <span>Sucursal</span>
+                <span>Tipo</span>
+                <span>Principal</span>
+                <span>Consultar</span>
+                <span>Operar</span>
+                <span>Fecha inicio</span>
+                <span>Fecha fin</span>
+                <span>Estado</span>
+              </div>
+
+              @for (fila of filasSucursales(); track fila.sucursalId) {
+                <article class="sucursal-fila" [class.asignada]="fila.asignada" [class.error-fecha]="fechaFinInvalida(fila)">
+                  <div class="celda-check">
+                    <label [for]="'asig-' + fila.sucursalId">
+                      <input
+                        [id]="'asig-' + fila.sucursalId"
+                        type="checkbox"
+                        [checked]="fila.asignada"
+                        [disabled]="guardandoSucursales() || (fila.fueraDeCatalogo && !fila.asignada)"
+                        (change)="cambiarAsignada(fila.sucursalId, $any($event.target).checked)" />
+                      <span class="etiqueta-movil">Asignada</span>
+                    </label>
+                  </div>
+
+                  <div class="celda-sucursal">
+                    <strong>{{ fila.codigo }}</strong>
+                    <small>{{ fila.nombre }}</small>
+                    @if (fila.fueraDeCatalogo) {
+                      <small>No disponible en el catálogo activo</small>
+                    }
+                  </div>
+
+                  <div class="celda-tipo">
+                    <span class="etiqueta-movil">Tipo</span>
+                    <span>{{ fila.tipoSucursal }}</span>
+                  </div>
+
+                  <div class="celda-check">
+                    <label [for]="'prin-' + fila.sucursalId">
+                      <input
+                        [id]="'prin-' + fila.sucursalId"
+                        type="checkbox"
+                        [checked]="fila.esPrincipal"
+                        [disabled]="guardandoSucursales() || fila.fueraDeCatalogo"
+                        (change)="cambiarPrincipal(fila.sucursalId, $any($event.target).checked)" />
+                      <span class="etiqueta-movil">Principal</span>
+                    </label>
+                  </div>
+
+                  <div class="celda-check">
+                    <label [for]="'cons-' + fila.sucursalId">
+                      <input
+                        [id]="'cons-' + fila.sucursalId"
+                        type="checkbox"
+                        [checked]="fila.puedeConsultar"
+                        [disabled]="guardandoSucursales() || fila.fueraDeCatalogo || !fila.asignada"
+                        (change)="cambiarPuedeConsultar(fila.sucursalId, $any($event.target).checked)" />
+                      <span class="etiqueta-movil">Puede consultar</span>
+                    </label>
+                  </div>
+
+                  <div class="celda-check">
+                    <label [for]="'oper-' + fila.sucursalId">
+                      <input
+                        [id]="'oper-' + fila.sucursalId"
+                        type="checkbox"
+                        [checked]="fila.puedeOperar"
+                        [disabled]="guardandoSucursales() || fila.fueraDeCatalogo"
+                        (change)="cambiarPuedeOperar(fila.sucursalId, $any($event.target).checked)" />
+                      <span class="etiqueta-movil">Puede operar</span>
+                    </label>
+                  </div>
+
+                  <div class="celda-fecha">
+                    <label [for]="'ini-' + fila.sucursalId">
+                      <span class="etiqueta-movil">Fecha de inicio</span>
+                      <input
+                        [id]="'ini-' + fila.sucursalId"
+                        type="date"
+                        [value]="fila.fechaInicio"
+                        [disabled]="guardandoSucursales() || fila.fueraDeCatalogo || !fila.asignada"
+                        (change)="cambiarFechaInicio(fila.sucursalId, $any($event.target).value)" />
+                    </label>
+                  </div>
+
+                  <div class="celda-fecha">
+                    <label [for]="'fin-' + fila.sucursalId">
+                      <span class="etiqueta-movil">Fecha de fin (opcional)</span>
+                      <input
+                        [id]="'fin-' + fila.sucursalId"
+                        type="date"
+                        [value]="fila.fechaFin"
+                        [disabled]="guardandoSucursales() || fila.fueraDeCatalogo || !fila.asignada"
+                        (change)="cambiarFechaFin(fila.sucursalId, $any($event.target).value)" />
+                    </label>
+                    @if (fechaFinInvalida(fila)) {
+                      <small class="error-campo">Fin no puede ser menor al inicio.</small>
+                    }
+                  </div>
+
+                  <div class="celda-estado">
+                    <span class="etiqueta-movil">Estado</span>
+                    <span
+                      class="etiqueta"
+                      [class.habilitada]="fila.asignada && fila.habilitado"
+                      [class.sin-rol]="!fila.asignada">
+                      {{ estadoFilaTexto(fila) }}
+                    </span>
+                  </div>
+                </article>
+              }
+            </div>
+          }
         }
+      </div>
+
+      <div class="modal-acciones">
+        <button type="button" class="secundario" [disabled]="guardandoSucursales()" (click)="cerrarModal()">Cancelar</button>
+        <button
+          type="button"
+          class="primario btn-guardar-sucursales"
+          [disabled]="guardandoSucursales() || cargandoSucursalesModal() || !usuarioSucursales() || filasSucursales().length === 0 || tieneErroresFecha()"
+          (click)="guardarSucursales()">
+          {{ guardandoSucursales() ? 'Guardando asignaciones…' : 'Guardar asignaciones' }}
+        </button>
       </div>
     </section>
   </div>

@@ -1,8 +1,19 @@
-import { Component, HostListener, inject, OnInit, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, HostListener, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { AuthService, CrearUsuarioErp, RolErp, UsuarioErp } from '../../../../core/services/auth';
 import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
+import { SucursalCatalogo } from '../../../../core/models/compras/catalogos';
+import {
+  ActualizarUsuarioSucursalItemDto,
+  ActualizarUsuarioSucursalesDto,
+  UsuarioSucursalAsignacionDto,
+  UsuarioSucursalesAdminDto,
+} from '../../../../core/models/seguridad/usuario-sucursal';
+import { AuthService, CrearUsuarioErp, RolErp, UsuarioErp } from '../../../../core/services/auth';
+import { CatalogosService } from '../../../../core/services/compras/catalogos.service';
+import { UsuarioSucursalService } from '../../../../core/services/seguridad/usuario-sucursal.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 
 const GRUPOS = [
@@ -17,6 +28,31 @@ const GRUPOS = [
   { nombre: 'Ventas y CRM', codigos: ['VENDEDOR_CAJERO', 'ATENCION_CLIENTE'] },
 ];
 const ROLES_EXCLUSIVOS = ['ADMIN_ERP', 'AUDITOR', 'GERENCIA', ROL_GENERAL_PRUEBAS];
+const ROLES_ADMIN_SUCURSALES = ['ADMIN_ERP', ROL_GENERAL_PRUEBAS];
+const ROLES_ALCANCE_GLOBAL = ['ADMIN_ERP', ROL_GENERAL_PRUEBAS];
+const ROLES_CONSULTA_GLOBAL = ['AUDITOR', 'GERENCIA'];
+
+export const MENSAJE_AUTOASIGNACION = 'No puedes modificar tus propias asignaciones de sucursal.';
+const MENSAJE_SIN_PERMISO_SUCURSALES = 'No tienes permiso para administrar sucursales.';
+export const MENSAJE_CONCURRENCIA_SUCURSALES =
+  'Las asignaciones fueron modificadas por otro usuario. Vuelva a cargar e intente nuevamente.';
+
+export interface FilaAsignacionSucursal {
+  sucursalId: number;
+  codigo: string;
+  nombre: string;
+  tipoSucursal: string;
+  asignada: boolean;
+  esPrincipal: boolean;
+  puedeConsultar: boolean;
+  puedeOperar: boolean;
+  fechaInicio: string;
+  fechaFin: string;
+  habilitado: boolean;
+  existiaEnBackend: boolean;
+  estabaHabilitadaEnBackend: boolean;
+  fueraDeCatalogo?: boolean;
+}
 
 @Component({
   selector: 'app-usuarios-seguridad',
@@ -26,17 +62,49 @@ const ROLES_EXCLUSIVOS = ['ADMIN_ERP', 'AUDITOR', 'GERENCIA', ROL_GENERAL_PRUEBA
 })
 export class UsuariosSeguridad implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly usuarioSucursalService = inject(UsuarioSucursalService);
+  private readonly catalogosService = inject(CatalogosService);
+  private readonly router = inject(Router);
+
   readonly grupos = GRUPOS;
   readonly rolGeneral = ROL_GENERAL_PRUEBAS;
+  readonly mensajeAutoasignacion = MENSAJE_AUTOASIGNACION;
+
   readonly usuarios = signal<UsuarioErp[]>([]);
   readonly roles = signal<RolErp[]>([]);
   readonly editando = signal<UsuarioErp | null>(null);
-  readonly modalAbierto = signal<'nuevo' | 'editar' | null>(null);
+  readonly modalAbierto = signal<'nuevo' | 'editar' | 'sucursales' | null>(null);
   readonly rolesEdicion = signal<string[]>([]);
   readonly procesando = signal(false);
   readonly error = signal('');
   readonly mensaje = signal('');
   nuevo: CrearUsuarioErp = this.formularioVacio();
+
+  // Estado territorial por usuario (carga bajo demanda, sin N+1)
+  readonly usuarioSeleccionadoSucursales = signal<UsuarioErp | null>(null);
+  readonly usuarioSucursales = signal<UsuarioSucursalesAdminDto | null>(null);
+  readonly catalogoSucursales = signal<SucursalCatalogo[]>([]);
+  readonly filasSucursales = signal<FilaAsignacionSucursal[]>([]);
+  readonly cargandoSucursalesModal = signal(false);
+  readonly guardandoSucursales = signal(false);
+  readonly errorSucursalesModal = signal('');
+  readonly necesitaRecargarSucursales = signal(false);
+  readonly conteoSucursalesPorUsuario = signal<Record<number, number>>({});
+  readonly haySucursalesActivas = computed(() =>
+    this.catalogoSucursales().some(s => s.activo && Number.isInteger(s.id) && s.id > 0),
+  );
+  private solicitudSucursalesId = 0;
+
+  readonly puedeAdministrarSucursales = computed(
+    () => this.auth.tieneRol?.(...ROLES_ADMIN_SUCURSALES) ?? false,
+  );
+  readonly usuarioAutenticadoId = computed(() => this.auth.usuario?.()?.usuarioId ?? null);
+  readonly sucursalesAsignadasCount = computed(
+    () => this.filasSucursales().filter(f => f.asignada && f.habilitado).length,
+  );
+  readonly tieneErroresFecha = computed(() =>
+    this.filasSucursales().some(f => this.fechaFinInvalida(f)),
+  );
 
   ngOnInit(): void { this.cargar(); }
 
@@ -77,16 +145,17 @@ export class UsuariosSeguridad implements OnInit {
   }
 
   abrirRolesNuevo(): void {
-    if (this.procesando()) return;
+    if (this.procesando() || this.guardandoSucursales()) return;
     this.error.set('');
     this.modalAbierto.set('nuevo');
   }
 
   cerrarModal(): void {
-    if (this.procesando()) return;
+    if (this.procesando() || this.guardandoSucursales()) return;
     this.modalAbierto.set(null);
     this.editando.set(null);
     this.error.set('');
+    this.limpiarEstadoModalSucursales();
   }
 
   @HostListener('document:keydown.escape')
@@ -126,6 +195,525 @@ export class UsuariosSeguridad implements OnInit {
       },
       error: err => { this.error.set(mensajeDeError(err, 'No se pudieron actualizar los roles.')); this.procesando.set(false); },
     });
+  }
+
+  // ---------- Administración territorial (Sucursales por Usuario) ----------
+
+  esUsuarioAutenticado(usuario: UsuarioErp): boolean {
+    const actualId = this.usuarioAutenticadoId();
+    return actualId !== null && usuario.usuarioId === actualId;
+  }
+
+  esCuentaAlcanceGlobal(roles: string[]): boolean {
+    return roles.some(rol => ROLES_ALCANCE_GLOBAL.includes(rol));
+  }
+
+  esCuentaConsultaGlobal(roles: string[]): boolean {
+    return roles.some(rol => ROLES_CONSULTA_GLOBAL.includes(rol));
+  }
+
+  esCuentaGlobal(roles: string[]): boolean {
+    return this.esCuentaAlcanceGlobal(roles) || this.esCuentaConsultaGlobal(roles);
+  }
+
+  indicadorTerritorial(usuario: UsuarioErp): string {
+    if (this.esCuentaAlcanceGlobal(usuario.roles)) return 'Alcance global';
+    if (this.esCuentaConsultaGlobal(usuario.roles)) return 'Consulta global';
+    const conteo = this.conteoSucursalesPorUsuario()[usuario.usuarioId];
+    if (conteo !== undefined) {
+      if (conteo === 0) return 'Sin asignaciones';
+      return conteo === 1 ? '1 sucursal' : `${conteo} sucursales`;
+    }
+    return 'Administrar';
+  }
+
+  claseIndicadorTerritorial(usuario: UsuarioErp): string {
+    if (this.esCuentaAlcanceGlobal(usuario.roles)) return 'etiqueta global';
+    if (this.esCuentaConsultaGlobal(usuario.roles)) return 'etiqueta consulta-global';
+    const conteo = this.conteoSucursalesPorUsuario()[usuario.usuarioId];
+    if (conteo === 0) return 'etiqueta sin-rol';
+    return 'etiqueta';
+  }
+
+  abrirSucursales(usuario: UsuarioErp): void {
+    if (this.procesando() || this.guardandoSucursales()) return;
+    if (!this.puedeAdministrarSucursales()) {
+      this.error.set(MENSAJE_SIN_PERMISO_SUCURSALES);
+      return;
+    }
+    if (this.esUsuarioAutenticado(usuario)) {
+      this.error.set(MENSAJE_AUTOASIGNACION);
+      return;
+    }
+
+    this.error.set('');
+    this.mensaje.set('');
+    this.usuarioSeleccionadoSucursales.set(usuario);
+    this.usuarioSucursales.set(null);
+    this.filasSucursales.set([]);
+    this.errorSucursalesModal.set('');
+    this.necesitaRecargarSucursales.set(false);
+    this.modalAbierto.set('sucursales');
+    this.cargarDetalleSucursales(usuario.usuarioId);
+  }
+
+  recargarSucursales(): void {
+    const usuario = this.usuarioSeleccionadoSucursales();
+    if (!usuario || this.cargandoSucursalesModal() || this.guardandoSucursales()) return;
+    this.cargarDetalleSucursales(usuario.usuarioId);
+  }
+
+  cambiarAsignada(sucursalId: number, asignada: boolean): void {
+    const hoy = this.fechaHoyInput();
+    let reactivadaComoPrincipal = false;
+
+    const actualizadas = this.filasSucursales().map(fila => {
+      if (fila.sucursalId !== sucursalId) return fila;
+      if (asignada) {
+        if (!fila.existiaEnBackend) {
+          return {
+            ...fila,
+            asignada: true,
+            habilitado: true,
+            esPrincipal: false,
+            puedeConsultar: true,
+            puedeOperar: false,
+            fechaInicio: hoy,
+            fechaFin: '',
+          };
+        }
+        reactivadaComoPrincipal = fila.esPrincipal;
+        return {
+          ...fila,
+          asignada: true,
+          habilitado: true,
+          fechaInicio: fila.fechaInicio || hoy,
+        };
+      }
+      return {
+        ...fila,
+        asignada: false,
+        habilitado: false,
+        esPrincipal: false,
+      };
+    });
+
+    this.filasSucursales.set(
+      reactivadaComoPrincipal
+        ? actualizadas.map(f =>
+            f.sucursalId === sucursalId ? f : { ...f, esPrincipal: false },
+          )
+        : actualizadas,
+    );
+    this.errorSucursalesModal.set('');
+  }
+
+  cambiarPrincipal(sucursalId: number, esPrincipal: boolean): void {
+    const hoy = this.fechaHoyInput();
+    this.filasSucursales.update(lista =>
+      lista.map(fila => {
+        if (fila.sucursalId !== sucursalId) {
+          return esPrincipal ? { ...fila, esPrincipal: false } : fila;
+        }
+        if (esPrincipal) {
+          return {
+            ...fila,
+            asignada: true,
+            habilitado: true,
+            esPrincipal: true,
+            puedeConsultar: true,
+            fechaInicio: fila.fechaInicio || hoy,
+          };
+        }
+        return { ...fila, esPrincipal: false };
+      }),
+    );
+    this.errorSucursalesModal.set('');
+  }
+
+  cambiarPuedeConsultar(sucursalId: number, puedeConsultar: boolean): void {
+    this.filasSucursales.update(lista =>
+      lista.map(fila => {
+        if (fila.sucursalId !== sucursalId) return fila;
+        if (!puedeConsultar) {
+          return {
+            ...fila,
+            puedeConsultar: false,
+            puedeOperar: false,
+            esPrincipal: false,
+          };
+        }
+        return { ...fila, puedeConsultar: true };
+      }),
+    );
+    this.errorSucursalesModal.set('');
+  }
+
+  cambiarPuedeOperar(sucursalId: number, puedeOperar: boolean): void {
+    const hoy = this.fechaHoyInput();
+    this.filasSucursales.update(lista =>
+      lista.map(fila => {
+        if (fila.sucursalId !== sucursalId) return fila;
+        if (puedeOperar) {
+          return {
+            ...fila,
+            asignada: true,
+            habilitado: true,
+            puedeOperar: true,
+            puedeConsultar: true,
+            fechaInicio: fila.fechaInicio || hoy,
+          };
+        }
+        return { ...fila, puedeOperar: false };
+      }),
+    );
+    this.errorSucursalesModal.set('');
+  }
+
+  cambiarFechaInicio(sucursalId: number, fechaInicio: string): void {
+    this.filasSucursales.update(lista =>
+      lista.map(fila => (fila.sucursalId === sucursalId ? { ...fila, fechaInicio } : fila)),
+    );
+    this.errorSucursalesModal.set('');
+  }
+
+  cambiarFechaFin(sucursalId: number, fechaFin: string): void {
+    this.filasSucursales.update(lista =>
+      lista.map(fila => (fila.sucursalId === sucursalId ? { ...fila, fechaFin } : fila)),
+    );
+    this.errorSucursalesModal.set('');
+  }
+
+  fechaFinInvalida(fila: FilaAsignacionSucursal): boolean {
+    if (!fila.asignada && !fila.estabaHabilitadaEnBackend) return false;
+    return !!fila.fechaFin && !!fila.fechaInicio && fila.fechaFin < fila.fechaInicio;
+  }
+
+  estadoFilaTexto(fila: FilaAsignacionSucursal): string {
+    if (fila.asignada && fila.habilitado) return 'Habilitada';
+    if (fila.existiaEnBackend) return 'Deshabilitada';
+    return 'No asignada';
+  }
+
+  guardarSucursales(): void {
+    const admin = this.usuarioSucursales();
+    if (
+      this.modalAbierto() !== 'sucursales' ||
+      this.guardandoSucursales() ||
+      this.cargandoSucursalesModal() ||
+      !admin
+    ) {
+      return;
+    }
+
+    if (this.usuarioAutenticadoId() !== null && admin.usuarioId === this.usuarioAutenticadoId()) {
+      this.errorSucursalesModal.set(MENSAJE_AUTOASIGNACION);
+      return;
+    }
+
+    const dto = this.construirPayloadSucursales(admin.rowVersionUsuario);
+    if (!dto) return;
+
+    this.guardandoSucursales.set(true);
+    this.errorSucursalesModal.set('');
+    this.necesitaRecargarSucursales.set(false);
+    this.mensaje.set('');
+
+    this.usuarioSucursalService.actualizarAsignaciones(admin.usuarioId, dto).subscribe({
+      next: actualizado => {
+        this.usuarioSucursales.set(actualizado);
+        this.actualizarConteoUsuario(actualizado);
+        this.guardandoSucursales.set(false);
+        this.modalAbierto.set(null);
+        this.usuarioSeleccionadoSucursales.set(null);
+        this.filasSucursales.set([]);
+        this.errorSucursalesModal.set('');
+        this.necesitaRecargarSucursales.set(false);
+        this.mensaje.set('Sucursales asignadas correctamente.');
+      },
+      error: err => {
+        this.guardandoSucursales.set(false);
+        this.manejarErrorSucursales(err, 'No se pudieron guardar las asignaciones de sucursal.');
+      },
+    });
+  }
+
+  private cargarDetalleSucursales(usuarioId: number): void {
+    const solicitudId = ++this.solicitudSucursalesId;
+    this.cargandoSucursalesModal.set(true);
+    this.errorSucursalesModal.set('');
+    this.necesitaRecargarSucursales.set(false);
+
+    forkJoin({
+      admin: this.usuarioSucursalService.obtenerAsignaciones(usuarioId),
+      catalogo: this.catalogosService.sucursales(),
+    }).subscribe({
+      next: ({ admin, catalogo }) => {
+        if (solicitudId !== this.solicitudSucursalesId) return;
+        this.usuarioSucursales.set(admin);
+        const listaCatalogo = Array.isArray(catalogo) ? catalogo : [];
+        this.catalogoSucursales.set(listaCatalogo);
+        this.actualizarConteoUsuario(admin);
+        this.filasSucursales.set(this.construirFilas(admin, listaCatalogo));
+        this.cargandoSucursalesModal.set(false);
+      },
+      error: err => {
+        if (solicitudId !== this.solicitudSucursalesId) return;
+        this.cargandoSucursalesModal.set(false);
+        this.manejarErrorSucursales(err, 'No se pudieron cargar las asignaciones de sucursal.');
+      },
+    });
+  }
+
+  private construirFilas(
+    admin: UsuarioSucursalesAdminDto,
+    catalogo: SucursalCatalogo[],
+  ): FilaAsignacionSucursal[] {
+    const hoy = this.fechaHoyInput();
+    const mapa = new Map<number, UsuarioSucursalAsignacionDto>();
+    for (const asig of admin.asignaciones ?? []) {
+      if (Number.isInteger(asig.sucursalId) && asig.sucursalId > 0) {
+        mapa.set(asig.sucursalId, asig);
+      }
+    }
+
+    const activas = catalogo.filter(s => s.activo && Number.isInteger(s.id) && s.id > 0);
+    const filas: FilaAsignacionSucursal[] = activas.map(s => {
+      const asig = mapa.get(s.id);
+      if (asig) {
+        mapa.delete(s.id);
+        return {
+          sucursalId: s.id,
+          codigo: s.codigo,
+          nombre: s.nombre,
+          tipoSucursal: s.tipoSucursal,
+          asignada: asig.habilitado,
+          esPrincipal: asig.esPrincipal,
+          puedeConsultar: asig.puedeConsultar,
+          puedeOperar: asig.puedeOperar,
+          fechaInicio: this.aFechaInput(asig.fechaInicio) || hoy,
+          fechaFin: this.aFechaInput(asig.fechaFin),
+          habilitado: asig.habilitado,
+          existiaEnBackend: true,
+          estabaHabilitadaEnBackend: asig.habilitado,
+        };
+      }
+      return {
+        sucursalId: s.id,
+        codigo: s.codigo,
+        nombre: s.nombre,
+        tipoSucursal: s.tipoSucursal,
+        asignada: false,
+        esPrincipal: false,
+        puedeConsultar: true,
+        puedeOperar: false,
+        fechaInicio: hoy,
+        fechaFin: '',
+        habilitado: true,
+        existiaEnBackend: false,
+        estabaHabilitadaEnBackend: false,
+      };
+    });
+
+    for (const asig of mapa.values()) {
+      filas.push({
+        sucursalId: asig.sucursalId,
+        codigo: asig.sucursalCodigo,
+        nombre: asig.sucursalNombre,
+        tipoSucursal: asig.tipoSucursal,
+        asignada: asig.habilitado,
+        esPrincipal: asig.esPrincipal,
+        puedeConsultar: asig.puedeConsultar,
+        puedeOperar: asig.puedeOperar,
+        fechaInicio: this.aFechaInput(asig.fechaInicio) || hoy,
+        fechaFin: this.aFechaInput(asig.fechaFin),
+        habilitado: asig.habilitado,
+        existiaEnBackend: true,
+        estabaHabilitadaEnBackend: asig.habilitado,
+        fueraDeCatalogo: true,
+      });
+    }
+
+    return filas;
+  }
+
+  private construirPayloadSucursales(
+    rowVersionUsuario: string,
+  ): ActualizarUsuarioSucursalesDto | null {
+    const filasAEnviar = this.filasSucursales().filter(f => f.asignada || f.existiaEnBackend);
+
+    const idsVistos = new Set<number>();
+    const asignaciones: ActualizarUsuarioSucursalItemDto[] = [];
+    let cantidadPrincipales = 0;
+
+    for (const fila of filasAEnviar) {
+      if (!Number.isInteger(fila.sucursalId) || fila.sucursalId <= 0) {
+        this.errorSucursalesModal.set('Se detectó una sucursal con identificador inválido.');
+        return null;
+      }
+      if (idsVistos.has(fila.sucursalId)) {
+        this.errorSucursalesModal.set('No se pueden enviar sucursales duplicadas.');
+        return null;
+      }
+      idsVistos.add(fila.sucursalId);
+
+      const habilitada = fila.asignada && fila.habilitado;
+      if (habilitada && !fila.fechaInicio) {
+        this.errorSucursalesModal.set(
+          `Debe indicar la fecha de inicio para la sucursal ${fila.codigo}.`,
+        );
+        return null;
+      }
+      if (this.fechaFinInvalida(fila)) {
+        this.errorSucursalesModal.set(
+          'La fecha de fin no puede ser anterior a la fecha de inicio.',
+        );
+        return null;
+      }
+      if (habilitada && fila.puedeOperar && !fila.puedeConsultar) {
+        this.errorSucursalesModal.set(
+          'Una sucursal con permiso de operación debe incluir permiso de consulta.',
+        );
+        return null;
+      }
+      if (habilitada && fila.esPrincipal && !fila.puedeConsultar) {
+        this.errorSucursalesModal.set('La sucursal principal debe tener permiso de consulta.');
+        return null;
+      }
+
+      const esPrincipal = habilitada ? fila.esPrincipal : false;
+      if (esPrincipal) cantidadPrincipales++;
+
+      asignaciones.push({
+        sucursalId: fila.sucursalId,
+        esPrincipal,
+        puedeConsultar: fila.puedeConsultar,
+        puedeOperar: habilitada ? fila.puedeOperar : false,
+        fechaInicio: this.aFechaIso(fila.fechaInicio || this.fechaHoyInput()),
+        fechaFin: fila.fechaFin ? this.aFechaIso(fila.fechaFin) : null,
+        habilitado: habilitada,
+      });
+    }
+
+    if (cantidadPrincipales > 1) {
+      this.errorSucursalesModal.set('Solo puede existir una sucursal principal por usuario.');
+      return null;
+    }
+
+    return { rowVersionUsuario, asignaciones };
+  }
+
+  private manejarErrorSucursales(err: unknown, defecto: string): void {
+    if (!(err instanceof HttpErrorResponse)) {
+      this.errorSucursalesModal.set(defecto);
+      return;
+    }
+
+    const crudo = mensajeDeError(err, defecto);
+    const limpio = this.sanitizarMensajeBackend(crudo, defecto);
+    const normalizado = limpio.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    if (err.status === 0) {
+      this.errorSucursalesModal.set('No se pudo conectar con el servidor.');
+      return;
+    }
+    if (err.status === 401) {
+      this.modalAbierto.set(null);
+      this.limpiarEstadoModalSucursales();
+      this.error.set('Tu sesión expiró. Inicia sesión nuevamente.');
+      this.auth.salir?.().subscribe(() => this.router.navigate(['/']));
+      return;
+    }
+    if (err.status === 403) {
+      if (normalizado.includes('propia') || normalizado.includes('autoasign')) {
+        this.errorSucursalesModal.set(MENSAJE_AUTOASIGNACION);
+        return;
+      }
+      this.errorSucursalesModal.set(MENSAJE_SIN_PERMISO_SUCURSALES);
+      return;
+    }
+    if (err.status === 404) {
+      this.errorSucursalesModal.set('El usuario o la sucursal seleccionada no existe.');
+      return;
+    }
+    if (err.status === 409) {
+      const esConcurrencia =
+        normalizado.includes('modificad') ||
+        normalizado.includes('concurren') ||
+        normalizado.includes('rowversion') ||
+        (!normalizado.includes('principal') && !normalizado.includes('duplicad'));
+      if (esConcurrencia) {
+        this.necesitaRecargarSucursales.set(true);
+        this.errorSucursalesModal.set(MENSAJE_CONCURRENCIA_SUCURSALES);
+        return;
+      }
+      this.errorSucursalesModal.set(limpio);
+      return;
+    }
+    if (err.status === 400 || err.status === 422) {
+      this.errorSucursalesModal.set(
+        limpio !== defecto
+          ? limpio
+          : 'Los datos de asignación no son válidos. Revise permisos, fechas y sucursales.',
+      );
+      return;
+    }
+    if (err.status >= 500) {
+      this.errorSucursalesModal.set(
+        'Ocurrió un error en el servidor. Intente nuevamente en unos minutos.',
+      );
+      return;
+    }
+    this.errorSucursalesModal.set(limpio);
+  }
+
+  private sanitizarMensajeBackend(texto: string, fallback: string): string {
+    if (!texto) return fallback;
+    const patronInterno =
+      /stack\s*trace|system\.|microsoft\.|sqlclient|sql\s*server|inner\s+exception|\b(select|insert|update|delete)\b[\s\S]*\b(from|into|set|where)\b/i;
+    return patronInterno.test(texto) ? fallback : texto;
+  }
+
+  private actualizarConteoUsuario(admin: UsuarioSucursalesAdminDto): void {
+    const habilitadas = (admin.asignaciones ?? []).filter(a => a.habilitado).length;
+    this.conteoSucursalesPorUsuario.update(actual => ({
+      ...actual,
+      [admin.usuarioId]: habilitadas,
+    }));
+  }
+
+  private limpiarEstadoModalSucursales(): void {
+    this.solicitudSucursalesId++;
+    this.usuarioSeleccionadoSucursales.set(null);
+    this.usuarioSucursales.set(null);
+    this.filasSucursales.set([]);
+    this.cargandoSucursalesModal.set(false);
+    this.guardandoSucursales.set(false);
+    this.errorSucursalesModal.set('');
+    this.necesitaRecargarSucursales.set(false);
+  }
+
+  private fechaHoyInput(): string {
+    const hoy = new Date();
+    const anio = hoy.getFullYear();
+    const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+    const dia = String(hoy.getDate()).padStart(2, '0');
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  private aFechaInput(valor: string | null | undefined): string {
+    if (!valor) return '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(valor)) return valor.slice(0, 10);
+    const fecha = new Date(valor);
+    if (Number.isNaN(fecha.getTime())) return '';
+    const anio = fecha.getUTCFullYear();
+    const mes = String(fecha.getUTCMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getUTCDate()).padStart(2, '0');
+    return `${anio}-${mes}-${dia}`;
+  }
+
+  private aFechaIso(fechaInput: string): string {
+    return fechaInput.includes('T') ? fechaInput : `${fechaInput}T00:00:00Z`;
   }
 
   private formularioVacio(): CrearUsuarioErp {
