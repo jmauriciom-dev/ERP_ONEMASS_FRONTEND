@@ -1,4 +1,5 @@
 import type { RecepcionTienda } from '../../../core/models/distribucion/distribucion';
+import { agregarCabeceraOneMass } from '../../../core/utils/pdf-cabecera';
 
 interface ContextoEntrega {
   viaje: string;
@@ -25,20 +26,10 @@ export async function generarConstanciaEntregaPdf(recepcion: RecepcionTienda, co
   const margen = 15;
 
   doc.setProperties({ title: 'Constancia de entrega ' + referencia, author: 'OneMASS' });
-  doc.setTextColor(64, 59, 150);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('OneMASS', margen, 16);
-  doc.setFontSize(22);
-  doc.text('Constancia de entrega', margen, 27);
-  doc.setTextColor(32, 35, 56);
-  doc.setFontSize(10);
-  doc.text('Referencia ' + referencia + ' | Recepción ' + recepcion.id, margen, 35);
-  doc.setDrawColor(64, 59, 150);
-  doc.line(margen, 40, 195, 40);
+  await agregarCabeceraOneMass(doc, 'CONSTANCIA DE ENTREGA', referencia);
 
   autoTable(doc, {
-    startY: 46,
+    startY: 49,
     margin: { top: margen, right: margen, bottom: 20, left: margen },
     theme: 'grid',
     styles: { fontSize: 9, cellPadding: 3, overflow: 'linebreak' },

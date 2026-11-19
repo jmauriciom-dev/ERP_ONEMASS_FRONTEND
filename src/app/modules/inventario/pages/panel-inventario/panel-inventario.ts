@@ -3065,8 +3065,14 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
   private abrirVentanaImpresionPDF(htmlContent: string): void {
     const ventana = window.open('', '_blank', 'width=1050,height=750');
     if (ventana) {
+      const cabeceraOneMass = `<div style="display:flex;align-items:center;gap:12px;padding:8px 0 12px;margin-bottom:18px;border-bottom:4px solid #ffbb00;font-family:Arial,sans-serif;break-inside:avoid">
+        <img src="${window.location.origin}/imagenes/logo_ONEMASS.png" alt="OneMASS" style="width:55px;height:55px;object-fit:contain">
+        <div><strong style="display:block;color:#403b96;font-size:22px">ONEMASS</strong><span style="font-size:12px;color:#475569">Sistema de Gestión Empresarial</span></div>
+      </div>`;
+      const documento = htmlContent.replace(/<body([^>]*)>/i, (_coincidencia, atributos: string) =>
+        `<body${atributos}>${cabeceraOneMass}`);
       ventana.document.open();
-      ventana.document.write(htmlContent);
+      ventana.document.write(documento);
       ventana.document.close();
       setTimeout(() => {
         ventana.focus();
