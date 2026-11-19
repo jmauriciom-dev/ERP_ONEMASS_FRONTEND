@@ -289,6 +289,7 @@ export class RecepcionMercaderia implements OnInit {
   // PASO 1: PO.02.01 Recepción y validación documental
   // =====================================================================
   ordenCompra = signal<string>('');
+  tipoEntrega = signal<'PROVEEDOR' | 'TERCERO'>('PROVEEDOR');
   placa = signal<string>('');
   transportista = signal<string>('');
   rucTransportista = signal<string>('');
@@ -341,6 +342,15 @@ export class RecepcionMercaderia implements OnInit {
     this.ordenCompra.set(numeroOc);
     const oc = this.ordenesPendientes().find((o) => o.numero === numeroOc);
     this.rucProveedor.set(oc?.rucProveedor ?? '');
+    this.seleccionarTipoEntrega('PROVEEDOR');
+  }
+
+  seleccionarTipoEntrega(tipo: 'PROVEEDOR' | 'TERCERO'): void {
+    if (this.recepcionId()) return;
+    this.tipoEntrega.set(tipo);
+    const oc = this.ordenesPendientes().find((o) => o.numero === this.ordenCompra());
+    this.transportista.set(tipo === 'PROVEEDOR' ? (oc?.proveedor ?? '') : '');
+    this.rucTransportista.set(tipo === 'PROVEEDOR' ? (oc?.rucProveedor ?? '') : '');
   }
 
   registrarLlegada(): void {
@@ -838,6 +848,7 @@ export class RecepcionMercaderia implements OnInit {
     this.bitacora.set([]);
     this.errorApi.set(null);
     this.ordenCompra.set('');
+    this.tipoEntrega.set('PROVEEDOR');
     this.rucProveedor.set('');
     this.placa.set('');
     this.transportista.set('');
