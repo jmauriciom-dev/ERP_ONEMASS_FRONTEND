@@ -38,9 +38,10 @@
         @for (p of productos; track p.id) { <option [ngValue]="p.id">{{ p.sku }} · {{ p.nombre }} ({{ p.unidad || 'unidad' }})</option> }
       </select>
     </label>
-    <label class="campo">Cantidad <input type="number" min="0.0001" step="any" [(ngModel)]="cantidad"></label>
-    <button type="button" class="btn-secundario" [disabled]="!productoId || !cantidad || cantidad <= 0" (click)="agregarLinea()">Agregar producto</button>
+    <label class="campo">Cantidad (unidades) <input type="number" min="1" step="1" [(ngModel)]="cantidad"></label>
+    <button type="button" class="btn-secundario" [disabled]="!productoId || !cantidad || !esCantidadEnteraPositiva(cantidad)" (click)="agregarLinea()">Agregar producto</button>
   </div>
+  <p class="nota">Se muestran los materiales activos del catálogo. El coordinador comprobará las existencias del CEDI al validar el stock; si faltan unidades, el pedido quedará pendiente de compra.</p>
   @if (lineas.length) {
     <table class="tabla"><thead><tr><th>Producto</th><th>Cantidad</th><th></th></tr></thead>
       <tbody>@for (l of lineas; track l.productoId) {
@@ -121,7 +122,8 @@
   @if (etapa === 'pedidos/validacion' && p.estado === 'STOCK_CONFIRMADO') {
     @if (puede('COORDINADOR_DISTRIBUCION')) { <section class="tarjeta detalle">
       <h3>2. Generar hoja de picking</h3>
-      <label class="campo">Operario <input type="text" maxlength="100" [(ngModel)]="operario"></label>
+      <label class="campo">Operario de picking del CEDI <input type="text" maxlength="100" [(ngModel)]="operario"></label>
+      <p class="nota">Es la persona del almacén que recogerá los productos; no es el conductor ni el operador de tienda.</p>
       <button type="button" class="btn-primario" [disabled]="ocupado || !operario.trim()" (click)="generarHoja()">Generar hoja</button>
     </section> }
   }

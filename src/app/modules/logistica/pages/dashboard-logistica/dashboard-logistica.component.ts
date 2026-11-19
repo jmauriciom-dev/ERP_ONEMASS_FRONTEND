@@ -29,12 +29,17 @@ export class DashboardLogisticaComponent implements OnInit {
     this.dashboardService.obtenerKpis().subscribe({
       next: (data) => {
         this.kpis = data;
+        this.errorMensaje = '';
         this.cargando = false;
         this.cdr.markForCheck();
       },
       error: (err) => {
         console.error('Error al cargar KPIs del CEDI:', err);
-        this.errorMensaje = 'No se pudo conectar con el servidor para obtener los indicadores.';
+        this.errorMensaje = err.status === 403
+          ? 'Tu rol no tiene permiso para consultar estos indicadores.'
+          : err.status === 0
+            ? 'No se pudo conectar con el servidor para obtener los indicadores.'
+            : 'No se pudieron cargar los indicadores. Inténtalo de nuevo más tarde.';
         this.cargando = false;
         this.cdr.markForCheck();
       }
