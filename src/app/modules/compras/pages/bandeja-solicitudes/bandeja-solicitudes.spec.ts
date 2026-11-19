@@ -13,6 +13,7 @@ describe('Bandeja de solicitudes', () => {
   let fixture: ComponentFixture<BandejaSolicitudes>;
   let roles: string[];
   const sucursales = signal<SucursalAutorizadaDto[]>([]);
+  const usuario = signal({ usuarioId: 42 });
 
   beforeEach(async () => {
     roles = ['SOLICITANTE_AREA'];
@@ -37,6 +38,7 @@ describe('Bandeja de solicitudes', () => {
           useValue: {
             tieneRol: (...permitidos: string[]) => permitidos.some(rol => roles.includes(rol)),
             sucursales: () => sucursales(),
+            usuario: () => usuario(),
           },
         },
       ],
@@ -52,6 +54,7 @@ describe('Bandeja de solicitudes', () => {
       fechaSolicitud: '2026-11-18', cantidadItems: 2,
       estado: i === 0 ? 'RECHAZADA' : 'PENDIENTE_AUTORIZACION',
       solicitudCotizacionId: null, ordenCompraId: null,
+      creadoPorUsuarioId: i === 0 ? 42 : 99,
     })));
     fixture.detectChanges();
   });
@@ -117,6 +120,9 @@ describe('Bandeja de solicitudes', () => {
 
   it('permite la corrección cuando coinciden rol funcional y PuedeOperar de la sucursal', () => {
     expect(component.puedeCorregirSolicitud(component.solicitudes()[0])).toBe(true);
+    component.solicitudes.update(datos => [{ ...datos[0], creadoPorUsuarioId: 99 }]);
+    expect(component.puedeCorregirSolicitud(component.solicitudes()[0])).toBe(false);
+    component.solicitudes.update(datos => [{ ...datos[0], creadoPorUsuarioId: 42 }]);
     roles = ['ANALISTA_COMPRAS'];
     expect(component.puedeCorregirSolicitud(component.solicitudes()[0])).toBe(false);
   });

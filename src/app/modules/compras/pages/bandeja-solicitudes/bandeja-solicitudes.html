@@ -1,9 +1,9 @@
 <div class="titulo">
-  <p class="miga">{{ personal ? 'Solicitudes de pedido › Mis solicitudes' : 'Compras › Solicitudes de pedido' }}</p>
+  <p class="miga">{{ personal ? 'Solicitudes de pedido › Mi sucursal' : 'Compras › Solicitudes de pedido' }}</p>
   <div class="titulo-fila">
     <div>
-      <h2>{{ personal ? 'Mis solicitudes de pedido' : 'Bandeja de solicitudes' }}</h2>
-      <p class="descripcion">{{ personal ? 'Consulta el avance de tus pedidos y sus documentos.' : 'Revisa los pedidos de las áreas y continúa con su atención.' }}</p>
+      <h2>{{ personal ? 'Solicitudes de mi sucursal' : 'Bandeja de solicitudes' }}</h2>
+      <p class="descripcion">{{ personal ? 'Consulta los pedidos de tu sucursal. Solo puedes corregir los que creaste.' : 'Revisa los pedidos de las áreas y continúa con su atención.' }}</p>
     </div>
     <div class="cabecera-acciones">
       <button type="button" class="btn-secundario" [disabled]="cargando()" (click)="cargar()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</button>

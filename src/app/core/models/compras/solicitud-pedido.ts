@@ -24,6 +24,7 @@ export interface SolicitudPedido {
   fechaDecision: string | null;
   motivoRechazo: string | null;
   detalles: SolicitudPedidoDetalle[];
+  creadoPorUsuarioId?: number | null;
 }
 
 export interface SolicitudPedidoLista {
@@ -40,6 +41,7 @@ export interface SolicitudPedidoLista {
   estado: string;
   solicitudCotizacionId: number | null;
   ordenCompraId: number | null;
+  creadoPorUsuarioId?: number | null;
 }
 
 export interface SolicitudPedidoGuardar {
