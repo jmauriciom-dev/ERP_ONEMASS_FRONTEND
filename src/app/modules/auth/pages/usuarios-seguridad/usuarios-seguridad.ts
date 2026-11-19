@@ -490,7 +490,7 @@ export class UsuariosSeguridad implements OnInit {
       error: err => {
         if (solicitudId !== this.solicitudSucursalesId) return;
         this.cargandoSucursalesModal.set(false);
-        this.manejarErrorSucursales(err, 'No se pudieron cargar las asignaciones de sucursal.');
+        this.manejarErrorSucursales(err, 'No fue posible consultar las sucursales.', true);
       },
     });
   }
@@ -633,7 +633,7 @@ export class UsuariosSeguridad implements OnInit {
     return { rowVersionUsuario, asignaciones };
   }
 
-  private manejarErrorSucursales(err: unknown, defecto: string): void {
+  private manejarErrorSucursales(err: unknown, defecto: string, esConsulta = false): void {
     if (!(err instanceof HttpErrorResponse)) {
       this.errorSucursalesModal.set(defecto);
       return;
@@ -648,6 +648,11 @@ export class UsuariosSeguridad implements OnInit {
       return;
     }
     if (err.status === 401) {
+      if (esConsulta) {
+        this.errorSucursalesModal.set('La sesión expiró.');
+        this.error.set('La sesión expiró.');
+        return;
+      }
       this.modalAbierto.set(null);
       this.limpiarEstadoModalSucursales();
       this.error.set('Tu sesión expiró. Inicia sesión nuevamente.');
@@ -680,9 +685,13 @@ export class UsuariosSeguridad implements OnInit {
       return;
     }
     if (err.status >= 500) {
-      this.errorSucursalesModal.set(
-        'Ocurrió un error en el servidor. Intente nuevamente en unos minutos.',
-      );
+      if (esConsulta || defecto === 'No fue posible consultar las sucursales.') {
+        this.errorSucursalesModal.set('No fue posible consultar las sucursales.');
+      } else {
+        this.errorSucursalesModal.set(
+          'Ocurrió un error en el servidor. Intente nuevamente en unos minutos.',
+        );
+      }
       return;
     }
     this.errorSucursalesModal.set(limpio);
