@@ -13,16 +13,20 @@ import {
   AsientoContableConsultaDto,
   ContabilizarAsientoDto,
   GenerarAsientoPagoProveedorDto,
+  LineaAsientoContableDto,
 } from '../../../../core/models/finanzas';
 import { AsientosContablesService } from '../../../../core/services/finanzas/asientos-contables.service';
 import { PagosProveedorService } from '../../../../core/services/finanzas/pagos-proveedor.service';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
+import { AuthService } from '../../../../core/services/auth';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
 @Component({
   selector: 'app-asientos-contables',
   standalone: true,
-  imports: [CommonModule, FormsModule, TieneRolDirective],
+  imports: [CommonModule, FormsModule, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './asientos-contables.html',
   styleUrl: './asientos-contables.css',
 })
@@ -31,7 +35,10 @@ export class AsientosContables implements OnInit {
   private readonly asientosService = inject(AsientosContablesService);
   private readonly pagosService = inject(PagosProveedorService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly authService = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly claseBadge = obtenerClaseBadgeEstado;
 
   asientoIdInput: number | null = null;
   pagoIdInput: number | null = null;
@@ -157,10 +164,71 @@ export class AsientosContables implements OnInit {
       });
   }
 
+  get detallesAsiento(): LineaAsientoContableDto[] {
+    if (!this.asiento) return [];
+    const a = this.asiento as any;
+    const items = a.detalles ?? a.lineas ?? a.asientoContableDetalles;
+    return Array.isArray(items) ? items : [];
+  }
+
+  obtenerPeriodoTexto(): string {
+    if (!this.asiento) return 'Periodo no disponible';
+    const a = this.asiento as any;
+
+    if (a.nombrePeriodo && typeof a.nombrePeriodo === 'string' && a.nombrePeriodo.trim().length > 0) {
+      return a.nombrePeriodo.trim();
+    }
+
+    const anio = a.anio ?? a.año;
+    const mes = a.mes;
+    if (anio && mes) {
+      const mesNum = Number(mes);
+      const anioNum = Number(anio);
+      if (!isNaN(mesNum) && !isNaN(anioNum) && mesNum >= 1 && mesNum <= 12) {
+        const meses = [
+          'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+          'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+        ];
+        return `${meses[mesNum - 1]} ${anioNum}`;
+      }
+    }
+
+    const id = a.periodoContableId;
+    if (
+      id !== undefined &&
+      id !== null &&
+      String(id).trim().length > 0 &&
+      String(id) !== 'undefined' &&
+      String(id) !== 'null' &&
+      !isNaN(Number(id)) &&
+      Number(id) > 0
+    ) {
+      return `Periodo #${id}`;
+    }
+
+    return 'Periodo no disponible';
+  }
+
   get estaCuadrado(): boolean {
     if (!this.asiento) return false;
     const diff = Math.abs(this.asiento.totalDebe - this.asiento.totalHaber);
     return diff < 0.001;
+  }
+
+  get tieneRolContador(): boolean {
+    if (typeof (this.authService as any).tieneRol === 'function') {
+      return this.authService.tieneRol('CONTADOR');
+    }
+    const usr = typeof this.authService.usuario === 'function' ? this.authService.usuario() : null;
+    return Boolean(usr?.roles?.includes('CONTADOR'));
+  }
+
+  get tieneRowVersion(): boolean {
+    return Boolean(this.asiento?.rowVersion && this.asiento.rowVersion.trim().length > 0);
+  }
+
+  get esContabilizado(): boolean {
+    return this.asiento?.estado === 'Contabilizado';
   }
 
   get puedeContabilizar(): boolean {
@@ -168,6 +236,8 @@ export class AsientosContables implements OnInit {
       this.asiento !== null &&
       this.asiento.estado === 'Propuesto' &&
       this.estaCuadrado &&
+      this.tieneRowVersion &&
+      this.tieneRolContador &&
       !this.contabilizando
     );
   }
@@ -182,7 +252,7 @@ export class AsientosContables implements OnInit {
   }
 
   ejecutarContabilizacion(): void {
-    if (!this.asiento || !this.puedeContabilizar) return;
+    if (!this.asiento || !this.puedeContabilizar || this.contabilizando) return;
 
     const dto: ContabilizarAsientoDto = {
       rowVersion: this.asiento.rowVersion,

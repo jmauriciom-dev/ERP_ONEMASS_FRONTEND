@@ -19,11 +19,14 @@ import { ProgramacionesPagoService } from '../../../../core/services/finanzas/pr
 import { AutorizacionesPagoService } from '../../../../core/services/finanzas/autorizaciones-pago.service';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerNombreAutorizador } from '../../../../shared/utils/autorizador.util';
+import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
 @Component({
   selector: 'app-autorizaciones-pago',
   standalone: true,
-  imports: [CommonModule, FormsModule, TieneRolDirective],
+  imports: [CommonModule, FormsModule, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './autorizaciones-pago.html',
   styleUrl: './autorizaciones-pago.css',
 })
@@ -32,6 +35,9 @@ export class AutorizacionesPago implements OnInit {
   private readonly autorizacionService = inject(AutorizacionesPagoService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly obtenerNombreAutorizador = obtenerNombreAutorizador;
+  readonly claseBadge = obtenerClaseBadgeEstado;
 
   programaciones: ProgramacionPagoListaDto[] = [];
   programacionSeleccionada: ProgramacionPagoDetalleRespuestaDto | null = null;

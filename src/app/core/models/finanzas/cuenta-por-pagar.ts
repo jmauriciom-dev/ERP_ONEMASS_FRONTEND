@@ -18,6 +18,7 @@ export interface CuentaPorPagarListaDto {
   cantidadCuotas: number;
   estado: string;
   bloqueada: boolean;
+  habilitado?: boolean;
 }
 
 export interface ProveedorCuentaPorPagarDto {

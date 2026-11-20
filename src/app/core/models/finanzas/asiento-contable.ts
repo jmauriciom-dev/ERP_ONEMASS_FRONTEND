@@ -3,14 +3,17 @@
  */
 
 export interface LineaAsientoContableDto {
-  lineaAsientoId: number;
-  cuentaContableId: number;
-  cuentaContableCodigo: string;
-  cuentaContableNombre: string;
-  centroCostoId: number | null;
+  lineaAsientoId?: number;
+  cuentaContableId?: number;
+  cuentaContableCodigo?: string;
+  codigoCuenta?: string;
+  cuentaContableNombre?: string;
+  nombreCuenta?: string;
+  centroCostoId?: number | null;
   debe: number;
   haber: number;
-  descripcion: string;
+  descripcion?: string;
+  glosa?: string;
 }
 
 export interface AsientoContableConsultaDto {
@@ -18,12 +21,18 @@ export interface AsientoContableConsultaDto {
   pagoProveedorId?: number | null;
   numeroAsiento: string;
   fechaContable: string;
-  periodoContableId: number;
+  periodoContableId?: number | null;
+  anio?: number | null;
+  año?: number | null;
+  mes?: number | null;
+  nombrePeriodo?: string | null;
   glosa: string;
   estado: string;
   totalDebe: number;
   totalHaber: number;
-  lineas: LineaAsientoContableDto[];
+  lineas?: LineaAsientoContableDto[];
+  detalles?: LineaAsientoContableDto[];
+  asientoContableDetalles?: LineaAsientoContableDto[];
   rowVersion: string;
   esExistente?: boolean;
 }

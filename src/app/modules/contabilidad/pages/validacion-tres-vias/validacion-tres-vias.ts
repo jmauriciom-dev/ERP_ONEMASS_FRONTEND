@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
 
 import {
   CuentaPorPagarResumen,
@@ -17,7 +18,7 @@ import { ValidacionTresViasService } from '../../services/validacion-tres-vias.s
 @Component({
   selector: 'app-validacion-tres-vias',
   standalone: true,
-  imports: [CommonModule, RouterLink, TieneRolDirective],
+  imports: [CommonModule, RouterLink, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './validacion-tres-vias.html',
   styleUrl: './validacion-tres-vias.css',
 })

@@ -134,16 +134,16 @@
               <span class="badge bg-light text-dark border">{{ c.comprobante }}</span>
             </td>
             <td>
-              <span [class.text-danger]="esVencida(c)" [class.fw-bold]="esVencida(c)">
+              <span [class.text-danger]="estaVencida(c)" [class.fw-bold]="estaVencida(c)">
                 {{ c.fechaVencimiento | date: 'dd/MM/yyyy' }}
               </span>
-              <small *ngIf="esVencida(c)" class="d-block text-danger fw-semibold">¡Vencida!</small>
+              <small *ngIf="estaVencida(c)" class="d-block text-danger fw-semibold">¡Vencida!</small>
             </td>
             <td class="text-end fw-semibold text-nowrap">
-              {{ c.monedaCodigo === 'PEN' ? 'S/' : c.monedaCodigo }} {{ c.importeOriginal | number: '1.2-2' }}
+              {{ c.importeOriginal | formatoMoneda:c.monedaCodigo }}
             </td>
             <td class="text-end fw-bold text-nowrap" [class.text-danger]="c.saldoPendiente > 0">
-              {{ c.monedaCodigo === 'PEN' ? 'S/' : c.monedaCodigo }} {{ c.saldoPendiente | number: '1.2-2' }}
+              {{ c.saldoPendiente | formatoMoneda:c.monedaCodigo }}
             </td>
             <td class="text-center">
               <span class="badge bg-secondary-subtle text-secondary">{{ c.cantidadCuotas }}</span>

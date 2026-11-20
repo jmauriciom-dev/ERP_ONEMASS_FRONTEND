@@ -16,11 +16,14 @@ import {
 import { ProgramacionesPagoService } from '../../../../core/services/finanzas/programaciones-pago.service';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerNombreAutorizador } from '../../../../shared/utils/autorizador.util';
+import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
 @Component({
   selector: 'app-programacion-pago-detalle',
   standalone: true,
-  imports: [CommonModule, RouterLink, TieneRolDirective],
+  imports: [CommonModule, RouterLink, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './programacion-pago-detalle.html',
   styleUrl: './programacion-pago-detalle.css',
 })
@@ -39,6 +42,9 @@ export class ProgramacionPagoDetalle implements OnInit {
   mensajeError = '';
   noEncontrada = false;
   concurrenciaError = false;
+
+  readonly obtenerNombreAutorizador = obtenerNombreAutorizador;
+  readonly claseBadge = obtenerClaseBadgeEstado;
 
   get puedeEnviarAutorizacion(): boolean {
     return (

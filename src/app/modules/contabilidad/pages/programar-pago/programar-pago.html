@@ -70,7 +70,7 @@
               </div>
               <div class="col-12 border-top pt-2">
                 <span class="text-muted small d-block">Saldo de cuota a programar</span>
-                <strong class="text-danger fs-5">{{ cuota.saldoCuota | currency:'PEN':'symbol':'1.2-2' }} ({{ cuenta.monedaCodigo }})</strong>
+                <strong class="text-danger fs-5">{{ cuota.saldoCuota | formatoMoneda:cuenta.monedaCodigo }}</strong>
               </div>
             </div>
           </div>

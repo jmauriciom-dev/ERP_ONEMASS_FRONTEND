@@ -13,11 +13,13 @@ import { ProgramacionPagoListaDto } from '../../../../core/models/finanzas/progr
 import { ProgramacionesPagoService } from '../../../../core/services/finanzas/programaciones-pago.service';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
 @Component({
   selector: 'app-programaciones-pago-lista',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, TieneRolDirective],
+  imports: [CommonModule, FormsModule, RouterLink, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './programaciones-pago-lista.html',
   styleUrl: './programaciones-pago-lista.css',
 })
@@ -25,6 +27,8 @@ export class ProgramacionesPagoLista implements OnInit {
   private readonly service = inject(ProgramacionesPagoService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly claseBadge = obtenerClaseBadgeEstado;
 
   programaciones: ProgramacionPagoListaDto[] = [];
   textoFiltro = '';

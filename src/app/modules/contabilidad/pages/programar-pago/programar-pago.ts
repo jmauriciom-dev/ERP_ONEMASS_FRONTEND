@@ -30,11 +30,12 @@ import { ProgramacionesPagoService } from '../../../../core/services/finanzas/pr
 import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
 import { ContextoSucursalFinanzasService } from '../../../../core/services/finanzas/contexto-sucursal-finanzas.service';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
 
 @Component({
   selector: 'app-programar-pago',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, TieneRolDirective],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './programar-pago.html',
   styleUrl: './programar-pago.css',
 })

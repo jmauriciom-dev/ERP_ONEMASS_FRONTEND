@@ -289,8 +289,7 @@
             <span>Subtotal</span>
 
             <strong>
-              {{ validacion.factura.monedaCodigo }}
-              {{ validacion.factura.subtotal | number: '1.2-2' }}
+              {{ validacion.factura.subtotal | formatoMoneda:validacion.factura.monedaCodigo }}
             </strong>
           </div>
 
@@ -298,8 +297,7 @@
             <span>Impuesto</span>
 
             <strong>
-              {{ validacion.factura.monedaCodigo }}
-              {{ validacion.factura.impuesto | number: '1.2-2' }}
+              {{ validacion.factura.impuesto | formatoMoneda:validacion.factura.monedaCodigo }}
             </strong>
           </div>
 
@@ -307,8 +305,7 @@
             <span>Total</span>
 
             <strong>
-              {{ validacion.factura.monedaCodigo }}
-              {{ validacion.factura.importeTotal | number: '1.2-2' }}
+              {{ validacion.factura.importeTotal | formatoMoneda:validacion.factura.monedaCodigo }}
             </strong>
           </div>
         </div>

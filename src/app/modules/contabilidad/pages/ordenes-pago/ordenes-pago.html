@@ -67,11 +67,11 @@
           >
             <div class="d-flex w-100 justify-content-between align-items-center mb-1">
               <strong class="fs-6">{{ prog.codigo }}</strong>
-              <span class="badge bg-success">{{ prog.estado }}</span>
+              <span class="badge" [ngClass]="claseBadge(prog.estado)">{{ prog.estado }}</span>
             </div>
             <div class="d-flex justify-content-between text-muted small">
               <span>Propuesta: {{ prog.fechaPropuestaPago | date:'dd/MM/yyyy' }}</span>
-              <span class="fw-bold text-dark font-monospace">{{ prog.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</span>
+              <span class="fw-bold text-dark font-monospace">{{ prog.importeTotal | formatoMoneda:prog.monedaCodigo }}</span>
             </div>
           </button>
         </div>
@@ -95,7 +95,7 @@
             <h2 class="h5 fw-bold mb-0">{{ programacionSeleccionada.codigo }}</h2>
           </div>
           <span class="fs-5 fw-bold text-primary font-monospace">
-            {{ programacionSeleccionada.importeTotal | currency:'PEN':'symbol':'1.2-2' }}
+            {{ programacionSeleccionada.importeTotal | formatoMoneda:programacionSeleccionada.monedaCodigo }}
           </span>
         </div>
 
@@ -140,7 +140,7 @@
             <div *ngIf="ordenGenerada" class="alert alert-info mt-3 mb-0 py-2 d-flex justify-content-between align-items-center">
               <div>
                 <strong>Orden activa:</strong> {{ ordenGenerada.codigo }}
-                <span class="badge bg-secondary ms-2">{{ ordenGenerada.estado }}</span>
+                <span class="badge ms-2" [ngClass]="claseBadge(ordenGenerada.estado)">{{ ordenGenerada.estado }}</span>
               </div>
               <span class="badge bg-light text-dark border">RowVersion disponible</span>
             </div>
@@ -248,7 +248,7 @@
               <h4 class="h6 fw-bold mb-1"><i class="bi bi-check-circle me-1"></i> Resultado de Ejecución:</h4>
               <p class="mb-1">{{ ejecucionResultado.mensaje }}</p>
               <div class="small">
-                <span>Estado de Orden: <strong>{{ ejecucionResultado.estadoOrden }}</strong></span> |
+                <span>Estado de Orden: <strong class="badge" [ngClass]="claseBadge(ejecucionResultado.estadoOrden)">{{ ejecucionResultado.estadoOrden }}</strong></span> |
                 <span>Referencia: <strong class="font-monospace">{{ ejecucionResultado.referenciaBancaria }}</strong></span>
                 <span *ngIf="ejecucionResultado.pagoProveedorId"> | Pago Proveedor ID: <strong>#{{ ejecucionResultado.pagoProveedorId }}</strong></span>
               </div>

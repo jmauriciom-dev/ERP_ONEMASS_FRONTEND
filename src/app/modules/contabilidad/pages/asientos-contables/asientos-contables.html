@@ -100,11 +100,7 @@
       </div>
       <span
         class="badge fs-6"
-        [ngClass]="{
-          'bg-warning text-dark': asiento.estado === 'Propuesto',
-          'bg-success text-white': asiento.estado === 'Contabilizado',
-          'bg-danger text-white': asiento.estado === 'Anulado'
-        }"
+        [ngClass]="claseBadge(asiento.estado)"
       >
         {{ asiento.estado }}
       </span>
@@ -118,7 +114,7 @@
         </div>
         <div class="col-sm-6 col-md-3">
           <span class="text-muted small d-block">Periodo Contable</span>
-          <strong>Periodo #{{ asiento.periodoContableId }}</strong>
+          <strong>{{ obtenerPeriodoTexto() }}</strong>
         </div>
         <div class="col-sm-6 col-md-3">
           <span class="text-muted small d-block">Pago Asociado</span>
@@ -150,19 +146,24 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let linea of asiento.lineas">
-              <td class="fw-semibold">{{ linea.cuentaContableNombre }}</td>
-              <td><code>{{ linea.cuentaContableCodigo }}</code></td>
-              <td class="small">{{ linea.descripcion }}</td>
-              <td class="text-end font-monospace">{{ linea.debe | currency:'PEN':'symbol':'1.2-2' }}</td>
-              <td class="text-end font-monospace">{{ linea.haber | currency:'PEN':'symbol':'1.2-2' }}</td>
+            <tr *ngFor="let linea of detallesAsiento">
+              <td class="fw-semibold">{{ linea.nombreCuenta || linea.cuentaContableNombre || 'Sin cuenta' }}</td>
+              <td><code>{{ linea.codigoCuenta || linea.cuentaContableCodigo || '—' }}</code></td>
+              <td class="small">{{ linea.descripcion || linea.glosa || '—' }}</td>
+              <td class="text-end font-monospace">{{ linea.debe | formatoMoneda }}</td>
+              <td class="text-end font-monospace">{{ linea.haber | formatoMoneda }}</td>
+            </tr>
+            <tr *ngIf="detallesAsiento.length === 0">
+              <td colspan="5" class="text-center text-muted py-3">
+                No hay líneas registradas para este asiento contable.
+              </td>
             </tr>
           </tbody>
           <tfoot class="table-light fw-bold">
             <tr>
               <td colspan="3" class="text-end">TOTALES:</td>
-              <td class="text-end font-monospace text-primary">{{ asiento.totalDebe | currency:'PEN':'symbol':'1.2-2' }}</td>
-              <td class="text-end font-monospace text-primary">{{ asiento.totalHaber | currency:'PEN':'symbol':'1.2-2' }}</td>
+              <td class="text-end font-monospace text-primary">{{ asiento.totalDebe | formatoMoneda }}</td>
+              <td class="text-end font-monospace text-primary">{{ asiento.totalHaber | formatoMoneda }}</td>
             </tr>
           </tfoot>
         </table>
@@ -185,9 +186,18 @@
 
       <!-- Acciones -->
       <div class="d-flex justify-content-between align-items-center pt-3 border-top" *ngIf="!confirmandoContabilizacion">
-        <span class="text-muted small">Estado de asiento: <strong>{{ asiento.estado }}</strong></span>
+        <span class="text-muted small">
+          Estado de asiento: <strong>{{ asiento.estado }}</strong>
+          <span *ngIf="!estaCuadrado && asiento.estado === 'Propuesto'" class="text-danger ms-2">
+            (Descuadrado: Debe ≠ Haber)
+          </span>
+          <span *ngIf="!tieneRowVersion && asiento.estado === 'Propuesto'" class="text-danger ms-2">
+            (RowVersion no disponible)
+          </span>
+        </span>
         <ng-container *appTieneRol="['CONTADOR']; requiereEscritura: true">
           <button
+            *ngIf="!esContabilizado"
             type="button"
             class="btn btn-success"
             [disabled]="!puedeContabilizar || contabilizando"
@@ -195,6 +205,9 @@
           >
             <i class="bi bi-check-all me-1"></i> Contabilizar Asiento
           </button>
+          <span *ngIf="esContabilizado" class="badge bg-success text-white p-2">
+            <i class="bi bi-check-circle-fill me-1"></i> Asiento contabilizado
+          </span>
         </ng-container>
       </div>
     </div>
