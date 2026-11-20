@@ -5,11 +5,12 @@ import { finalize } from 'rxjs';
 import { ComprobanteProveedorListaDto } from '../../../../core/models/finanzas';
 import { ComprobantesProveedorService, ErrorFinanzasService } from '../../../../core/services/finanzas';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
 
 @Component({
   selector: 'app-comprobantes-proveedor',
   standalone: true,
-  imports: [CommonModule, RouterLink, TieneRolDirective],
+  imports: [CommonModule, RouterLink, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './comprobantes-proveedor.html',
   styleUrl: './comprobantes-proveedor.css',
 })

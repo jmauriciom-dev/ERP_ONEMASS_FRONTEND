@@ -104,7 +104,7 @@
             <td class="font-monospace fw-medium">{{ c.serie }}-{{ c.numero }}</td>
             <td>{{ c.fechaEmision | date: 'dd/MM/yyyy' }}</td>
             <td class="fw-bold text-nowrap">
-              {{ c.monedaCodigo === 'PEN' ? 'S/' : c.monedaCodigo }} {{ c.importeTotal | number: '1.2-2' }}
+              {{ c.importeTotal | formatoMoneda:c.monedaCodigo }}
             </td>
             <td>
               <small class="d-block" *ngIf="c.ordenCompraId">OC: #{{ c.ordenCompraId }}</small>

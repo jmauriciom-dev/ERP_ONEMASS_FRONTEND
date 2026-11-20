@@ -15,11 +15,13 @@ import {
 import { CuentasPorPagarService } from '../../../../core/services/finanzas/cuentas-por-pagar.service';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
 @Component({
   selector: 'app-cuenta-por-pagar-detalle',
   standalone: true,
-  imports: [CommonModule, RouterLink, TieneRolDirective],
+  imports: [CommonModule, RouterLink, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './cuenta-por-pagar-detalle.html',
   styleUrl: './cuenta-por-pagar-detalle.css',
 })
@@ -28,6 +30,8 @@ export class CuentaPorPagarDetalle implements OnInit {
   private readonly service = inject(CuentasPorPagarService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly claseBadge = obtenerClaseBadgeEstado;
 
   cuenta: CuentaPorPagarDetalleDto | null = null;
   cargando = false;

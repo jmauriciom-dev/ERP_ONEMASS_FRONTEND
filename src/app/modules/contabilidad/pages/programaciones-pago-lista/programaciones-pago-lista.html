@@ -155,17 +155,11 @@
             <td>{{ programacion.fechaProgramacion | date:'dd/MM/yyyy' }}</td>
             <td>{{ programacion.fechaPropuestaPago | date:'dd/MM/yyyy' }}</td>
             <td><span class="badge bg-secondary">{{ programacion.monedaCodigo }}</span></td>
-            <td class="text-end font-monospace fw-bold">{{ programacion.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</td>
+            <td class="text-end font-monospace fw-bold">{{ programacion.importeTotal | formatoMoneda:programacion.monedaCodigo }}</td>
             <td>
               <span
                 class="badge"
-                [ngClass]="{
-                  'bg-secondary text-white': programacion.estado === 'Borrador',
-                  'bg-warning text-dark': programacion.estado === 'PendienteAprobacion' || programacion.estado === 'EnAutorizacion' || programacion.estado === 'Observada',
-                  'bg-success text-white': programacion.estado === 'Aprobada' || programacion.estado === 'Pagada',
-                  'bg-danger text-white': programacion.estado === 'Rechazada',
-                  'bg-info text-dark': programacion.estado === 'EnEjecucion'
-                }"
+                [ngClass]="claseBadge(programacion.estado)"
               >
                 {{ programacion.estado }}
               </span>

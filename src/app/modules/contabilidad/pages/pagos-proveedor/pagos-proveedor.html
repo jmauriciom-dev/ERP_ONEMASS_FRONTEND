@@ -70,7 +70,7 @@
       </div>
       <span
         class="badge fs-6"
-        [ngClass]="yaAplicado ? 'bg-success text-white' : 'bg-primary text-white'"
+        [ngClass]="claseBadge(yaAplicado ? 'Aplicado' : pago.estado)"
       >
         {{ yaAplicado ? 'Aplicado' : pago.estado }}
       </span>
@@ -84,7 +84,7 @@
         </div>
         <div class="col-sm-6 col-md-3">
           <span class="text-muted small d-block">Referencia Bancaria</span>
-          <strong class="font-monospace">{{ pago.referenciaBancaria }}</strong>
+          <strong class="font-monospace">{{ referenciaBancariaFormateada }}</strong>
         </div>
         <div class="col-sm-6 col-md-3">
           <span class="text-muted small d-block">Fecha de Confirmación</span>
@@ -92,7 +92,7 @@
         </div>
         <div class="col-sm-6 col-md-3">
           <span class="text-muted small d-block">Importe Confirmado</span>
-          <strong class="text-primary font-monospace fs-5">{{ pago.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
+          <strong class="text-primary font-monospace fs-5">{{ pago.importeTotal | formatoMoneda:pago.monedaCodigo }}</strong>
         </div>
       </div>
 
@@ -104,15 +104,15 @@
         <div class="row g-3 text-center">
           <div class="col-md-4">
             <span class="text-muted small d-block">Saldo Anterior de Cuotas</span>
-            <span class="fs-5 fw-bold text-dark font-monospace">{{ saldoAnterior | currency:'PEN':'symbol':'1.2-2' }}</span>
+            <span class="fs-5 fw-bold text-dark font-monospace">{{ saldoAnterior | formatoMoneda:pago.monedaCodigo }}</span>
           </div>
           <div class="col-md-4">
             <span class="text-muted small d-block">Importe a Imputar</span>
-            <span class="fs-5 fw-bold text-danger font-monospace">- {{ pago.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</span>
+            <span class="fs-5 fw-bold text-danger font-monospace">- {{ pago.importeTotal | formatoMoneda:pago.monedaCodigo }}</span>
           </div>
           <div class="col-md-4">
             <span class="text-muted small d-block">Saldo Posterior Esperado</span>
-            <span class="fs-5 fw-bold text-success font-monospace">{{ saldoPosteriorEsperado | currency:'PEN':'symbol':'1.2-2' }}</span>
+            <span class="fs-5 fw-bold text-success font-monospace">{{ saldoPosteriorEsperado | formatoMoneda:pago.monedaCodigo }}</span>
           </div>
         </div>
         <div class="text-center mt-3 small text-muted">
@@ -133,7 +133,7 @@
           >
             <span *ngIf="aplicando" class="spinner-border spinner-border-sm me-1" role="status"></span>
             <i *ngIf="!aplicando && !yaAplicado" class="bi bi-check2-circle me-1"></i>
-            {{ yaAplicado ? 'Pago Ya Aplicado' : (aplicando ? 'Aplicando...' : 'Aplicar Pago') }}
+            {{ yaAplicado ? 'Pago ya aplicado' : (aplicando ? 'Aplicando...' : 'Aplicar Pago') }}
           </button>
         </ng-container>
       </div>

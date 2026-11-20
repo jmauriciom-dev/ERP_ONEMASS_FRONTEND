@@ -24,11 +24,13 @@ import { OrdenesPagoService } from '../../../../core/services/finanzas/ordenes-p
 import { CuentasBancariasService } from '../../../../core/services/finanzas/cuentas-bancarias.service';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
 @Component({
   selector: 'app-ordenes-pago',
   standalone: true,
-  imports: [CommonModule, FormsModule, TieneRolDirective],
+  imports: [CommonModule, FormsModule, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './ordenes-pago.html',
   styleUrl: './ordenes-pago.css',
 })
@@ -38,6 +40,8 @@ export class OrdenesPago implements OnInit {
   private readonly cuentasBancariasService = inject(CuentasBancariasService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly claseBadge = obtenerClaseBadgeEstado;
 
   programacionesAprobadas: ProgramacionPagoListaDto[] = [];
   cuentasBancarias: CuentaBancariaDto[] = [];
@@ -125,7 +129,7 @@ export class OrdenesPago implements OnInit {
         next: det => {
           this.programacionSeleccionada = det;
           this.importeConfirmado = det.importeTotal;
-          this.referenciaBancaria = `REF-${det.codigo.replace(/\s+/g, '')}-${Date.now().toString().slice(-4)}`;
+          this.referenciaBancaria = '';
           this.cdr.detectChanges();
         },
         error: err => {

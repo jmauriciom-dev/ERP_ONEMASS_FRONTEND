@@ -56,13 +56,7 @@
       <div class="d-flex gap-2 align-items-center mt-2 mt-md-0">
         <span
           class="badge fs-6"
-          [ngClass]="{
-            'bg-secondary text-white': programacion.estado === 'Borrador',
-            'bg-warning text-dark': programacion.estado === 'PendienteAprobacion' || programacion.estado === 'EnAutorizacion' || programacion.estado === 'Observada',
-            'bg-success text-white': programacion.estado === 'Aprobada' || programacion.estado === 'Pagada',
-            'bg-danger text-white': programacion.estado === 'Rechazada',
-            'bg-info text-dark': programacion.estado === 'EnEjecucion'
-          }"
+          [ngClass]="claseBadge(programacion.estado)"
         >
           {{ programacion.estado }}
         </span>
@@ -98,7 +92,7 @@
         <div class="card border-0 shadow-sm h-100 bg-light">
           <div class="card-body">
             <span class="text-muted small d-block">Importe total programado</span>
-            <strong class="text-primary fs-5 font-monospace">{{ programacion.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
+            <strong class="text-primary fs-5 font-monospace">{{ programacion.importeTotal | formatoMoneda:programacion.monedaCodigo }}</strong>
           </div>
         </div>
       </div>
@@ -147,10 +141,10 @@
               </td>
               <td>Cuota #{{ det.cuota.numeroCuota }}</td>
               <td>{{ det.cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
-              <td class="text-end">{{ det.cuota.saldoCuota | currency:'PEN':'symbol':'1.2-2' }}</td>
-              <td class="text-end font-monospace fw-bold">{{ det.importeProgramado | currency:'PEN':'symbol':'1.2-2' }}</td>
+              <td class="text-end">{{ det.cuota.saldoCuota | formatoMoneda:programacion.monedaCodigo }}</td>
+              <td class="text-end font-monospace fw-bold">{{ det.importeProgramado | formatoMoneda:programacion.monedaCodigo }}</td>
               <td class="text-center"><span class="badge bg-light text-dark border">{{ det.prioridad }}</span></td>
-              <td class="text-end">{{ det.descuentoProntoPago | currency:'PEN':'symbol':'1.2-2' }}</td>
+              <td class="text-end">{{ det.descuentoProntoPago | formatoMoneda:programacion.monedaCodigo }}</td>
             </tr>
           </tbody>
         </table>
@@ -177,15 +171,11 @@
           <tbody>
             <tr *ngFor="let aut of autorizaciones; trackBy: identificarAutorizacion">
               <td>Nivel {{ aut.nivelAutorizacion }}</td>
-              <td>{{ aut.usuarioAutorizador || ('Usuario #' + aut.usuarioAutorizadorId) }}</td>
+              <td>{{ obtenerNombreAutorizador(aut) }}</td>
               <td>
                 <span
                   class="badge"
-                  [ngClass]="{
-                    'bg-warning text-dark': aut.decision === 'Pendiente' || aut.decision === 'Observada',
-                    'bg-success text-white': aut.decision === 'Aprobada',
-                    'bg-danger text-white': aut.decision === 'Rechazada'
-                  }"
+                  [ngClass]="claseBadge(aut.decision)"
                 >
                   {{ aut.decision }}
                 </span>

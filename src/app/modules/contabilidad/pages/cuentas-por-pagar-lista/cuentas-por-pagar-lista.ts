@@ -5,11 +5,13 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { CuentaPorPagarListaDto } from '../../../../core/models/finanzas';
 import { CuentasPorPagarService, ErrorFinanzasService } from '../../../../core/services/finanzas';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
 @Component({
   selector: 'app-cuentas-por-pagar-lista',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, FormatoMonedaPipe],
   templateUrl: './cuentas-por-pagar-lista.html',
   styleUrl: './cuentas-por-pagar-lista.css',
 })
@@ -78,8 +80,13 @@ export class CuentasPorPagarLista implements OnInit {
       const vencimiento = this.inicioDelDia(new Date(cuenta.fechaVencimiento));
       const coincideVencimiento =
         this.vencimientoFiltro === 'todas' ||
-        (this.vencimientoFiltro === 'vencidas' && vencimiento < hoy) ||
-        (this.vencimientoFiltro === 'proximas' && vencimiento >= hoy && vencimiento <= limite);
+        (this.vencimientoFiltro === 'vencidas' && this.estaVencida(cuenta)) ||
+        (this.vencimientoFiltro === 'proximas' &&
+          !this.estaVencida(cuenta) &&
+          cuenta.saldoPendiente > 0 &&
+          cuenta.estado !== 'Pagada' &&
+          vencimiento >= hoy &&
+          vencimiento <= limite);
 
       return coincideTexto && coincideEstado && coincideVencimiento;
     });
@@ -89,8 +96,20 @@ export class CuentasPorPagarLista implements OnInit {
     return [...new Set(this.cuentas.map(cuenta => cuenta.estado))];
   }
 
+  estaVencida(cuenta: CuentaPorPagarListaDto | null | undefined): boolean {
+    if (!cuenta) return false;
+    if (cuenta.habilitado === false) return false;
+    if (cuenta.estado === 'Pagada') return false;
+    if (!cuenta.saldoPendiente || cuenta.saldoPendiente <= 0) return false;
+    if (!cuenta.fechaVencimiento) return false;
+
+    const vencimiento = this.inicioDelDia(new Date(cuenta.fechaVencimiento));
+    const hoy = this.inicioDelDia(new Date());
+    return vencimiento < hoy;
+  }
+
   esVencida(cuenta: CuentaPorPagarListaDto): boolean {
-    return this.inicioDelDia(new Date(cuenta.fechaVencimiento)) < this.inicioDelDia(new Date());
+    return this.estaVencida(cuenta);
   }
 
   identificarCuenta(_indice: number, cuenta: CuentaPorPagarListaDto): number {
@@ -98,17 +117,7 @@ export class CuentasPorPagarLista implements OnInit {
   }
 
   claseEstado(estado: string, bloqueada: boolean): string {
-    if (bloqueada) return 'bg-danger-subtle text-danger border border-danger-subtle';
-    switch (estado) {
-      case 'Pendiente':
-        return 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
-      case 'ParcialmentePagada':
-        return 'bg-info-subtle text-info-emphasis border border-info-subtle';
-      case 'Pagada':
-        return 'bg-success-subtle text-success border border-success-subtle';
-      default:
-        return 'bg-secondary-subtle text-secondary';
-    }
+    return obtenerClaseBadgeEstado(estado, bloqueada);
   }
 
   private inicioDelDia(fecha: Date): Date {

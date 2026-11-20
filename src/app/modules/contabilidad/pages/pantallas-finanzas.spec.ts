@@ -19,6 +19,7 @@ import { ValidacionTresViasService } from '../services/validacion-tres-vias.serv
 
 import { ComprobantesProveedor } from './comprobantes-proveedor/comprobantes-proveedor';
 import { ValidacionTresVias } from './validacion-tres-vias/validacion-tres-vias';
+import { CuentasPorPagarLista } from './cuentas-por-pagar-lista/cuentas-por-pagar-lista';
 import { CuentaPorPagarDetalle } from './cuenta-por-pagar-detalle/cuenta-por-pagar-detalle';
 import { ProgramarPago } from './programar-pago/programar-pago';
 import { ProgramacionPagoDetalle } from './programacion-pago-detalle/programacion-pago-detalle';
@@ -32,6 +33,7 @@ describe('Pruebas Unitarias de Pantallas Operativas Financieras', () => {
     rolActual: () => roles[0] || '',
     roles: () => roles,
     usuario: () => ({ usuarioId: 1, nombre: 'Test User', roles }),
+    tieneRol: (...rolesPermitidos: string[]) => rolesPermitidos.some(r => roles.includes(r)),
     tieneAlgunRol: (rolesPermitidos: string[]) => rolesPermitidos.some(r => roles.includes(r)),
     sucursalActivaId: () => 1,
     sucursalActiva: () => ({ sucursalId: 1, nombre: 'Principal', puedeConsultar: true, puedeOperar: true }),
@@ -649,7 +651,7 @@ describe('Pruebas Unitarias de Pantallas Operativas Financieras', () => {
     const comp = fixture.componentInstance;
     comp.ordenGenerada = { ordenPagoId: 10, codigo: 'OP-10', rowVersion: 'ROWV-ORD-10' } as any;
     comp.resultadoSimulacion = 'Confirmado';
-    comp.referenciaBancaria = 'REF-100';
+    comp.referenciaBancaria = 'BANCO-OP-20261119-0001';
     comp.codigoRespuesta = '00';
     comp.mensajeRespuesta = 'Procesado';
     comp.importeConfirmado = 750.5;
@@ -658,7 +660,7 @@ describe('Pruebas Unitarias de Pantallas Operativas Financieras', () => {
 
     expect(mockOrdenService.ejecutar).toHaveBeenCalledWith(10, {
       resultado: 'Confirmado',
-      referenciaBancaria: 'REF-100',
+      referenciaBancaria: 'BANCO-OP-20261119-0001',
       codigoRespuesta: '00',
       mensajeRespuesta: 'Procesado',
       importeConfirmado: 750.5,
@@ -695,7 +697,7 @@ describe('Pruebas Unitarias de Pantallas Operativas Financieras', () => {
       monedaCodigo: 'PEN',
       importeTotal: 400,
       estado: 'Confirmado',
-      referenciaBancaria: 'REF-7',
+      referenciaBancaria: 'ACADEMICO-OP-2026-00000001',
       rowVersion: 'ROWV-PAGO-7',
     };
     comp.programacion = {
@@ -735,7 +737,7 @@ describe('Pruebas Unitarias de Pantallas Operativas Financieras', () => {
       monedaCodigo: 'PEN',
       importeTotal: 400,
       estado: 'Confirmado',
-      referenciaBancaria: 'REF-7',
+      referenciaBancaria: 'ACADEMICO-OP-2026-00000001',
       rowVersion: 'ROWV-PAGO-7',
     };
     expect(comp.yaAplicado).toBe(false);
@@ -889,5 +891,425 @@ describe('Pruebas Unitarias de Pantallas Operativas Financieras', () => {
     // 3. No debe reintentar automáticamente el envío de guardado
     expect(mockAutService.decidir).toHaveBeenCalledTimes(1);
     expect(comp.autorizacionParaDecidir).toBeNull();
+  });
+
+  // =========================================================================
+  // 21. Autorizador: muestra nombre, usa ID de respaldo, texto seguro y nunca "undefined"
+  // =========================================================================
+  it('21. Autorizador: muestra nombre cuando está disponible, ID como respaldo y texto seguro cuando faltan', () => {
+    TestBed.configureTestingModule({
+      imports: [ProgramacionPagoDetalle],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ProgramacionesPagoService, useValue: {} },
+        { provide: AuthService, useValue: crearAuthMock(['PROGRAMADOR_PAGOS']) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(ProgramacionPagoDetalle);
+    const comp = fixture.componentInstance;
+
+    // Caso 1: Tiene nombre de autorizador
+    expect(comp.obtenerNombreAutorizador({ usuarioAutorizador: 'Raquel Sánchez', usuarioAutorizadorId: 14 })).toBe('Raquel Sánchez');
+
+    // Caso 2: Falta nombre pero existe ID
+    expect(comp.obtenerNombreAutorizador({ usuarioAutorizador: '', usuarioAutorizadorId: 15 })).toBe('Usuario #15');
+    expect(comp.obtenerNombreAutorizador({ usuarioAutorizador: null, usuarioAutorizadorId: 22 })).toBe('Usuario #22');
+
+    // Caso 3: Faltan ambos (null, undefined o vacío)
+    expect(comp.obtenerNombreAutorizador({ usuarioAutorizador: null, usuarioAutorizadorId: null })).toBe('Autorizador no disponible');
+    expect(comp.obtenerNombreAutorizador({ usuarioAutorizador: undefined, usuarioAutorizadorId: undefined })).toBe('Autorizador no disponible');
+    expect(comp.obtenerNombreAutorizador(null)).toBe('Autorizador no disponible');
+
+    // Caso 4: Nunca renderiza "undefined" ni "Usuario #undefined"
+    const resultado = comp.obtenerNombreAutorizador({ usuarioAutorizadorId: undefined as any });
+    expect(resultado).not.toContain('undefined');
+    expect(resultado).toBe('Autorizador no disponible');
+  });
+
+  // =========================================================================
+  // 22. Cuentas por pagar: función estaVencida(cuenta) evalúa fecha, saldo, estado y habilitación
+  // =========================================================================
+  it('22. Cuentas por pagar: estaVencida evalúa fecha, saldo > 0 y estado != Pagada', () => {
+    TestBed.configureTestingModule({
+      imports: [CuentasPorPagarLista],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: CuentasPorPagarService, useValue: { listar: vi.fn().mockReturnValue(of([])) } },
+        { provide: AuthService, useValue: crearAuthMock(['ANALISTA_CXP']) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(CuentasPorPagarLista);
+    const comp = fixture.componentInstance;
+
+    const fechaAyer = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const fechaManana = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+
+    // Caso 1: Pendiente vencida con saldo positivo -> true
+    expect(comp.estaVencida({
+      cuentaPorPagarId: 1,
+      codigo: 'CXP-001',
+      proveedorId: 1,
+      proveedorNombre: 'Prov',
+      proveedorRuc: '20123456789',
+      comprobanteProveedorId: 1,
+      comprobante: 'F001-1',
+      fechaRegistro: '2026-11-01',
+      fechaVencimiento: fechaAyer,
+      monedaCodigo: 'PEN',
+      importeOriginal: 100,
+      saldoPendiente: 100,
+      cantidadCuotas: 1,
+      estado: 'Pendiente',
+      bloqueada: false,
+      habilitado: true,
+    })).toBe(true);
+
+    // Caso 2: Pagada con saldo cero y fecha vencida -> false (NO debe mostrar ¡Vencida!)
+    expect(comp.estaVencida({
+      cuentaPorPagarId: 2,
+      codigo: 'CXP-002',
+      proveedorId: 1,
+      proveedorNombre: 'Prov',
+      proveedorRuc: '20123456789',
+      comprobanteProveedorId: 1,
+      comprobante: 'F001-2',
+      fechaRegistro: '2026-11-01',
+      fechaVencimiento: fechaAyer,
+      monedaCodigo: 'PEN',
+      importeOriginal: 100,
+      saldoPendiente: 0,
+      cantidadCuotas: 1,
+      estado: 'Pagada',
+      bloqueada: false,
+      habilitado: true,
+    })).toBe(false);
+
+    // Caso 3: Fecha futura con saldo positivo -> false
+    expect(comp.estaVencida({
+      cuentaPorPagarId: 3,
+      codigo: 'CXP-003',
+      proveedorId: 1,
+      proveedorNombre: 'Prov',
+      proveedorRuc: '20123456789',
+      comprobanteProveedorId: 1,
+      comprobante: 'F001-3',
+      fechaRegistro: '2026-11-01',
+      fechaVencimiento: fechaManana,
+      monedaCodigo: 'PEN',
+      importeOriginal: 100,
+      saldoPendiente: 100,
+      cantidadCuotas: 1,
+      estado: 'Pendiente',
+      bloqueada: false,
+      habilitado: true,
+    })).toBe(false);
+
+    // Caso 4: ParcialmentePagada vencida con saldo positivo -> true
+    expect(comp.estaVencida({
+      cuentaPorPagarId: 4,
+      codigo: 'CXP-004',
+      proveedorId: 1,
+      proveedorNombre: 'Prov',
+      proveedorRuc: '20123456789',
+      comprobanteProveedorId: 1,
+      comprobante: 'F001-4',
+      fechaRegistro: '2026-11-01',
+      fechaVencimiento: fechaAyer,
+      monedaCodigo: 'PEN',
+      importeOriginal: 100,
+      saldoPendiente: 50,
+      cantidadCuotas: 2,
+      estado: 'ParcialmentePagada',
+      bloqueada: false,
+      habilitado: true,
+    })).toBe(true);
+  });
+
+  // =========================================================================
+  // 23. Aplicación de pago: control de pago ya aplicado, idempotencia y prevención de doble clic
+  // =========================================================================
+  it('23. Aplicar pago: pago pendiente permite aplicar, ya aplicado bloquea y doble clic genera una sola petición', () => {
+    const mockPagosService = {
+      aplicar: vi.fn().mockReturnValue(of({ estadoPago: 'Aplicado', mensaje: 'Pago aplicado exitosamente' })),
+      obtenerAsientoContable: vi.fn().mockReturnValue(of(null)),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [PagosProveedor],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: PagosProveedorService, useValue: mockPagosService },
+        { provide: AuthService, useValue: crearAuthMock(['EJECUTOR_TESORERIA']) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(PagosProveedor);
+    const comp = fixture.componentInstance;
+
+    comp.pago = {
+      pagoProveedorId: 1,
+      ordenPagoId: 1,
+      fechaPago: '2026-11-19',
+      monedaCodigo: 'PEN',
+      importeTotal: 59,
+      estado: 'Confirmado',
+      referenciaBancaria: 'ACADEMICO-OP-2026-00000001',
+      rowVersion: 'ROWV-PAGO-1',
+    };
+    comp.programacion = {
+      programacionPagoId: 1,
+      estado: 'Aprobada',
+      importeTotal: 59,
+      rowVersion: 'ROWV-PROG-1',
+    } as any;
+
+    // 1. Pago pendiente permite aplicar
+    expect(comp.yaAplicado).toBe(false);
+    comp.aplicarPago();
+    expect(mockPagosService.aplicar).toHaveBeenCalledTimes(1);
+
+    // 2. Pago ya aplicado: yaAplicado es true y bloquea nuevas llamadas
+    expect(comp.yaAplicado).toBe(true);
+    comp.aplicarPago();
+    expect(mockPagosService.aplicar).toHaveBeenCalledTimes(1); // No hace segundo POST
+
+    // 3. Asiento contable asociado existente también marca yaAplicado
+    comp.resultadoAplicacion = null;
+    if (comp.pago) comp.pago.estado = 'Confirmado';
+    comp.asientoAsociado = { asientoContableId: 10 } as any;
+    expect(comp.yaAplicado).toBe(true);
+
+    // 4. Programación en estado Pagada también marca yaAplicado
+    comp.asientoAsociado = null;
+    comp.programacion = { estado: 'Pagada' } as any;
+    expect(comp.yaAplicado).toBe(true);
+  });
+
+  // =========================================================================
+  // 24. Referencia bancaria en PagosProveedor: muestra referencia real y nunca sintética
+  // =========================================================================
+  it('24. Referencia bancaria: muestra referencia real en mayúsculas y no construye desde ID', () => {
+    TestBed.configureTestingModule({
+      imports: [PagosProveedor],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: crearAuthMock(['EJECUTOR_TESORERIA']) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(PagosProveedor);
+    const comp = fixture.componentInstance;
+
+    // Caso 1: Referencia bancaria real del expediente
+    comp.pago = {
+      pagoProveedorId: 1,
+      ordenPagoId: 1,
+      fechaPago: '2026-11-19',
+      monedaCodigo: 'PEN',
+      importeTotal: 59,
+      estado: 'Confirmado',
+      referenciaBancaria: 'ACADEMICO-OP-2026-00000001',
+      rowVersion: 'ROWV-1',
+    };
+    expect(comp.referenciaBancariaFormateada).toBe('ACADEMICO-OP-2026-00000001');
+
+    // Caso 2: Minúsculas se normalizan a mayúsculas
+    comp.pago.referenciaBancaria = 'banco-op-20261119-0002';
+    expect(comp.referenciaBancariaFormateada).toBe('BANCO-OP-20261119-0002');
+
+    // Caso 3: Referencia nula o vacía no inventa "REF-1" ni muestra undefined
+    comp.pago.referenciaBancaria = null;
+    expect(comp.referenciaBancariaFormateada).toBe('Referencia no disponible');
+
+    comp.pago.referenciaBancaria = '';
+    expect(comp.referenciaBancariaFormateada).toBe('Referencia no disponible');
+  });
+
+  // =========================================================================
+  // 25. Asientos contables: renderiza líneas con nombres de campos contractuales y maneja listas vacías
+  // =========================================================================
+  it('25. Asientos contables: líneas de asiento mapean códigoCuenta, nombreCuenta, debe, haber sin perderse', () => {
+    TestBed.configureTestingModule({
+      imports: [AsientosContables],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: crearAuthMock(['CONTADOR']) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(AsientosContables);
+    const comp = fixture.componentInstance;
+
+    // Simular respuesta contractual real con las 2 líneas (4212 y 1041)
+    comp.asiento = {
+      asientoContableId: 1,
+      numeroAsiento: 'ASI-2026-00000001',
+      fechaContable: '2026-11-19',
+      glosa: 'Pago a proveedores',
+      estado: 'Contabilizado',
+      totalDebe: 59.0,
+      totalHaber: 59.0,
+      rowVersion: 'ROWV-ASI-1',
+      detalles: [
+        {
+          codigoCuenta: '4212',
+          nombreCuenta: 'Facturas por pagar - Academico',
+          debe: 59.0,
+          haber: 0.0,
+          descripcion: 'Aplicación de pago',
+        },
+        {
+          codigoCuenta: '1041',
+          nombreCuenta: 'Cuenta corriente operativa - Academico',
+          debe: 0.0,
+          haber: 59.0,
+          descripcion: 'Salida de banco',
+        },
+      ],
+    } as any;
+
+    expect(comp.detallesAsiento.length).toBe(2);
+    expect(comp.detallesAsiento[0].codigoCuenta).toBe('4212');
+    expect(comp.detallesAsiento[0].debe).toBe(59.0);
+    expect(comp.detallesAsiento[0].haber).toBe(0.0);
+    expect(comp.detallesAsiento[1].codigoCuenta).toBe('1041');
+    expect(comp.detallesAsiento[1].debe).toBe(0.0);
+    expect(comp.detallesAsiento[1].haber).toBe(59.0);
+
+    // Caso lista vacía y null
+    (comp.asiento as any).detalles = [];
+    expect(comp.detallesAsiento).toEqual([]);
+
+    comp.asiento = null;
+    expect(comp.detallesAsiento).toEqual([]);
+  });
+
+  // =========================================================================
+  // 26. Asientos contables: periodo contable muestra año/mes, ID o texto seguro sin "Periodo #"
+  // =========================================================================
+  it('26. Asientos contables: periodo contable muestra Noviembre 2026, ID o Periodo no disponible', () => {
+    TestBed.configureTestingModule({
+      imports: [AsientosContables],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: crearAuthMock(['CONTADOR']) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(AsientosContables);
+    const comp = fixture.componentInstance;
+
+    // Caso 1: Tiene año y mes
+    comp.asiento = {
+      asientoContableId: 1,
+      numeroAsiento: 'ASI-01',
+      fechaContable: '2026-11-19',
+      periodoContableId: 101,
+      anio: 2026,
+      mes: 11,
+      glosa: 'Glosa',
+      estado: 'Propuesto',
+      totalDebe: 50,
+      totalHaber: 50,
+      rowVersion: 'ROWV-1',
+    } as any;
+    expect(comp.obtenerPeriodoTexto()).toBe('Noviembre 2026');
+
+    // Caso 2: Solo tiene periodoContableId
+    comp.asiento = {
+      asientoContableId: 1,
+      numeroAsiento: 'ASI-01',
+      fechaContable: '2026-11-19',
+      periodoContableId: 101,
+      glosa: 'Glosa',
+      estado: 'Propuesto',
+      totalDebe: 50,
+      totalHaber: 50,
+      rowVersion: 'ROWV-1',
+    } as any;
+    expect(comp.obtenerPeriodoTexto()).toBe('Periodo #101');
+
+    // Caso 3: No tiene datos de periodo
+    comp.asiento = {
+      asientoContableId: 1,
+      numeroAsiento: 'ASI-01',
+      fechaContable: '2026-11-19',
+      glosa: 'Glosa',
+      estado: 'Propuesto',
+      totalDebe: 50,
+      totalHaber: 50,
+      rowVersion: 'ROWV-1',
+    } as any;
+    expect(comp.obtenerPeriodoTexto()).toBe('Periodo no disponible');
+    expect(comp.obtenerPeriodoTexto()).not.toBe('Periodo #');
+    expect(comp.obtenerPeriodoTexto()).not.toContain('undefined');
+  });
+
+  // =========================================================================
+  // 27. Asientos contables: botón Contabilizar solo habilitado en Propuesto, cuadrado y con RowVersion
+  // =========================================================================
+  it('27. Asientos contables: contabilizar bloqueado en Contabilizado, descuadrado o sin RowVersion', () => {
+    const mockAsientosService = {
+      contabilizar: vi.fn().mockReturnValue(of({ estado: 'Contabilizado', rowVersion: 'ROWV-2' })),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [AsientosContables],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AsientosContablesService, useValue: mockAsientosService },
+        { provide: AuthService, useValue: crearAuthMock(['CONTADOR']) },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(AsientosContables);
+    const comp = fixture.componentInstance;
+
+    // Estado Propuesto, cuadrado y con RowVersion: puede contabilizar
+    comp.asiento = {
+      asientoContableId: 1,
+      numeroAsiento: 'ASI-01',
+      fechaContable: '2026-11-19',
+      periodoContableId: 1,
+      glosa: 'Glosa',
+      estado: 'Propuesto',
+      totalDebe: 100,
+      totalHaber: 100,
+      rowVersion: 'ROWV-1',
+    } as any;
+    expect(comp.puedeContabilizar).toBe(true);
+
+    // Estado Contabilizado: bloqueado
+    comp.asiento!.estado = 'Contabilizado';
+    expect(comp.puedeContabilizar).toBe(false);
+    expect(comp.esContabilizado).toBe(true);
+    comp.ejecutarContabilizacion();
+    expect(mockAsientosService.contabilizar).not.toHaveBeenCalled();
+
+    // Descuadrado: bloqueado
+    comp.asiento!.estado = 'Propuesto';
+    comp.asiento!.totalHaber = 90;
+    expect(comp.puedeContabilizar).toBe(false);
+
+    // Falta RowVersion: bloqueado
+    comp.asiento!.totalHaber = 100;
+    comp.asiento!.rowVersion = '';
+    expect(comp.puedeContabilizar).toBe(false);
   });
 });

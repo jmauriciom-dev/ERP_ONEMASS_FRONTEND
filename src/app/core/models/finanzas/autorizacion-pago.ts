@@ -7,8 +7,9 @@ export type DecisionAutorizacion = 'Aprobada' | 'Observada' | 'Rechazada';
 export interface AutorizacionPagoDto {
   autorizacionPagoId: number;
   programacionPagoId: number;
-  usuarioAutorizadorId: number;
-  usuarioAutorizador: string;
+  usuarioAutorizadorId?: number | null;
+  usuarioAutorizador?: string | null;
+  nombreAutorizador?: string | null;
   nivelAutorizacion: number;
   decision: string;
   fechaDecision: string | null;

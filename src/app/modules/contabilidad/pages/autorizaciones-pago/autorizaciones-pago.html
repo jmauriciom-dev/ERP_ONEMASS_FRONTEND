@@ -86,19 +86,14 @@
               <strong class="fs-6">{{ prog.codigo }}</strong>
               <span
                 class="badge"
-                [ngClass]="{
-                  'bg-warning text-dark': prog.estado === 'PendienteAprobacion' || prog.estado === 'EnAutorizacion' || prog.estado === 'Observada',
-                  'bg-success text-white': prog.estado === 'Aprobada' || prog.estado === 'Pagada',
-                  'bg-danger text-white': prog.estado === 'Rechazada',
-                  'bg-secondary text-white': prog.estado === 'Borrador'
-                }"
+                [ngClass]="claseBadge(prog.estado)"
               >
                 {{ prog.estado }}
               </span>
             </div>
             <div class="d-flex justify-content-between text-muted small">
               <span>Propuesta: {{ prog.fechaPropuestaPago | date:'dd/MM/yyyy' }}</span>
-              <span class="fw-bold text-dark font-monospace">{{ prog.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</span>
+              <span class="fw-bold text-dark font-monospace">{{ prog.importeTotal | formatoMoneda:prog.monedaCodigo }}</span>
             </div>
           </button>
         </div>
@@ -130,11 +125,7 @@
           </div>
           <span
             class="badge"
-            [ngClass]="{
-              'bg-warning text-dark': programacionSeleccionada.estado === 'PendienteAprobacion' || programacionSeleccionada.estado === 'EnAutorizacion' || programacionSeleccionada.estado === 'Observada',
-              'bg-success text-white': programacionSeleccionada.estado === 'Aprobada' || programacionSeleccionada.estado === 'Pagada',
-              'bg-danger text-white': programacionSeleccionada.estado === 'Rechazada'
-            }"
+            [ngClass]="claseBadge(programacionSeleccionada.estado)"
           >
             {{ programacionSeleccionada.estado }}
           </span>
@@ -156,7 +147,7 @@
             </div>
             <div class="col-sm-6">
               <span class="text-muted small d-block">Importe total</span>
-              <strong class="text-primary font-monospace fs-5">{{ programacionSeleccionada.importeTotal | currency:'PEN':'symbol':'1.2-2' }}</strong>
+              <strong class="text-primary font-monospace fs-5">{{ programacionSeleccionada.importeTotal | formatoMoneda:programacionSeleccionada.monedaCodigo }}</strong>
             </div>
           </div>
 
@@ -177,7 +168,7 @@
                   <td>{{ det.proveedor.nombre }}</td>
                   <td>{{ det.factura.serie }}-{{ det.factura.numero }}</td>
                   <td>#{{ det.cuota.numeroCuota }}</td>
-                  <td class="text-end font-monospace">{{ det.importeProgramado | currency:'PEN':'symbol':'1.2-2' }}</td>
+                  <td class="text-end font-monospace">{{ det.importeProgramado | formatoMoneda:programacionSeleccionada.monedaCodigo }}</td>
                 </tr>
               </tbody>
             </table>
@@ -199,15 +190,11 @@
               <tbody>
                 <tr *ngFor="let aut of autorizaciones">
                   <td class="fw-semibold">Nivel {{ aut.nivelAutorizacion }}</td>
-                  <td>{{ aut.usuarioAutorizador || ('Usuario #' + aut.usuarioAutorizadorId) }}</td>
+                  <td>{{ obtenerNombreAutorizador(aut) }}</td>
                   <td>
                     <span
                       class="badge"
-                      [ngClass]="{
-                        'bg-warning text-dark': aut.decision === 'Pendiente' || aut.decision === 'Observada',
-                        'bg-success text-white': aut.decision === 'Aprobada',
-                        'bg-danger text-white': aut.decision === 'Rechazada'
-                      }"
+                      [ngClass]="claseBadge(aut.decision)"
                     >
                       {{ aut.decision }}
                     </span>

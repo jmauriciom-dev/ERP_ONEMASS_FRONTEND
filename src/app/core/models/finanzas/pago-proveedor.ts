@@ -9,7 +9,7 @@ export interface PagoProveedorDto {
   monedaCodigo: string;
   importeTotal: number;
   estado: string;
-  referenciaBancaria: string;
+  referenciaBancaria?: string | null;
   rowVersion: string;
 }
 

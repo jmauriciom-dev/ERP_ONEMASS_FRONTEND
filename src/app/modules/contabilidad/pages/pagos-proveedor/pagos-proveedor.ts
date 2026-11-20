@@ -12,6 +12,7 @@ import { finalize } from 'rxjs';
 import {
   AplicacionPagoRespuestaDto,
   AplicarPagoProveedorDto,
+  AsientoContableConsultaDto,
   PagoProveedorDto,
   ProgramacionPagoDetalleRespuestaDto,
 } from '../../../../core/models/finanzas';
@@ -19,11 +20,13 @@ import { PagosProveedorService } from '../../../../core/services/finanzas/pagos-
 import { ProgramacionesPagoService } from '../../../../core/services/finanzas/programaciones-pago.service';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas/error-finanzas.service';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
 @Component({
   selector: 'app-pagos-proveedor',
   standalone: true,
-  imports: [CommonModule, FormsModule, TieneRolDirective],
+  imports: [CommonModule, FormsModule, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './pagos-proveedor.html',
   styleUrl: './pagos-proveedor.css',
 })
@@ -34,9 +37,12 @@ export class PagosProveedor implements OnInit {
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
 
+  readonly claseBadge = obtenerClaseBadgeEstado;
+
   pagoIdInput: number | null = null;
   pago: PagoProveedorDto | null = null;
   programacion: ProgramacionPagoDetalleRespuestaDto | null = null;
+  asientoAsociado: AsientoContableConsultaDto | null = null;
   resultadoAplicacion: AplicacionPagoRespuestaDto | null = null;
 
   cargando = false;
@@ -64,11 +70,15 @@ export class PagosProveedor implements OnInit {
     this.mensajeError = '';
     this.mensajeExito = '';
     this.resultadoAplicacion = null;
+    this.asientoAsociado = null;
     this.errorConcurrencia = false;
 
-    // Obtener detalles del pago
-    // Si no hay endpoint GET /api/pagos-proveedor/{id} explícito en el contrato básico,
-    // simulamos la estructura a partir de la ejecución o de la programación
+    // Verificar si se pasó una referencia bancaria real por queryParam
+    const refParam =
+      this.route.snapshot.queryParamMap.get('referenciaBancaria') ||
+      this.route.snapshot.queryParamMap.get('referencia');
+
+    // 1. Consultar si ya existe asiento contable para este pago (evidencia contractual de pago aplicado)
     this.pagosService
       .obtenerAsientoContable(id)
       .pipe(
@@ -78,16 +88,20 @@ export class PagosProveedor implements OnInit {
         }),
       )
       .subscribe({
-        next: () => {
-          // El pago existe y puede tener asiento
+        next: asiento => {
+          this.asientoAsociado = asiento;
+          if (this.pago) {
+            this.pago.estado = 'Aplicado';
+          }
+          this.cdr.detectChanges();
         },
         error: () => {
-          // Normal si no hay asiento
+          this.asientoAsociado = null;
         },
       });
 
-    // En el contrato se define DTO de PagoProveedor
-    // Configuramos los datos base si no existía el GET individual:
+    // Inicializar DTO con valores contractuales reales (sin construir referencias sintéticas REF-...)
+    const refInicial = refParam && refParam.trim().length > 0 ? refParam.trim().toUpperCase() : '';
     this.pago = {
       pagoProveedorId: id,
       ordenPagoId: id,
@@ -95,17 +109,20 @@ export class PagosProveedor implements OnInit {
       monedaCodigo: 'PEN',
       importeTotal: 0,
       estado: 'Confirmado',
-      referenciaBancaria: `REF-${id}`,
+      referenciaBancaria: refInicial,
       rowVersion: 'AQIDBAUGBwg=',
     };
 
-    // Intentamos cargar la programación asociada para mostrar saldos y cuotas
+    // 2. Cargar programación asociada para comprobar cuotas y saldos reales
     this.programacionesService.obtenerPorId(id).subscribe({
       next: prog => {
         this.programacion = prog;
         if (this.pago) {
           this.pago.importeTotal = prog.importeTotal;
           this.pago.monedaCodigo = prog.monedaCodigo;
+          if (prog.estado === 'Pagada') {
+            this.pago.estado = 'Aplicado';
+          }
         }
         this.cdr.detectChanges();
       },
@@ -116,8 +133,27 @@ export class PagosProveedor implements OnInit {
     });
   }
 
+  get referenciaBancariaFormateada(): string {
+    const ref = this.pago?.referenciaBancaria;
+    if (ref && typeof ref === 'string' && ref.trim().length > 0 && ref.trim() !== 'undefined' && ref.trim() !== 'null') {
+      return ref.trim().toUpperCase();
+    }
+    return 'Referencia no disponible';
+  }
+
   get yaAplicado(): boolean {
-    return this.pago?.estado === 'Aplicado' || this.resultadoAplicacion !== null;
+    if (this.pago?.estado === 'Aplicado') return true;
+    if (this.resultadoAplicacion !== null) return true;
+    if (this.asientoAsociado !== null && this.asientoAsociado !== undefined) return true;
+    if (this.programacion?.estado === 'Pagada') return true;
+    if (
+      this.programacion?.detalles &&
+      this.programacion.detalles.length > 0 &&
+      this.programacion.detalles.every(d => d.cuota && d.cuota.saldoCuota <= 0)
+    ) {
+      return true;
+    }
+    return false;
   }
 
   get saldoAnterior(): number {

@@ -47,21 +47,10 @@
       </div>
       <div class="d-flex gap-2 align-items-center mt-2 mt-md-0">
         <span
-          class="badge"
-          [ngClass]="{
-            'bg-warning text-dark': cuenta.estado === 'Pendiente',
-            'bg-info text-dark': cuenta.estado === 'ParcialmentePagada',
-            'bg-success text-white': cuenta.estado === 'Pagada',
-            'bg-danger text-white': cuenta.estado === 'Bloqueada'
-          }"
+          class="badge fs-6"
+          [ngClass]="claseBadge(cuenta.estado, cuenta.bloqueada)"
         >
-          {{ cuenta.estado }}
-        </span>
-        <span
-          class="badge"
-          [ngClass]="cuenta.bloqueada ? 'bg-danger text-white' : 'bg-secondary text-white'"
-        >
-          {{ cuenta.bloqueada ? 'Bloqueada' : 'Sin bloqueo' }}
+          {{ cuenta.bloqueada ? 'Bloqueada' : cuenta.estado }}
         </span>
       </div>
     </header>
@@ -94,15 +83,15 @@
               </div>
               <div class="col-sm-6">
                 <span class="text-muted small d-block">Importe original</span>
-                <strong>{{ cuenta.importeOriginal | currency:'PEN':'symbol':'1.2-2' }}</strong>
+                <strong>{{ cuenta.importeOriginal | formatoMoneda:cuenta.monedaCodigo }}</strong>
               </div>
               <div class="col-sm-6">
                 <span class="text-muted small d-block">Importe moneda base</span>
-                <strong>{{ cuenta.importeMonedaBase | currency:'PEN':'symbol':'1.2-2' }}</strong>
+                <strong>{{ cuenta.importeMonedaBase | formatoMoneda:'PEN' }}</strong>
               </div>
               <div class="col-12 border-top pt-2">
                 <span class="text-muted small d-block">Saldo pendiente</span>
-                <strong class="text-danger fs-5">{{ cuenta.saldoPendiente | currency:'PEN':'symbol':'1.2-2' }}</strong>
+                <strong class="text-danger fs-5">{{ cuenta.saldoPendiente | formatoMoneda:cuenta.monedaCodigo }}</strong>
               </div>
             </div>
           </div>
@@ -182,8 +171,8 @@
               <tr *ngFor="let cuota of cuotasOrdenadas">
                 <td>Cuota #{{ cuota.numeroCuota }}</td>
                 <td>{{ cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
-                <td class="text-end">{{ cuota.importeCuota | currency:'PEN':'symbol':'1.2-2' }}</td>
-                <td class="text-end font-monospace fw-semibold">{{ cuota.saldoCuota | currency:'PEN':'symbol':'1.2-2' }}</td>
+                <td class="text-end">{{ cuota.importeCuota | formatoMoneda:cuenta.monedaCodigo }}</td>
+                <td class="text-end font-monospace fw-semibold">{{ cuota.saldoCuota | formatoMoneda:cuenta.monedaCodigo }}</td>
                 <td class="text-end">
                   <ng-container *appTieneRol="['PROGRAMADOR_PAGOS']; requiereEscritura: true">
                     <a
@@ -241,9 +230,9 @@
                 </td>
                 <td>{{ movimiento.documentoReferencia || 'Sin referencia' }}</td>
                 <td>{{ movimiento.descripcion }}</td>
-                <td class="text-end">{{ movimiento.importe | currency:'PEN':'symbol':'1.2-2' }}</td>
-                <td class="text-end">{{ movimiento.saldoAnterior | currency:'PEN':'symbol':'1.2-2' }}</td>
-                <td class="text-end font-monospace fw-bold">{{ movimiento.saldoPosterior | currency:'PEN':'symbol':'1.2-2' }}</td>
+                <td class="text-end">{{ movimiento.importe | formatoMoneda:cuenta.monedaCodigo }}</td>
+                <td class="text-end">{{ movimiento.saldoAnterior | formatoMoneda:cuenta.monedaCodigo }}</td>
+                <td class="text-end font-monospace fw-bold">{{ movimiento.saldoPosterior | formatoMoneda:cuenta.monedaCodigo }}</td>
               </tr>
               <tr *ngIf="cuenta.movimientos.length === 0">
                 <td colspan="7" class="text-center text-muted py-3">No hay movimientos registrados.</td>
