@@ -88,9 +88,14 @@ export class FlujoDistribucion implements OnInit {
       case 'picking/packing': return 'Registra el empaque y verifica el pedido.';
       case 'despacho/guia': return 'Emite la guía de remisión del pedido verificado.';
       case 'despacho/transporte': return 'Asigna el transporte y registra el despacho y la llegada.';
-      case 'recepcion/tienda': return 'Confirma los productos recibidos en la tienda.';
+      case 'recepcion/tienda': return 'Consulta los pedidos próximos a llegar y confirma los productos cuando el conductor registre la llegada.';
       default: return 'Consulta los pedidos de reposición y continúa su etapa actual.';
     }
+  }
+
+  destinoEsCedi(id: number): boolean {
+    const almacen = this.almacenes.find(a => a.id === id);
+    return almacen?.tipoSucursal?.toUpperCase() === 'CEDI';
   }
 
   private get estadosDeLaEtapa(): string[] | null {
@@ -100,7 +105,7 @@ export class FlujoDistribucion implements OnInit {
       case 'picking/packing': return ['EN_EMPAQUE'];
       case 'despacho/guia': return ['POR_DESPACHAR'];
       case 'despacho/transporte': return ['POR_DESPACHAR', 'EN_RUTA'];
-      case 'recepcion/tienda': return ['EN_RUTA', 'ENTREGADO'];
+      case 'recepcion/tienda': return ['POR_DESPACHAR', 'EN_RUTA', 'ENTREGADO'];
       default: return null;
     }
   }
@@ -143,11 +148,19 @@ export class FlujoDistribucion implements OnInit {
     return this.pedidos.filter(p =>
       (estados === null || estados.includes(p.estado)) && (!this.filtro || this.etapa !== '' || p.estado === this.filtro));
   }
+  estadoRecepcion(estado: string): string {
+    switch (estado) {
+      case 'POR_DESPACHAR': return 'Pendiente de despacho desde el CEDI';
+      case 'EN_RUTA': return 'En ruta; abre el pedido para comprobar la llegada';
+      case 'ENTREGADO': return 'Recepción completada';
+      default: return estado.replaceAll('_', ' ');
+    }
+  }
   get recoleccionCompleta(): boolean {
     return !!this.hoja?.detalles.length && this.hoja.detalles.every(l => this.recolectado[l.id] === l.cantidadSolicitada);
   }
   get recepcionCompleta(): boolean {
-    return !!this.guia?.detalles.length && this.guia.detalles.every(l => this.recibido[l.productoId] != null && this.recibido[l.productoId]! >= 0);
+    return !!this.guia?.detalles.length && this.guia.detalles.every(l => Number.isSafeInteger(this.recibido[l.productoId]) && this.recibido[l.productoId]! >= 0);
   }
   get hayDiferencias(): boolean {
     return this.recepcionCompleta && !!this.guia?.detalles.some(l => this.recibido[l.productoId] !== l.cantidad);

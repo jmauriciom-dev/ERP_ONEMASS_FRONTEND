@@ -30,6 +30,9 @@
       <select [(ngModel)]="prioridad"><option value="NORMAL">Normal</option><option value="URGENTE">Urgente</option></select>
     </label>
   </div>
+  @if (destinoEsCedi(destinoId)) {
+    <p class="mensaje aviso">El almacén de destino pertenece al CEDI. Para probar la recepción en tienda, elige un almacén de una sucursal de tienda.</p>
+  }
   <label class="campo">Observación <textarea [(ngModel)]="observacion" maxlength="500" rows="2"></textarea></label>
   <div class="campos">
     <label class="campo">Producto
@@ -57,7 +60,7 @@
 @if (etapa === '' || (!pedido && etapa !== 'pedidos/nuevo')) {
 <div class="tarjeta">
   <div class="barra">
-    <h3>{{ etapa ? 'Pedidos para ' + tituloEtapa.toLowerCase() : 'Pedidos registrados' }}</h3>
+    <h3>{{ etapa === 'recepcion/tienda' ? 'Pedidos en despacho, en ruta y recibidos' : etapa ? 'Pedidos para ' + tituloEtapa.toLowerCase() : 'Pedidos registrados' }}</h3>
     @if (etapa === '') {
     <label class="campo">Estado
       <select [(ngModel)]="filtro">
@@ -71,14 +74,17 @@
     }
     <button type="button" class="btn-secundario" (click)="refrescarLista()">Actualizar</button>
   </div>
+  @if (etapa === 'recepcion/tienda') {
+    <p class="nota">La tienda podrá confirmar la recepción después de que el operario del CEDI confirme el despacho y el conductor registre la llegada. Pulsa Actualizar para ver los cambios hechos por otros usuarios.</p>
+  }
   <div class="tabla-scroll"><table class="tabla">
     <thead><tr><th>Número</th><th>Fecha</th><th>Origen</th><th>Destino</th><th>Ítems</th><th>Estado</th><th></th></tr></thead>
     <tbody>
       @for (p of listaFiltrada; track p.id) {
         <tr><td>{{ p.numero }}</td><td>{{ p.fechaPedido }}</td><td>{{ p.almacenOrigen }}</td>
-          <td>{{ p.almacenDestino }}</td><td>{{ p.cantidadItems }}</td><td>{{ p.estado.replaceAll('_', ' ') }}</td>
+          <td>{{ p.almacenDestino }}</td><td>{{ p.cantidadItems }}</td><td>{{ etapa === 'recepcion/tienda' ? estadoRecepcion(p.estado) : p.estado.replaceAll('_', ' ') }}</td>
           <td><button type="button" class="accion" (click)="seleccionar(p.id)">Abrir</button></td></tr>
-      } @empty { <tr><td colspan="7">{{ etapa ? 'No hay pedidos en esta etapa.' : 'No hay pedidos para mostrar.' }}</td></tr> }
+      } @empty { <tr><td colspan="7">{{ etapa === 'recepcion/tienda' ? 'No hay pedidos despachándose, en ruta ni recibidos. Revisa que el pedido tenga una tienda como destino y actualiza la lista.' : etapa ? 'No hay pedidos en esta etapa.' : 'No hay pedidos para mostrar.' }}</td></tr> }
     </tbody>
   </table></div>
 </div>
@@ -99,6 +105,20 @@
       }</tbody>
     </table>
   </div>
+
+  @if (etapa === 'recepcion/tienda' && destinoEsCedi(p.almacenDestinoId)) {
+    <p class="mensaje aviso">El destino de este pedido es un almacén del CEDI. Podrás consultar el avance, pero para demostrar una entrega a tienda registra un pedido nuevo con destino en una tienda.</p>
+  }
+
+  @if (etapa === 'recepcion/tienda' && p.estado === 'POR_DESPACHAR') {
+    <p class="mensaje aviso">Este pedido todavía está en el CEDI. El operario del CEDI debe confirmar el despacho; después el conductor registrará la llegada a la tienda.</p>
+  }
+  @if (etapa === 'recepcion/tienda' && p.estado === 'EN_RUTA' && transporte && !transporte.fechaLlegadaReal) {
+    <p class="mensaje aviso">El camión está en ruta. El conductor debe registrar la llegada antes de que la tienda pueda confirmar la recepción.</p>
+  }
+  @if (etapa === 'recepcion/tienda' && p.estado === 'EN_RUTA' && transporte?.fechaLlegadaReal && !guia) {
+    <p class="mensaje aviso">La llegada está registrada. Carga de nuevo el pedido si no aparece el detalle de la guía.</p>
+  }
 
   @if (etapa === 'pedidos/validacion' && (p.estado === 'REGISTRADO' || p.estado === 'COMPRA_REQUERIDA' || p.estado === 'STOCK_CONFIRMADO')) {
     <section class="tarjeta detalle">
@@ -245,7 +265,7 @@
       <table class="tabla"><thead><tr><th>Producto</th><th>Enviado</th><th>Recibido</th></tr></thead>
         <tbody>@for (l of guia.detalles; track l.productoId) {
           <tr><td>{{ l.descripcion }}</td><td>{{ l.cantidad }}</td>
-            <td><input type="number" min="0" step="any" [(ngModel)]="recibido[l.productoId]"></td></tr>
+            <td><input type="number" min="0" step="1" [(ngModel)]="recibido[l.productoId]"></td></tr>
         }</tbody>
       </table>
       @if (hayDiferencias) {

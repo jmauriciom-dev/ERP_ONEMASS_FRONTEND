@@ -87,6 +87,25 @@ describe('Navegación del flujo de distribución', () => {
     );
   });
 
+  it('muestra en recepción los pedidos pendientes de despacho y en ruta sin habilitar un conteo decimal', () => {
+    const flujo = componente();
+    const ruta = TestBed.inject(ActivatedRoute);
+    (ruta.snapshot.routeConfig as { path: string }).path = 'recepcion/tienda';
+    flujo.pedidos = [
+      { id: 1, estado: 'POR_DESPACHAR' },
+      { id: 2, estado: 'EN_RUTA' },
+      { id: 3, estado: 'ENTREGADO' },
+      { id: 4, estado: 'EN_PICKING' },
+    ] as typeof flujo.pedidos;
+    expect(flujo.listaFiltrada.map(p => p.id)).toEqual([1, 2, 3]);
+    expect(flujo.estadoRecepcion('POR_DESPACHAR')).toContain('CEDI');
+    flujo.guia = { detalles: [{ productoId: 10, cantidad: 2 }] } as typeof flujo.guia;
+    flujo.recibido[10] = 1.5;
+    expect(flujo.recepcionCompleta).toBe(false);
+    flujo.recibido[10] = 2;
+    expect(flujo.recepcionCompleta).toBe(true);
+  });
+
   it('avanza del registro a validación con el ID creado', () => {
     const flujo = componente();
     flujo.origenId = 1; flujo.destinoId = 2;
