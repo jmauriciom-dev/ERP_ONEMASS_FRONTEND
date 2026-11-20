@@ -96,8 +96,7 @@
         <span>Total factura</span>
 
         <strong>
-          {{ validacion.factura.monedaCodigo }}
-          {{ validacion.factura.importeTotal | number: '1.2-2' }}
+          {{ validacion.factura.importeTotal | formatoMoneda:validacion.factura.monedaCodigo }}
         </strong>
       </article>
     </section>
@@ -161,6 +160,9 @@
               <span>
                 {{ validacion.comprobanteValido ? 'Sí' : 'No' }}
               </span>
+              <small *ngIf="!validacion.comprobanteValido" class="d-block text-danger">
+                {{ explicacionComprobanteValido }}
+              </small>
             </div>
           </article>
 
@@ -199,6 +201,9 @@
               <span>
                 {{ validacion.documentosCoincidentes ? 'Coinciden' : 'Existen diferencias' }}
               </span>
+              <small *ngIf="!validacion.documentosCoincidentes" class="d-block text-danger">
+                {{ explicacionDocumentosCoincidentes }}
+              </small>
             </div>
           </article>
         </div>
@@ -210,73 +215,159 @@
         <h2 class="h5 fw-bold mb-3">Comparación por producto</h2>
 
         <div class="table-responsive">
-          <table class="table align-middle">
-            <thead>
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
               <tr>
-                <th>Producto</th>
-                <th class="text-end">Ordenado</th>
-                <th class="text-end">Recibido</th>
-                <th class="text-end">Facturado</th>
-                <th class="text-end">Precio OC</th>
-                <th class="text-end">Precio factura</th>
-                <th>Resultado</th>
+                <th scope="col">Producto</th>
+                <th scope="col" class="text-end">Ordenado</th>
+                <th scope="col" class="text-end">Recibido</th>
+                <th scope="col" class="text-end">Facturado</th>
+                <th scope="col" class="text-end">Precio OC</th>
+                <th scope="col" class="text-end">Precio factura</th>
+                <th scope="col" class="text-end">Subtotal calculado</th>
+                <th scope="col" class="text-end">Subtotal declarado</th>
+                <th scope="col" class="text-end">Dif. Cantidad</th>
+                <th scope="col" class="text-end">Dif. Precio</th>
+                <th scope="col">Resultado</th>
               </tr>
             </thead>
 
             <tbody>
               <tr *ngFor="let linea of validacion.lineas">
+                <ng-container *ngIf="obtenerDiagnosticoLinea(linea) as diag">
+                  <td>
+                    <strong>
+                      {{ linea.codigoProductoProveedor || linea.productoId }}
+                    </strong>
+
+                    <small class="d-block text-secondary">
+                      {{ linea.descripcion }}
+                    </small>
+                  </td>
+
+                  <td class="text-end font-monospace">
+                    {{ linea.cantidadOrdenada !== null ? (linea.cantidadOrdenada | number: '1.2-4') : '—' }}
+                  </td>
+
+                  <td class="text-end font-monospace">
+                    {{ linea.cantidadRecibida !== null ? (linea.cantidadRecibida | number: '1.2-4') : '—' }}
+                  </td>
+
+                  <td class="text-end font-monospace">
+                    {{ linea.cantidadFacturada !== null ? (linea.cantidadFacturada | number: '1.2-4') : '—' }}
+                  </td>
+
+                  <td class="text-end font-monospace">
+                    {{ linea.precioOrden !== null ? (linea.precioOrden | formatoMoneda:validacion.factura.monedaCodigo) : '—' }}
+                  </td>
+
+                  <td class="text-end font-monospace">
+                    {{ linea.precioFactura !== null ? (linea.precioFactura | formatoMoneda:validacion.factura.monedaCodigo) : '—' }}
+                  </td>
+
+                  <td class="text-end font-monospace">
+                    {{ diag.subtotalCalculado !== null ? (diag.subtotalCalculado | formatoMoneda:validacion.factura.monedaCodigo) : '—' }}
+                  </td>
+
+                  <td class="text-end font-monospace">
+                    {{ diag.subtotalDeclarado !== null ? (diag.subtotalDeclarado | formatoMoneda:validacion.factura.monedaCodigo) : '—' }}
+                  </td>
+
+                  <td class="text-end font-monospace" [ngClass]="(diag.diferenciaCantidad ?? 0) > 0 ? 'text-danger fw-semibold' : 'text-muted'">
+                    {{ diag.diferenciaCantidad !== null ? (diag.diferenciaCantidad | number: '1.2-4') : '—' }}
+                  </td>
+
+                  <td class="text-end font-monospace" [ngClass]="(diag.diferenciaPrecio ?? 0) > 0 ? 'text-danger fw-semibold' : 'text-muted'">
+                    {{ diag.diferenciaPrecio !== null ? (diag.diferenciaPrecio | formatoMoneda:validacion.factura.monedaCodigo) : '—' }}
+                  </td>
+
+                  <td>
+                    <span class="badge" [ngClass]="diag.claseBadge">
+                      <i class="bi me-1" [ngClass]="diag.icono" aria-hidden="true"></i>
+                      {{ diag.estadoTexto }}
+                    </span>
+                  </td>
+                </ng-container>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección de Diferencias Detectadas -->
+    <section *ngIf="validacion.resultadoCodigo !== 'CONFORME' && diferencias.length > 0" class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-1">
+          <i class="bi bi-calculator me-2 text-primary" aria-hidden="true"></i>
+          Diferencias detectadas
+        </h2>
+        <p class="text-secondary small mb-3">
+          Comparación detallada entre los totales derivados de las líneas y los declarados en la cabecera del comprobante (tolerancia visual: S/ 0.01).
+        </p>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Concepto</th>
+                <th scope="col" class="text-end">Calculado desde líneas</th>
+                <th scope="col" class="text-end">Declarado</th>
+                <th scope="col" class="text-end">Diferencia</th>
+                <th scope="col">Resultado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let dif of diferencias">
+                <td class="fw-semibold">{{ dif.concepto }}</td>
+                <td class="text-end font-monospace">
+                  {{ dif.valorCalculado !== null ? (dif.valorCalculado | formatoMoneda:validacion.factura.monedaCodigo) : '—' }}
+                </td>
+                <td class="text-end font-monospace">
+                  {{ dif.valorDeclarado !== null ? (dif.valorDeclarado | formatoMoneda:validacion.factura.monedaCodigo) : '—' }}
+                </td>
+                <td class="text-end font-monospace fw-semibold" [ngClass]="dif.coincide ? 'text-success' : 'text-danger'">
+                  {{ dif.diferencia !== null ? (dif.diferencia | formatoMoneda:validacion.factura.monedaCodigo) : '—' }}
+                </td>
                 <td>
-                  <strong>
-                    {{ linea.codigoProductoProveedor || linea.productoId }}
-                  </strong>
-
-                  <small class="d-block text-secondary">
-                    {{ linea.descripcion }}
-                  </small>
-                </td>
-
-                <td class="text-end">
-                  {{ linea.cantidadOrdenada | number: '1.2-4' }}
-                </td>
-
-                <td class="text-end">
-                  {{ linea.cantidadRecibida | number: '1.2-4' }}
-                </td>
-
-                <td class="text-end">
-                  {{ linea.cantidadFacturada | number: '1.2-4' }}
-                </td>
-
-                <td class="text-end">
-                  {{ validacion.factura.monedaCodigo }}
-                  {{ linea.precioOrden | number: '1.2-6' }}
-                </td>
-
-                <td class="text-end">
-                  {{ validacion.factura.monedaCodigo }}
-                  {{ linea.precioFactura | number: '1.2-6' }}
-                </td>
-
-                <td>
-                  <span
-                    class="estado-coincidencia"
-                    [ngClass]="
-                      claseCoincidencia(
-                        linea.productoCoincide && linea.cantidadCoincide && linea.precioCoincide
-                      )
-                    "
-                  >
-                    {{
-                      linea.productoCoincide && linea.cantidadCoincide && linea.precioCoincide
-                        ? 'Coincide'
-                        : 'Revisar'
-                    }}
+                  <span class="badge" [ngClass]="dif.coincide ? 'bg-success text-white' : 'bg-danger text-white'">
+                    <i class="bi me-1" [ngClass]="dif.coincide ? 'bi-check-circle-fill' : 'bi-x-circle-fill'" aria-hidden="true"></i>
+                    {{ dif.coincide ? 'Coincide' : 'No coincide' }}
                   </span>
+                  <small class="d-block text-muted mt-1">{{ dif.detalle }}</small>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
+
+        <div class="alert alert-light border mt-3 mb-0" role="status">
+          <div class="d-flex align-items-center">
+            <i class="bi bi-info-circle-fill text-primary me-2 fs-5" aria-hidden="true"></i>
+            <span class="small">{{ resumenDiferencias }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Posibles Causas Informativas -->
+    <section *ngIf="validacion.resultadoCodigo !== 'CONFORME' && hayDiferenciasMonetarias" class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <h3 class="h6 fw-bold text-dark mb-2">
+          <i class="bi bi-lightbulb-fill text-warning me-2" aria-hidden="true"></i>
+          Posibles causas
+        </h3>
+        <p class="text-secondary small mb-3">
+          Las siguientes son causas habituales de discrepancia para orientar la revisión; no constituyen una afirmación definitiva:
+        </p>
+        <ul class="list-unstyled mb-0 small text-secondary">
+          <li class="mb-1"><i class="bi bi-dot text-primary me-1"></i> Falta una línea en la factura.</li>
+          <li class="mb-1"><i class="bi bi-dot text-primary me-1"></i> El precio unitario de una línea es incorrecto.</li>
+          <li class="mb-1"><i class="bi bi-dot text-primary me-1"></i> Existe un cargo adicional no detallado.</li>
+          <li class="mb-1"><i class="bi bi-dot text-primary me-1"></i> Existe un descuento no reflejado en las líneas.</li>
+          <li class="mb-1"><i class="bi bi-dot text-primary me-1"></i> Los totales de cabecera fueron registrados incorrectamente.</li>
+          <li class="mb-0"><i class="bi bi-dot text-primary me-1"></i> La tasa o tratamiento tributario de una línea es diferente.</li>
+        </ul>
       </div>
     </section>
 
@@ -312,13 +403,51 @@
       </div>
     </section>
 
-    <!-- Resultado de la conciliación -->
+    <!-- Resumen Estructurado de Validación -->
     <div
-      *ngIf="validacion.observacionGeneral"
       class="alert mt-4"
       [ngClass]="validacion.resultadoCodigo === 'CONFORME' ? 'alert-success' : 'alert-warning'"
+      [attr.role]="validacion.resultadoCodigo === 'CONFORME' ? null : 'alert'"
+      aria-live="polite"
     >
-      {{ validacion.observacionGeneral }}
+      <div class="d-flex align-items-start">
+        <i
+          class="bi fs-5 me-2"
+          [ngClass]="
+            validacion.resultadoCodigo === 'CONFORME'
+              ? 'bi-check-circle-fill text-success'
+              : 'bi-exclamation-triangle-fill text-warning'
+          "
+          aria-hidden="true"
+        ></i>
+        <div>
+          <h3 class="h6 fw-bold mb-1">
+            {{ validacion.resultadoCodigo === 'CONFORME' ? 'Dictamen: Conforme' : 'Dictamen: Observado' }}
+          </h3>
+          <p class="mb-0">{{ mensajeCierre }}</p>
+          <small
+            *ngIf="validacion.observacionGeneral && validacion.observacionGeneral !== mensajeCierre"
+            class="d-block text-muted mt-1"
+          >
+            Observación registrada: {{ validacion.observacionGeneral }}
+          </small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bloqueo de Generación de CxP cuando está Observado -->
+    <div
+      *ngIf="validacion.resultadoCodigo === 'OBSERVADO'"
+      class="alert alert-danger d-flex align-items-center mt-3"
+      role="alert"
+    >
+      <i class="bi bi-shield-lock-fill fs-4 me-3 text-danger" aria-hidden="true"></i>
+      <div>
+        <strong>Generación de Cuenta por Pagar bloqueada:</strong>
+        <span class="d-block small">
+          No se puede generar la Cuenta por Pagar hasta corregir o reemplazar el comprobante.
+        </span>
+      </div>
     </div>
 
     <!-- Confirmación de cuenta creada o existente -->
@@ -394,15 +523,10 @@
 
         <strong>
           {{
-            cuentaGenerada.monedaCodigo ||
-            validacion.factura.monedaCodigo
-          }}
-
-          {{
             (
               cuentaGenerada.importeOriginal ??
               validacion.factura.importeTotal
-            ) | number:'1.2-2'
+            ) | formatoMoneda:(cuentaGenerada.monedaCodigo || validacion.factura.monedaCodigo)
           }}
         </strong>
       </div>
@@ -414,15 +538,10 @@
 
         <strong>
           {{
-            cuentaGenerada.monedaCodigo ||
-            validacion.factura.monedaCodigo
-          }}
-
-          {{
             (
               cuentaGenerada.saldoPendiente ??
               validacion.factura.importeTotal
-            ) | number:'1.2-2'
+            ) | formatoMoneda:(cuentaGenerada.monedaCodigo || validacion.factura.monedaCodigo)
           }}
         </strong>
       </div>
@@ -514,11 +633,7 @@
         </button>
 
         <button
-          *ngIf="
-    validacion.resultadoCodigo === 'CONFORME' &&
-    !cuentaGenerada &&
-    !consultandoCuenta
-  "
+          *ngIf="puedeGenerarCuentaPorPagar"
           type="button"
           class="btn btn-primary"
           [disabled]="generandoCuenta"

@@ -10,3 +10,4 @@ export * from './asiento-contable';
 export * from './maestros-bancarios';
 export * from './maestros-contables';
 export * from './errores';
+export * from './diagnostico-validacion';

@@ -6,6 +6,18 @@ import { finalize } from 'rxjs';
 import { ErrorFinanzasService } from '../../../../core/services/finanzas';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
 import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+import {
+  DiferenciaValidacionDto,
+  DiagnosticoLineaDto,
+} from '../../../../core/models/finanzas/diagnostico-validacion';
+import {
+  construirDiferenciasValidacion,
+  construirMensajeCierre,
+  obtenerDiagnosticoLinea,
+  obtenerExplicacionComprobanteValido,
+  obtenerExplicacionDocumentosCoincidentes,
+  obtenerResumenDiferencias,
+} from '../../../../shared/utils/diagnostico-validacion.util';
 
 import {
   CuentaPorPagarResumen,
@@ -68,6 +80,47 @@ export class ValidacionTresVias implements OnInit {
       this.comprobanteProveedorId > 0 &&
       !this.ejecutandoValidacion
     );
+  }
+
+  get puedeGenerarCuentaPorPagar(): boolean {
+    return Boolean(
+      this.validacion &&
+      this.validacion.resultadoCodigo === 'CONFORME' &&
+      !this.cuentaGenerada &&
+      !this.consultandoCuenta &&
+      !this.generandoCuenta
+    );
+  }
+
+  get diferencias(): DiferenciaValidacionDto[] {
+    return construirDiferenciasValidacion(this.validacion as any);
+  }
+
+  get hayDiferenciasMonetarias(): boolean {
+    return this.diferencias.some((d) => !d.coincide);
+  }
+
+  get mensajeCierre(): string {
+    return construirMensajeCierre(this.validacion as any, this.diferencias);
+  }
+
+  get explicacionComprobanteValido(): string {
+    return obtenerExplicacionComprobanteValido(this.validacion as any);
+  }
+
+  get explicacionDocumentosCoincidentes(): string {
+    return obtenerExplicacionDocumentosCoincidentes(this.validacion as any);
+  }
+
+  get resumenDiferencias(): string {
+    return obtenerResumenDiferencias(
+      this.diferencias,
+      this.validacion?.factura?.monedaCodigo || 'PEN'
+    );
+  }
+
+  obtenerDiagnosticoLinea(linea: any): DiagnosticoLineaDto {
+    return obtenerDiagnosticoLinea(linea);
   }
 
   generarCuentaPorPagar(): void {
