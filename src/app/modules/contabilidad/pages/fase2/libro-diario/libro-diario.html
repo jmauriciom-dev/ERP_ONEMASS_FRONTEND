@@ -1,0 +1,205 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Contabilidad / Libros</p>
+      <h1 class="h3 fw-bold mb-1">Libro Diario</h1>
+      <p class="text-muted mb-0">Consulta paginada de movimientos contables registrados y exportación CSV oficial.</p>
+    </div>
+
+    <button type="button" class="btn btn-outline-success" (click)="exportarCsv()" [disabled]="exportando || cargando">
+      <span *ngIf="exportando" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+      <i *ngIf="!exportando" class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+      Exportar CSV
+    </button>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <!-- Filtros contractuales (§4.1) -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-6 col-md-2">
+          <label for="ldEjercicio" class="form-label small fw-semibold">Ejercicio</label>
+          <input id="ldEjercicio" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.ejercicio" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldPeriodo" class="form-label small fw-semibold">Periodo (mes)</label>
+          <input id="ldPeriodo" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.periodo" min="1" max="12" placeholder="1..12" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldDesde" class="form-label small fw-semibold">Fecha desde</label>
+          <input id="ldDesde" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.fechaDesde" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldHasta" class="form-label small fw-semibold">Fecha hasta</label>
+          <input id="ldHasta" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.fechaHasta" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldCuenta" class="form-label small fw-semibold">Cuenta código</label>
+          <input id="ldCuenta" type="text" class="form-control form-control-sm" [(ngModel)]="filtros.cuentaCodigo" placeholder="Ej. 1212" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldOperacion" class="form-label small fw-semibold">Operación</label>
+          <input id="ldOperacion" type="text" class="form-control form-control-sm" [(ngModel)]="filtros.tipoOperacion" placeholder="VENTA_MERCADERIA" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldAsiento" class="form-label small fw-semibold">N.° Asiento</label>
+          <input id="ldAsiento" type="text" class="form-control form-control-sm" [(ngModel)]="filtros.numeroAsiento" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldDocumento" class="form-label small fw-semibold">Documento</label>
+          <input id="ldDocumento" type="text" class="form-control form-control-sm" [(ngModel)]="filtros.documento" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldSucursal" class="form-label small fw-semibold">Sucursal ID</label>
+          <input id="ldSucursal" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.sucursalId" min="1" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldCentroCosto" class="form-label small fw-semibold">Centro Costo ID</label>
+          <input id="ldCentroCosto" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.centroCostoId" min="1" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldTercero" class="form-label small fw-semibold">Tercero ID</label>
+          <input id="ldTercero" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.terceroId" min="1" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldMoneda" class="form-label small fw-semibold">Moneda</label>
+          <select id="ldMoneda" class="form-select form-select-sm" [(ngModel)]="filtros.monedaCodigo">
+            <option value="">Todas</option>
+            <option value="PEN">PEN</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="ldEstado" class="form-label small fw-semibold">Estado</label>
+          <select id="ldEstado" class="form-select form-select-sm" [(ngModel)]="filtros.estado">
+            <option value="Contabilizado">Contabilizado</option>
+            <option value="Propuesto">Propuesto</option>
+            <option value="TODOS">TODOS</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="limpiarFiltros()" [disabled]="cargando">
+          Limpiar
+        </button>
+        <button type="button" class="btn btn-sm btn-primary" (click)="consultar(1)" [disabled]="cargando">
+          <i class="bi bi-search me-1" aria-hidden="true"></i>
+          Consultar
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resumen de totales -->
+  <div *ngIf="resultado && !cargando" class="row g-3 mb-4">
+    <div class="col-sm-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Registros totales</span>
+          <strong class="fs-5">{{ resultado.totalRegistros }}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Debe / Haber (Página)</span>
+          <strong class="font-monospace d-block small">D: {{ resultado.totalDebePagina | formatoMoneda:(filtros.monedaCodigo || 'PEN') }}</strong>
+          <strong class="font-monospace d-block small">H: {{ resultado.totalHaberPagina | formatoMoneda:(filtros.monedaCodigo || 'PEN') }}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Total Debe (Consulta)</span>
+          <strong class="fs-5 font-monospace text-primary">{{ resultado.totalDebeConsulta | formatoMoneda:(filtros.monedaCodigo || 'PEN') }}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Total Haber (Consulta)</span>
+          <strong class="fs-5 font-monospace text-primary">{{ resultado.totalHaberConsulta | formatoMoneda:(filtros.monedaCodigo || 'PEN') }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Consultando Libro Diario</span>
+    </div>
+  </div>
+
+  <!-- Tabla paginada -->
+  <div *ngIf="resultado && !cargando" class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Asiento</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Cuenta</th>
+            <th scope="col">Glosa / Documento</th>
+            <th scope="col" class="text-end">Debe</th>
+            <th scope="col" class="text-end">Haber</th>
+            <th scope="col">Mon. / TC</th>
+            <th scope="col">Sucursal</th>
+            <th scope="col">Tercero</th>
+            <th scope="col">Operación</th>
+            <th scope="col">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of resultado.items">
+            <td class="font-monospace fw-semibold small">{{ item.numeroAsiento }}</td>
+            <td class="small">{{ item.fechaContable ? (item.fechaContable | date:'dd/MM/yyyy') : '—' }}</td>
+            <td class="small">
+              <strong class="font-monospace">{{ item.codigoCuenta }}</strong>
+              <span class="d-block text-muted">{{ item.nombreCuenta }}</span>
+            </td>
+            <td class="small">
+              <span>{{ item.glosa }}</span>
+              <small *ngIf="item.documento" class="d-block text-muted font-monospace">{{ item.documento }}</small>
+            </td>
+            <td class="text-end font-monospace">{{ item.debe | formatoMoneda:item.monedaCodigo }}</td>
+            <td class="text-end font-monospace">{{ item.haber | formatoMoneda:item.monedaCodigo }}</td>
+            <td class="small font-monospace">{{ item.monedaCodigo }} ({{ item.tipoCambio | number:'1.2-4' }})</td>
+            <td class="small">{{ item.codigoSucursal || (item.sucursalId ? ('#' + item.sucursalId) : '—') }}</td>
+            <td class="small">{{ item.terceroId ? ((item.terceroTipo || 'ID') + ' #' + item.terceroId) : '—' }}</td>
+            <td class="small"><code>{{ item.tipoOperacionCodigo || '—' }}</code></td>
+            <td>
+              <span class="badge" [ngClass]="claseBadge(item.estado)">{{ item.estado }}</span>
+            </td>
+          </tr>
+          <tr *ngIf="resultado.items.length === 0">
+            <td colspan="11" class="text-center text-muted py-4">No se encontraron movimientos para los filtros seleccionados.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Paginación -->
+    <div *ngIf="resultado.totalPaginas > 1" class="card-footer bg-white d-flex justify-content-between align-items-center">
+      <span class="small text-muted">
+        Página {{ resultado.pagina }} de {{ resultado.totalPaginas }} ({{ resultado.totalRegistros }} registros)
+      </span>
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-outline-secondary" [disabled]="resultado.pagina <= 1" (click)="consultar(resultado.pagina - 1)">
+          Anterior
+        </button>
+        <button type="button" class="btn btn-outline-secondary" [disabled]="resultado.pagina >= resultado.totalPaginas" (click)="consultar(resultado.pagina + 1)">
+          Siguiente
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

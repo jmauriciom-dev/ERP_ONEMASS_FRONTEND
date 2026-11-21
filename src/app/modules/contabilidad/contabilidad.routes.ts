@@ -246,6 +246,191 @@ export const CONTABILIDAD_ROUTES: Routes = [
         m => m.AsientosContables,
       ),
   },
+  {
+    path: 'contable/operaciones-venta',
+    canActivate: [roleGuard],
+    data: { roles: ['CONTADOR', 'AUDITOR', 'GERENCIA'] },
+    loadComponent: () =>
+      import('./pages/fase2/operaciones-contables-fase2/operaciones-contables-fase2').then(
+        m => m.OperacionesContablesFase2,
+      ),
+  },
+  {
+    path: 'contable/libro-diario',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/libro-diario/libro-diario').then(m => m.LibroDiario),
+  },
+  {
+    path: 'contable/libro-mayor',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/libro-mayor/libro-mayor').then(m => m.LibroMayor),
+  },
+  {
+    path: 'contable/balance-comprobacion',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/balance-comprobacion/balance-comprobacion').then(
+        m => m.BalanceComprobacion,
+      ),
+  },
+
+  // =====================================================
+  // VENTAS Y CUENTAS POR COBRAR (FASE 2)
+  // =====================================================
+  {
+    path: 'ventas-cxc/clientes',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'ANALISTA_CXC',
+        'VENDEDOR_CAJERO',
+        'GESTOR_MAESTROS',
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/clientes/clientes-fase2').then(m => m.ClientesFase2),
+  },
+  {
+    path: 'ventas-cxc/ventas',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'ANALISTA_CXC',
+        'VENDEDOR_CAJERO',
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/ventas/ventas-fase2').then(m => m.VentasFase2),
+  },
+  {
+    path: 'ventas-cxc/ventas/:id',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'ANALISTA_CXC',
+        'VENDEDOR_CAJERO',
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/venta-detalle/venta-detalle-fase2').then(
+        m => m.VentaDetalleFase2,
+      ),
+  },
+  {
+    path: 'ventas-cxc/comprobantes',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'ANALISTA_CXC',
+        'VENDEDOR_CAJERO',
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/comprobantes-venta/comprobantes-venta').then(
+        m => m.ComprobantesVenta,
+      ),
+  },
+  {
+    path: 'ventas-cxc/comprobantes/:id',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'ANALISTA_CXC',
+        'VENDEDOR_CAJERO',
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/comprobante-venta-detalle/comprobante-venta-detalle').then(
+        m => m.ComprobanteVentaDetalle,
+      ),
+  },
+  {
+    path: 'ventas-cxc/cuentas-por-cobrar',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/cuentas-por-cobrar-lista/cuentas-por-cobrar-lista').then(
+        m => m.CuentasPorCobrarLista,
+      ),
+  },
+  {
+    path: 'ventas-cxc/cuentas-por-cobrar/:id',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/cuenta-por-cobrar-detalle/cuenta-por-cobrar-detalle').then(
+        m => m.CuentaPorCobrarDetalle,
+      ),
+  },
+  {
+    path: 'ventas-cxc/cobranzas',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/cobranzas-lista/cobranzas-lista').then(
+        m => m.CobranzasLista,
+      ),
+  },
+  {
+    path: 'ventas-cxc/cobranzas/nueva',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['ANALISTA_CXC'],
+      requiereEscritura: true,
+    },
+    loadComponent: () =>
+      import('./pages/fase2/registrar-cobranza/registrar-cobranza').then(
+        m => m.RegistrarCobranza,
+      ),
+  },
+  {
+    path: 'ventas-cxc/cobranzas/:id',
+    canActivate: [roleGuard],
+    data: {
+      roles: ['ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+    },
+    loadComponent: () =>
+      import('./pages/fase2/cobranza-detalle/cobranza-detalle').then(
+        m => m.CobranzaDetalle,
+      ),
+  },
 
   // =====================================================
   // PAGOS

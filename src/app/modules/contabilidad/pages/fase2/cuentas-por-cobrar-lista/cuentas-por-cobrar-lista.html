@@ -1,0 +1,118 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Ventas y Cuentas por Cobrar / Cartera</p>
+      <h1 class="h3 fw-bold mb-1">Cuentas por Cobrar</h1>
+      <p class="text-muted mb-0">Seguimiento de obligaciones de clientes, cuotas, saldos pendientes y vencimientos.</p>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" (click)="cargar()" [disabled]="cargando">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+      Actualizar
+    </button>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <!-- Filtros contractuales (§8.2: sucursalId, clienteId, estado) -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label for="cxcFiltroEstado" class="form-label small fw-semibold">Estado</label>
+          <select id="cxcFiltroEstado" class="form-select form-select-sm" [(ngModel)]="filtroEstado">
+            <option value="">Todos los estados</option>
+            <option value="Pendiente">Pendiente</option>
+            <option value="ParcialmenteCobrada">ParcialmenteCobrada</option>
+            <option value="Cobrada">Cobrada</option>
+            <option value="Bloqueada">Bloqueada</option>
+            <option value="Anulada">Anulada</option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label for="cxcFiltroCliente" class="form-label small fw-semibold">Cliente ID</label>
+          <input id="cxcFiltroCliente" type="number" class="form-control form-control-sm" [(ngModel)]="filtroClienteId" min="1" placeholder="Opcional" />
+        </div>
+
+        <div class="col-md-3">
+          <label for="cxcFiltroSucursal" class="form-label small fw-semibold">Sucursal ID</label>
+          <input id="cxcFiltroSucursal" type="number" class="form-control form-control-sm" [(ngModel)]="filtroSucursalId" min="1" placeholder="Opcional" />
+        </div>
+
+        <div class="col-md-3 d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-primary flex-fill" (click)="cargar()" [disabled]="cargando">
+            <i class="bi bi-funnel me-1" aria-hidden="true"></i>
+            Filtrar
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="limpiarFiltros()" [disabled]="cargando">
+            Limpiar
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando cuentas por cobrar</span>
+    </div>
+  </div>
+
+  <div *ngIf="!cargando" class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Documento</th>
+            <th scope="col">Sucursal</th>
+            <th scope="col">Registro</th>
+            <th scope="col">Vencimiento</th>
+            <th scope="col" class="text-end">Importe original</th>
+            <th scope="col" class="text-end">Saldo pendiente</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of cuentas">
+            <td class="fw-semibold font-monospace">{{ c.codigo }}</td>
+            <td>{{ c.clienteRazonSocial || ('Cliente #' + c.clienteId) }}</td>
+            <td class="font-monospace small">{{ c.comprobante || ('Comp. #' + c.comprobanteVentaId) }}</td>
+            <td>{{ c.sucursalNombre || ('Sucursal #' + c.sucursalId) }}</td>
+            <td>{{ c.fechaRegistro ? (c.fechaRegistro | date:'dd/MM/yyyy') : '—' }}</td>
+            <td>
+              <span>{{ c.fechaVencimiento ? (c.fechaVencimiento | date:'dd/MM/yyyy') : '—' }}</span>
+              <span *ngIf="estaVencida(c)" class="badge bg-danger text-white ms-1">
+                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                Vencida
+              </span>
+            </td>
+            <td class="text-end font-monospace">{{ c.importeOriginal | formatoMoneda:c.monedaCodigo }}</td>
+            <td class="text-end font-monospace fw-semibold">{{ c.saldoPendiente | formatoMoneda:c.monedaCodigo }}</td>
+            <td>
+              <span class="badge" [ngClass]="claseBadge(c.estado, c.bloqueada)">
+                {{ c.bloqueada ? 'Bloqueada' : c.estado }}
+              </span>
+            </td>
+            <td class="text-end">
+              <a [routerLink]="['/contabilidad/ventas-cxc/cuentas-por-cobrar', c.cuentaPorCobrarId]" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-eye me-1" aria-hidden="true"></i>
+                Detalle
+              </a>
+            </td>
+          </tr>
+          <tr *ngIf="cuentas.length === 0">
+            <td colspan="10" class="text-center text-muted py-4">
+              No se encontraron cuentas por cobrar con los filtros aplicados.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

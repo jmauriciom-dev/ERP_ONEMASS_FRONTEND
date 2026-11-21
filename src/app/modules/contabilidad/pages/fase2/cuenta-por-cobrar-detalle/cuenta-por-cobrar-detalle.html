@@ -1,0 +1,152 @@
+<section class="container-fluid py-3">
+  <a routerLink="/contabilidad/ventas-cxc/cuentas-por-cobrar" class="btn btn-link px-0 mb-2">
+    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+    Volver a cuentas por cobrar
+  </a>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando cuenta por cobrar</span>
+    </div>
+  </div>
+
+  <ng-container *ngIf="cuenta && !cargando">
+    <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+      <div>
+        <p class="text-muted small mb-1">Contabilidad y Finanzas / Cuentas por Cobrar / Detalle</p>
+        <h1 class="h3 fw-bold mb-1">{{ cuenta.codigo }}</h1>
+        <p class="text-muted mb-0">
+          Cliente: <strong>{{ cuenta.clienteRazonSocial || ('Cliente #' + cuenta.clienteId) }}</strong>
+        </p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge fs-6" [ngClass]="claseBadge(cuenta.estado, cuenta.bloqueada)">
+          {{ cuenta.bloqueada ? 'Bloqueada' : cuenta.estado }}
+        </span>
+        <span *ngIf="estaVencida(cuenta)" class="badge bg-danger text-white fs-6">Vencida</span>
+      </div>
+    </header>
+
+    <!-- Resumen financiero -->
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Importe original</span>
+            <strong class="fs-5 font-monospace">{{ cuenta.importeOriginal | formatoMoneda:cuenta.monedaCodigo }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Saldo pendiente</span>
+            <strong class="fs-5 font-monospace text-primary">{{ cuenta.saldoPendiente | formatoMoneda:cuenta.monedaCodigo }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Comprobante / Venta</span>
+            <strong class="d-block font-monospace small">{{ cuenta.comprobante || ('Comp. #' + cuenta.comprobanteVentaId) }}</strong>
+            <a [routerLink]="['/contabilidad/ventas-cxc/comprobantes', cuenta.comprobanteVentaId]" class="small">
+              Ver comprobante
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Fechas y trazabilidad</span>
+            <small class="d-block">Registro: {{ cuenta.fechaRegistro ? (cuenta.fechaRegistro | date:'dd/MM/yyyy') : '—' }}</small>
+            <small class="d-block">Vencimiento: {{ cuenta.fechaVencimiento ? (cuenta.fechaVencimiento | date:'dd/MM/yyyy') : '—' }}</small>
+            <a
+              *ngIf="cuenta.asientoReconocimientoId"
+              [routerLink]="['/contabilidad/contable/asientos']"
+              [queryParams]="{ asientoId: cuenta.asientoReconocimientoId }"
+              class="small fw-semibold"
+            >
+              Asiento #{{ cuenta.asientoReconocimientoId }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cuotas -->
+    <section class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3">
+        <h2 class="h5 fw-bold mb-0">Cuotas</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">N.° Cuota</th>
+              <th scope="col">Fecha vencimiento</th>
+              <th scope="col" class="text-end">Importe cuota</th>
+              <th scope="col" class="text-end">Saldo cuota</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let cuota of cuenta.cuotas">
+              <td class="fw-semibold">Cuota {{ cuota.numeroCuota }}</td>
+              <td>{{ cuota.fechaVencimiento ? (cuota.fechaVencimiento | date:'dd/MM/yyyy') : '—' }}</td>
+              <td class="text-end font-monospace">{{ cuota.importeCuota | formatoMoneda:cuenta.monedaCodigo }}</td>
+              <td class="text-end font-monospace fw-semibold">{{ cuota.saldoCuota | formatoMoneda:cuenta.monedaCodigo }}</td>
+              <td>
+                <span class="badge" [ngClass]="claseBadge(cuota.estado)">{{ cuota.estado }}</span>
+              </td>
+            </tr>
+            <tr *ngIf="!cuenta.cuotas || cuenta.cuotas.length === 0">
+              <td colspan="5" class="text-center text-muted py-3">No se registran cuotas para esta cuenta.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Movimientos -->
+    <section class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h5 fw-bold mb-0">Movimientos de Cuenta por Cobrar</h2>
+        <span *ngIf="cargandoMovimientos" class="spinner-border spinner-border-sm text-primary" role="status"></span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Tipo movimiento</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Referencia</th>
+              <th scope="col" class="text-end">Importe</th>
+              <th scope="col" class="text-end">Saldo anterior</th>
+              <th scope="col" class="text-end">Saldo posterior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let m of movimientos">
+              <td class="fw-semibold">{{ m.tipoMovimiento }}</td>
+              <td>{{ (m.fechaMovimiento || m.fechaRegistro) ? ((m.fechaMovimiento || m.fechaRegistro) | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+              <td class="small">{{ m.referencia || m.observacion || '—' }}</td>
+              <td class="text-end font-monospace">{{ m.importe | formatoMoneda:cuenta.monedaCodigo }}</td>
+              <td class="text-end font-monospace">{{ m.saldoAnterior | formatoMoneda:cuenta.monedaCodigo }}</td>
+              <td class="text-end font-monospace fw-semibold">{{ m.saldoPosterior | formatoMoneda:cuenta.monedaCodigo }}</td>
+            </tr>
+            <tr *ngIf="movimientos.length === 0 && !cargandoMovimientos">
+              <td colspan="6" class="text-center text-muted py-3">No existen movimientos registrados.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+</section>

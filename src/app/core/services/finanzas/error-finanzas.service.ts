@@ -76,6 +76,7 @@ export class ErrorFinanzasService {
           textoCompleto.includes('creador no puede') ||
           textoCompleto.includes('autorizador no puede') ||
           textoCompleto.includes('ejecutor no puede') ||
+          textoCompleto.includes('mismo usuario') ||
           textoCompleto.includes('separación') ||
           textoCompleto.includes('separacion') ||
           textoCompleto.includes('segregación') ||

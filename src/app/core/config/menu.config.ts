@@ -339,6 +339,41 @@ export const MENU: AppMenu[] = [
       ],
     },
     {
+      nombre: 'Ventas y cuentas por cobrar',
+      opciones: [
+        {
+          nombre: 'Clientes',
+          ruta: '/contabilidad/ventas-cxc/clientes',
+          proceso: 'PA.03.F2',
+          roles: ['ANALISTA_CXC', 'VENDEDOR_CAJERO', 'GESTOR_MAESTROS', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Ventas',
+          ruta: '/contabilidad/ventas-cxc/ventas',
+          proceso: 'PA.03.F2',
+          roles: ['ANALISTA_CXC', 'VENDEDOR_CAJERO', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Comprobantes de venta',
+          ruta: '/contabilidad/ventas-cxc/comprobantes',
+          proceso: 'PA.03.F2',
+          roles: ['ANALISTA_CXC', 'VENDEDOR_CAJERO', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Cuentas por cobrar',
+          ruta: '/contabilidad/ventas-cxc/cuentas-por-cobrar',
+          proceso: 'PA.03.F2',
+          roles: ['ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Cobranzas',
+          ruta: '/contabilidad/ventas-cxc/cobranzas',
+          proceso: 'PA.03.F2',
+          roles: ['ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+        },
+      ],
+    },
+    {
       nombre: 'Contabilidad',
       opciones: [
         {
@@ -364,6 +399,30 @@ export const MENU: AppMenu[] = [
           ruta: '/contabilidad/contable/asientos',
           proceso: 'PA.03.03',
           roles: ['CONTADOR', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Operaciones contables de ventas',
+          ruta: '/contabilidad/contable/operaciones-venta',
+          proceso: 'PA.03.F2',
+          roles: ['CONTADOR', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Libro Diario',
+          ruta: '/contabilidad/contable/libro-diario',
+          proceso: 'PA.03.F2',
+          roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Libro Mayor',
+          ruta: '/contabilidad/contable/libro-mayor',
+          proceso: 'PA.03.F2',
+          roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Balance de comprobación',
+          ruta: '/contabilidad/contable/balance-comprobacion',
+          proceso: 'PA.03.F2',
+          roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
         },
       ],
     },

@@ -1,0 +1,116 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Ventas y Cuentas por Cobrar / Comprobantes</p>
+      <h1 class="h3 fw-bold mb-1">Comprobantes de Venta</h1>
+      <p class="text-muted mb-0">Consulta de comprobantes emitidos y generación de cuentas por cobrar (sin afirmar validación SUNAT).</p>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" (click)="cargar()" [disabled]="cargando">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+      Actualizar
+    </button>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <div *ngIf="mensajeCxcExistente" class="alert alert-warning d-flex justify-content-between align-items-center" role="alert" aria-live="polite">
+    <div>
+      <i class="bi bi-info-circle-fill me-2" aria-hidden="true"></i>
+      {{ mensajeCxcExistente }}
+    </div>
+    <a
+      *ngIf="cxcExistenteId"
+      [routerLink]="['/contabilidad/ventas-cxc/cuentas-por-cobrar', cxcExistenteId]"
+      class="btn btn-sm btn-warning fw-semibold"
+    >
+      Ver CxC
+    </a>
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando comprobantes de venta</span>
+    </div>
+  </div>
+
+  <div *ngIf="!cargando" class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Tipo / Serie-Número</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Venta</th>
+            <th scope="col">Sucursal</th>
+            <th scope="col" class="text-end">Subtotal</th>
+            <th scope="col" class="text-end">IGV</th>
+            <th scope="col" class="text-end">Total</th>
+            <th scope="col">Estado</th>
+            <th scope="col">CxC</th>
+            <th scope="col" class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of comprobantes">
+            <td class="font-monospace fw-semibold">
+              {{ c.tipoComprobanteCodigo }} {{ c.serie }}-{{ c.numero }}
+            </td>
+            <td>{{ c.fechaEmision ? (c.fechaEmision | date:'dd/MM/yyyy') : '—' }}</td>
+            <td>{{ c.clienteRazonSocial || ('Cliente #' + c.clienteId) }}</td>
+            <td class="font-monospace">{{ c.ventaCodigo || ('Venta #' + c.ventaId) }}</td>
+            <td>{{ c.sucursalNombre || ('Sucursal #' + c.sucursalId) }}</td>
+            <td class="text-end font-monospace">{{ c.subtotal | formatoMoneda:c.monedaCodigo }}</td>
+            <td class="text-end font-monospace">{{ c.impuesto | formatoMoneda:c.monedaCodigo }}</td>
+            <td class="text-end font-monospace fw-semibold">{{ c.importeTotal | formatoMoneda:c.monedaCodigo }}</td>
+            <td>
+              <span class="badge" [ngClass]="claseBadge(c.estado)">{{ c.estado }}</span>
+            </td>
+            <td>
+              <a
+                *ngIf="c.cuentaPorCobrarId"
+                [routerLink]="['/contabilidad/ventas-cxc/cuentas-por-cobrar', c.cuentaPorCobrarId]"
+                class="badge bg-success text-white text-decoration-none"
+              >
+                CxC #{{ c.cuentaPorCobrarId }}
+              </a>
+              <span *ngIf="!c.cuentaPorCobrarId && !c.tieneCuentaPorCobrar" class="text-muted small">Sin CxC</span>
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-1">
+                <a [routerLink]="['/contabilidad/ventas-cxc/comprobantes', c.comprobanteVentaId]" class="btn btn-sm btn-outline-primary">
+                  Detalle
+                </a>
+                <ng-container *appTieneRol="['ANALISTA_CXC']; requiereEscritura: true">
+                  <button
+                    *ngIf="puedeGenerarCxc(c)"
+                    type="button"
+                    class="btn btn-sm btn-success"
+                    [disabled]="generandoId !== null"
+                    (click)="generarCxc(c)"
+                  >
+                    <span *ngIf="generandoId === c.comprobanteVentaId" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                    Generar CxC
+                  </button>
+                </ng-container>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="comprobantes.length === 0">
+            <td colspan="11" class="text-center text-muted py-4">
+              No hay comprobantes de venta registrados en su alcance territorial.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

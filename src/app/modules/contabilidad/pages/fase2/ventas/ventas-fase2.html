@@ -1,0 +1,290 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Ventas y Cuentas por Cobrar / Ventas</p>
+      <h1 class="h3 fw-bold mb-1">Ventas y Emisión de Comprobantes</h1>
+      <p class="text-muted mb-0">Registro de ventas corporativas con derivación territorial automática desde el almacén.</p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-secondary" (click)="cargarVentas()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+      <ng-container *appTieneRol="['VENDEDOR_CAJERO', 'ANALISTA_CXC']; requiereEscritura: true">
+        <button type="button" class="btn btn-primary" (click)="abrirFormulario()" [disabled]="mostrarFormulario">
+          <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>
+          Registrar venta
+        </button>
+      </ng-container>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Formulario de venta -->
+  <section *ngIf="mostrarFormulario" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h2 class="h5 fw-bold mb-0">Nueva venta</h2>
+    </div>
+    <div class="card-body">
+      <form [formGroup]="formulario" novalidate>
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <label for="vtaCliente" class="form-label fw-semibold">Cliente *</label>
+            <select id="vtaCliente" class="form-select" formControlName="clienteId" *ngIf="clientes.length > 0; else inputClienteManual">
+              <option [ngValue]="null">Seleccione un cliente...</option>
+              <option *ngFor="let c of clientes" [ngValue]="c.clienteId">
+                {{ c.numeroDocumento }} - {{ c.razonSocial }}
+              </option>
+            </select>
+            <ng-template #inputClienteManual>
+              <input id="vtaCliente" type="number" class="form-control" formControlName="clienteId" placeholder="ID de cliente" min="1" />
+            </ng-template>
+          </div>
+
+          <div class="col-md-4">
+            <label for="vtaAlmacen" class="form-label fw-semibold">Almacén *</label>
+            <select id="vtaAlmacen" class="form-select" formControlName="almacenId" *ngIf="almacenes.length > 0">
+              <option [ngValue]="null">Seleccione un almacén...</option>
+              <option *ngFor="let a of almacenes" [ngValue]="a.id">
+                {{ a.codigo }} - {{ a.nombre }}
+              </option>
+            </select>
+            <div *ngIf="almacenesError403 || errorCatalogoAlmacenes" class="alert alert-danger py-2 px-3 small mb-1" role="alert">
+              <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+              {{ errorCatalogoAlmacenes }}
+            </div>
+            <div *ngIf="almacenesCargados && !errorCatalogoAlmacenes && almacenes.length === 0" class="alert alert-warning py-2 px-3 small mb-1" role="status">
+              No hay almacenes activos disponibles en el catálogo.
+            </div>
+            <small class="text-muted">La sucursal se deriva automáticamente en el servidor desde el almacén.</small>
+          </div>
+
+          <div class="col-md-4">
+            <label for="vtaCondicionPago" class="form-label fw-semibold">Condición de pago ID *</label>
+            <input id="vtaCondicionPago" type="number" class="form-control" formControlName="condicionPagoId" min="1" />
+          </div>
+
+          <div class="col-md-3">
+            <label for="vtaTipoComp" class="form-label fw-semibold">Tipo comprobante *</label>
+            <select id="vtaTipoComp" class="form-select" formControlName="tipoComprobanteCodigo">
+              <option value="FACTURA">FACTURA</option>
+              <option value="BOLETA">BOLETA</option>
+            </select>
+          </div>
+
+          <div class="col-md-2">
+            <label for="vtaSerie" class="form-label fw-semibold">Serie *</label>
+            <input id="vtaSerie" type="text" class="form-control text-uppercase" formControlName="serie" placeholder="F002" maxlength="10" />
+          </div>
+
+          <div class="col-md-3">
+            <label for="vtaNumero" class="form-label fw-semibold">Número *</label>
+            <input id="vtaNumero" type="text" class="form-control" formControlName="numero" placeholder="21112456" maxlength="20" />
+          </div>
+
+          <div class="col-md-2">
+            <label for="vtaMoneda" class="form-label fw-semibold">Moneda *</label>
+            <select id="vtaMoneda" class="form-select" formControlName="monedaCodigo">
+              <option value="PEN">PEN (S/)</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+
+          <div class="col-md-2 d-flex align-items-end">
+            <div class="form-check mb-2">
+              <input id="vtaAnticipo" type="checkbox" class="form-check-input" formControlName="esAnticipo" />
+              <label for="vtaAnticipo" class="form-check-label">Es anticipo</label>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <label for="vtaObs" class="form-label fw-semibold">Observación</label>
+            <input id="vtaObs" type="text" class="form-control" formControlName="observacion" placeholder="Ej. Venta al crédito 30 días" />
+          </div>
+        </div>
+
+        <!-- Líneas de producto -->
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 fw-bold mb-0">Líneas de producto</h3>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="agregarLinea()">
+            <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+            Agregar línea
+          </button>
+        </div>
+
+        <div *ngIf="productosError403 || errorCatalogoProductos" class="alert alert-danger py-2 px-3 small mb-2" role="alert">
+          <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+          {{ errorCatalogoProductos }}
+        </div>
+        <div *ngIf="productosCargados && !errorCatalogoProductos && productos.length === 0" class="alert alert-warning py-2 px-3 small mb-2" role="status">
+          No hay productos activos disponibles en el catálogo.
+        </div>
+
+        <div class="table-responsive mb-3">
+          <table class="table table-bordered align-middle mb-0" formArrayName="lineas">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Producto *</th>
+                <th scope="col" class="text-end">Cantidad *</th>
+                <th scope="col" class="text-end">Precio unitario *</th>
+                <th scope="col" class="text-end">Descuento</th>
+                <th scope="col" class="text-center">Afecto IGV</th>
+                <th scope="col" class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let linea of lineasFormArray.controls; let i = index" [formGroupName]="i">
+                <td>
+                  <select class="form-select form-select-sm" formControlName="productoId" *ngIf="productos.length > 0" [attr.aria-label]="'Producto línea ' + (i + 1)">
+                    <option [ngValue]="null">Seleccione producto...</option>
+                    <option *ngFor="let p of productos" [ngValue]="p.id">
+                      {{ p.sku }} - {{ p.nombre }}
+                    </option>
+                  </select>
+                  <span *ngIf="productos.length === 0" class="small text-muted">
+                    {{ productosError403 ? 'Catálogo bloqueado (403)' : 'Sin productos disponibles' }}
+                  </span>
+                </td>
+                <td>
+                  <input type="number" class="form-control form-control-sm text-end" formControlName="cantidad" min="0.0001" step="0.01" [attr.aria-label]="'Cantidad línea ' + (i + 1)" />
+                </td>
+                <td>
+                  <input type="number" class="form-control form-control-sm text-end" formControlName="precioUnitario" min="0.01" step="0.01" [attr.aria-label]="'Precio línea ' + (i + 1)" />
+                </td>
+                <td>
+                  <input type="number" class="form-control form-control-sm text-end" formControlName="descuento" min="0" step="0.01" [attr.aria-label]="'Descuento línea ' + (i + 1)" />
+                </td>
+                <td class="text-center">
+                  <input type="checkbox" class="form-check-input" formControlName="afectoIgv" [attr.aria-label]="'Afecto IGV línea ' + (i + 1)" />
+                </td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="eliminarLinea(i)" [disabled]="lineasFormArray.length <= 1">
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="small text-muted mb-3">
+          <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+          Los importes definitivos, la disponibilidad de inventario y el costo valorizado en Kardex se validan y calculan en el servidor.
+        </p>
+
+        <!-- Totales estimados -->
+        <div class="row justify-content-end mb-3">
+          <div class="col-md-4">
+            <div class="bg-light p-3 rounded border">
+              <div class="d-flex justify-content-between small mb-1">
+                <span>Subtotal estimado:</span>
+                <strong class="font-monospace">{{ subtotalEstimado | formatoMoneda:(formulario.controls.monedaCodigo.value || 'PEN') }}</strong>
+              </div>
+              <div class="d-flex justify-content-between small mb-1">
+                <span>IGV estimado:</span>
+                <strong class="font-monospace">{{ impuestoEstimado | formatoMoneda:(formulario.controls.monedaCodigo.value || 'PEN') }}</strong>
+              </div>
+              <div class="d-flex justify-content-between border-top pt-2 mt-2">
+                <span class="fw-bold">Total estimado:</span>
+                <strong class="font-monospace text-primary">{{ totalEstimado | formatoMoneda:(formulario.controls.monedaCodigo.value || 'PEN') }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confirmación antes de registrar -->
+        <div *ngIf="confirmandoRegistro" class="alert alert-warning mb-3" role="alert">
+          <p class="fw-semibold mb-2">¿Confirmar el registro de la venta y emisión del comprobante?</p>
+          <p class="small mb-2">
+            Total estimado: <strong>{{ totalEstimado | formatoMoneda:(formulario.controls.monedaCodigo.value || 'PEN') }}</strong>.
+            Esta acción emitirá el comprobante y descontará inventario en el servidor.
+          </p>
+          <div class="d-flex gap-2 justify-content-end">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelarConfirmacion()" [disabled]="guardando">
+              Revisar
+            </button>
+            <button type="button" class="btn btn-sm btn-success" (click)="confirmarYRegistrar()" [disabled]="guardando">
+              <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+              {{ guardando ? 'Registrando...' : 'Confirmar y registrar venta' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2" *ngIf="!confirmandoRegistro">
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelarFormulario()" [disabled]="guardando">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-primary" (click)="solicitarConfirmacion()" [disabled]="guardando">
+            Continuar y confirmar
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Carga -->
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando ventas</span>
+    </div>
+    <p class="text-muted small mt-2">Cargando ventas registradas...</p>
+  </div>
+
+  <!-- Bandeja -->
+  <div *ngIf="!cargando" class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Comprobante</th>
+            <th scope="col" class="text-end">Base</th>
+            <th scope="col" class="text-end">IGV</th>
+            <th scope="col" class="text-end">Total</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let v of ventas">
+            <td class="fw-semibold font-monospace">{{ v.codigo }}</td>
+            <td>{{ (v.fechaEmision || v.fechaVenta) ? ((v.fechaEmision || v.fechaVenta) | date:'dd/MM/yyyy') : '—' }}</td>
+            <td>{{ v.clienteRazonSocial || ('Cliente #' + v.clienteId) }}</td>
+            <td class="font-monospace">
+              {{ v.comprobante ? (v.comprobante.serie + '-' + v.comprobante.numero) : '—' }}
+            </td>
+            <td class="text-end font-monospace">{{ v.subtotal | formatoMoneda:v.monedaCodigo }}</td>
+            <td class="text-end font-monospace">{{ v.impuesto | formatoMoneda:v.monedaCodigo }}</td>
+            <td class="text-end font-monospace fw-semibold">{{ v.importeTotal | formatoMoneda:v.monedaCodigo }}</td>
+            <td>
+              <span class="badge" [ngClass]="claseBadge(v.estado)">{{ v.estado }}</span>
+            </td>
+            <td class="text-end">
+              <a [routerLink]="['/contabilidad/ventas-cxc/ventas', v.ventaId]" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-eye me-1" aria-hidden="true"></i>
+                Detalle
+              </a>
+            </td>
+          </tr>
+          <tr *ngIf="ventas.length === 0">
+            <td colspan="9" class="text-center text-muted py-4">
+              No se encontraron ventas registradas en su alcance territorial.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
