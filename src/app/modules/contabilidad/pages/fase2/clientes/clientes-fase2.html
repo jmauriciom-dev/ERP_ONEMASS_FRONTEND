@@ -1,0 +1,224 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Ventas y Cuentas por Cobrar / Clientes</p>
+      <h1 class="h3 fw-bold mb-1">Clientes</h1>
+      <p class="text-muted mb-0">Registro y consulta de clientes autorizados para facturación y cuentas por cobrar.</p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-secondary" (click)="cargarClientes()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+      <ng-container *appTieneRol="['ANALISTA_CXC', 'VENDEDOR_CAJERO', 'GESTOR_MAESTROS']; requiereEscritura: true">
+        <button type="button" class="btn btn-primary" (click)="abrirFormulario()" [disabled]="mostrarFormulario">
+          <i class="bi bi-person-plus me-1" aria-hidden="true"></i>
+          Nuevo cliente
+        </button>
+      </ng-container>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Formulario de creación -->
+  <section *ngIf="mostrarFormulario" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h2 class="h5 fw-bold mb-0">Registrar cliente</h2>
+    </div>
+    <div class="card-body">
+      <form [formGroup]="formulario" (ngSubmit)="registrarCliente()" novalidate>
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label for="cliTipoDoc" class="form-label fw-semibold">Tipo de documento *</label>
+            <select id="cliTipoDoc" class="form-select" formControlName="tipoDocumento">
+              <option value="RUC">RUC</option>
+              <option value="DNI">DNI</option>
+              <option value="CE">CE</option>
+              <option value="PASAPORTE">PASAPORTE</option>
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label for="cliNumDoc" class="form-label fw-semibold">Número de documento *</label>
+            <input
+              id="cliNumDoc"
+              type="text"
+              class="form-control"
+              formControlName="numeroDocumento"
+              placeholder="Ej. 20601234567"
+              maxlength="20"
+            />
+            <div *ngIf="formulario.controls.numeroDocumento.touched && formulario.controls.numeroDocumento.invalid" class="text-danger small mt-1">
+              Ingrese un número de documento válido (8 a 20 caracteres alfanuméricos).
+            </div>
+          </div>
+
+          <div class="col-md-5">
+            <label for="cliRazonSocial" class="form-label fw-semibold">Razón social o nombre *</label>
+            <input
+              id="cliRazonSocial"
+              type="text"
+              class="form-control"
+              formControlName="razonSocial"
+              placeholder="Ej. DISTRIBUIDORA COMERCIAL SUR S.A.C."
+              maxlength="200"
+            />
+            <div *ngIf="formulario.controls.razonSocial.touched && formulario.controls.razonSocial.invalid" class="text-danger small mt-1">
+              La razón social o nombre es obligatoria.
+            </div>
+          </div>
+
+          <div class="col-md-3">
+            <label for="cliMoneda" class="form-label fw-semibold">Moneda *</label>
+            <select id="cliMoneda" class="form-select" formControlName="monedaCodigo">
+              <option value="PEN">PEN (S/)</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label for="cliCondicionPago" class="form-label fw-semibold">Condición de pago ID *</label>
+            <input
+              id="cliCondicionPago"
+              type="number"
+              class="form-control"
+              formControlName="condicionPagoId"
+              min="1"
+            />
+            <div *ngIf="formulario.controls.condicionPagoId.touched && formulario.controls.condicionPagoId.invalid" class="text-danger small mt-1">
+              Seleccione una condición de pago válida.
+            </div>
+          </div>
+
+          <div class="col-md-5">
+            <label for="cliLimiteCredito" class="form-label fw-semibold">Límite de crédito *</label>
+            <input
+              id="cliLimiteCredito"
+              type="number"
+              class="form-control"
+              formControlName="limiteCredito"
+              min="0"
+              step="0.01"
+            />
+            <div *ngIf="formulario.controls.limiteCredito.touched && formulario.controls.limiteCredito.invalid" class="text-danger small mt-1">
+              El límite de crédito no puede ser negativo.
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelarFormulario()" [disabled]="guardando">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="guardando">
+            <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+            {{ guardando ? 'Guardando...' : 'Registrar cliente' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Detalle de cliente -->
+  <section *ngIf="clienteSeleccionado" class="card border-primary shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+      <div>
+        <span class="text-muted small">Detalle de cliente #{{ clienteSeleccionado.clienteId }}</span>
+        <h2 class="h5 fw-bold mb-0">{{ clienteSeleccionado.razonSocial }}</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarDetalle()">
+        Cerrar detalle
+      </button>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Documento</span>
+          <strong>{{ clienteSeleccionado.tipoDocumento }} {{ clienteSeleccionado.numeroDocumento }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Moneda</span>
+          <strong>{{ clienteSeleccionado.monedaCodigo || '—' }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Límite de crédito</span>
+          <strong>{{ clienteSeleccionado.limiteCredito | formatoMoneda:(clienteSeleccionado.monedaCodigo || 'PEN') }}</strong>
+        </div>
+        <div class="col-sm-6 col-md-3">
+          <span class="text-muted small d-block">Estado</span>
+          <span class="badge" [ngClass]="claseBadge(clienteSeleccionado.habilitado ? 'ACTIVO' : 'INACTIVO')">
+            {{ clienteSeleccionado.habilitado ? 'Habilitado' : 'Deshabilitado' }}
+          </span>
+        </div>
+        <div class="col-sm-6 col-md-4" *ngIf="clienteSeleccionado.correo || clienteSeleccionado.telefono">
+          <span class="text-muted small d-block">Contacto</span>
+          <span>{{ clienteSeleccionado.correo || '—' }} {{ clienteSeleccionado.telefono ? ('/ ' + clienteSeleccionado.telefono) : '' }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Estado de carga -->
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando clientes</span>
+    </div>
+    <p class="text-muted small mt-2">Cargando cartera de clientes...</p>
+  </div>
+
+  <!-- Bandeja -->
+  <div *ngIf="!cargando" class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Documento</th>
+            <th scope="col">Razón social / Nombre</th>
+            <th scope="col">Contacto</th>
+            <th scope="col">Moneda</th>
+            <th scope="col" class="text-end">Límite crédito</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of clientes">
+            <td class="font-monospace">{{ c.tipoDocumento }} {{ c.numeroDocumento }}</td>
+            <td class="fw-semibold">{{ c.razonSocial }}</td>
+            <td class="small text-muted">{{ c.correo || c.telefono || '—' }}</td>
+            <td>{{ c.monedaCodigo || '—' }}</td>
+            <td class="text-end font-monospace">
+              {{ c.limiteCredito | formatoMoneda:(c.monedaCodigo || 'PEN') }}
+            </td>
+            <td>
+              <span class="badge" [ngClass]="claseBadge(c.estado || (c.habilitado ? 'ACTIVO' : 'INACTIVO'))">
+                {{ c.habilitado ? (c.estado || 'Habilitado') : 'Deshabilitado' }}
+              </span>
+            </td>
+            <td class="text-end">
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="verDetalle(c)">
+                <i class="bi bi-eye me-1" aria-hidden="true"></i>
+                Detalle
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="clientes.length === 0">
+            <td colspan="7" class="text-center text-muted py-4">
+              No se encontraron clientes registrados.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

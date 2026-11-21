@@ -22,6 +22,7 @@ import { AuthService } from '../../../../core/services/auth';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
 import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
 import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
+import { obtenerReferenciaLineaAsiento } from '../../../../shared/utils/finanzas-fase2.util';
 
 @Component({
   selector: 'app-asientos-contables',
@@ -39,6 +40,7 @@ export class AsientosContables implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly claseBadge = obtenerClaseBadgeEstado;
+  readonly referenciaLinea = obtenerReferenciaLineaAsiento;
 
   asientoIdInput: number | null = null;
   pagoIdInput: number | null = null;

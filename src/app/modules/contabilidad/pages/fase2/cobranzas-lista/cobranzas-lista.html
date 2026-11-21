@@ -1,0 +1,81 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Ventas y Cuentas por Cobrar / Cobranzas</p>
+      <h1 class="h3 fw-bold mb-1">Cobranzas de Clientes</h1>
+      <p class="text-muted mb-0">Registro, confirmación bancaria y aplicación parcial o total sobre Cuentas por Cobrar.</p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-secondary" (click)="cargar()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+      <ng-container *appTieneRol="['ANALISTA_CXC']; requiereEscritura: true">
+        <a routerLink="/contabilidad/ventas-cxc/cobranzas/nueva" class="btn btn-primary">
+          <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+          Registrar cobranza
+        </a>
+      </ng-container>
+    </div>
+  </header>
+
+  <div class="alert alert-info small mb-4" role="status">
+    <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+    Las cobranzas en efectivo estarán disponibles cuando se implemente Caja. Solo se admiten medios bancarios con separación de funciones (Analista CxC registra; Tesorería confirma y aplica).
+  </div>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando cobranzas</span>
+    </div>
+  </div>
+
+  <div *ngIf="!cargando" class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Cobranza</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Medio</th>
+            <th scope="col">Referencia bancaria</th>
+            <th scope="col" class="text-end">Importe recibido</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of cobranzas">
+            <td class="fw-semibold font-monospace">{{ c.codigo || ('COB #' + c.cobranzaClienteId) }}</td>
+            <td>{{ c.clienteRazonSocial || ('Cliente #' + c.clienteId) }}</td>
+            <td>{{ (c.fechaCobranza || c.fechaRegistro) ? ((c.fechaCobranza || c.fechaRegistro) | date:'dd/MM/yyyy') : '—' }}</td>
+            <td>{{ c.medioPagoCodigo }}</td>
+            <td class="font-monospace small">{{ formatearReferencia(c.referencia) }}</td>
+            <td class="text-end font-monospace fw-semibold">{{ c.importeRecibido | formatoMoneda:c.monedaCodigo }}</td>
+            <td>
+              <span class="badge" [ngClass]="claseBadge(c.estado)">{{ c.estado }}</span>
+            </td>
+            <td class="text-end">
+              <a [routerLink]="['/contabilidad/ventas-cxc/cobranzas', c.cobranzaClienteId]" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-eye me-1" aria-hidden="true"></i>
+                Gestionar / Detalle
+              </a>
+            </td>
+          </tr>
+          <tr *ngIf="cobranzas.length === 0">
+            <td colspan="8" class="text-center text-muted py-4">
+              No se encontraron cobranzas registradas.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

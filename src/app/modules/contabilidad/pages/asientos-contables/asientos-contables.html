@@ -149,7 +149,7 @@
             <tr *ngFor="let linea of detallesAsiento">
               <td class="fw-semibold">{{ linea.nombreCuenta || linea.cuentaContableNombre || 'Sin cuenta' }}</td>
               <td><code>{{ linea.codigoCuenta || linea.cuentaContableCodigo || '—' }}</code></td>
-              <td class="small">{{ linea.descripcion || linea.glosa || '—' }}</td>
+              <td class="small">{{ referenciaLinea(linea) }}</td>
               <td class="text-end font-monospace">{{ linea.debe | formatoMoneda }}</td>
               <td class="text-end font-monospace">{{ linea.haber | formatoMoneda }}</td>
             </tr>

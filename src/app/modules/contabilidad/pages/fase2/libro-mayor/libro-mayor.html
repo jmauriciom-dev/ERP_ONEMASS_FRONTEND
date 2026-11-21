@@ -1,0 +1,175 @@
+<section class="container-fluid py-3">
+  <header class="mb-4 pb-2 border-bottom">
+    <p class="text-muted small mb-1">Contabilidad y Finanzas / Contabilidad / Libros</p>
+    <h1 class="h3 fw-bold mb-1">Libro Mayor</h1>
+    <p class="text-muted mb-0">
+      Saldos iniciales, movimientos contabilizados y saldo acumulado por cuenta según su naturaleza contable (derivado del Backend).
+    </p>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <!-- Filtros contractuales (§4.2) -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-6 col-md-2">
+          <label for="lmCuenta" class="form-label small fw-semibold">Cuenta código</label>
+          <input id="lmCuenta" type="text" class="form-control form-control-sm" [(ngModel)]="filtros.cuentaCodigo" placeholder="Ej. 1212" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmDesdeCta" class="form-label small fw-semibold">Cuenta desde</label>
+          <input id="lmDesdeCta" type="text" class="form-control form-control-sm" [(ngModel)]="filtros.cuentaDesde" placeholder="1041" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmHastaCta" class="form-label small fw-semibold">Cuenta hasta</label>
+          <input id="lmHastaCta" type="text" class="form-control form-control-sm" [(ngModel)]="filtros.cuentaHasta" placeholder="7011" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmEjercicio" class="form-label small fw-semibold">Ejercicio</label>
+          <input id="lmEjercicio" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.ejercicio" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmPeriodo" class="form-label small fw-semibold">Periodo (mes)</label>
+          <input id="lmPeriodo" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.periodo" min="1" max="12" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmMoneda" class="form-label small fw-semibold">Moneda</label>
+          <select id="lmMoneda" class="form-select form-select-sm" [(ngModel)]="filtros.monedaCodigo">
+            <option value="">Todas</option>
+            <option value="PEN">PEN</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmFechaDesde" class="form-label small fw-semibold">Fecha desde</label>
+          <input id="lmFechaDesde" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.fechaDesde" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmFechaHasta" class="form-label small fw-semibold">Fecha hasta</label>
+          <input id="lmFechaHasta" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.fechaHasta" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmSucursal" class="form-label small fw-semibold">Sucursal ID</label>
+          <input id="lmSucursal" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.sucursalId" min="1" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmCentroCosto" class="form-label small fw-semibold">Centro Costo ID</label>
+          <input id="lmCentroCosto" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.centroCostoId" min="1" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="lmTercero" class="form-label small fw-semibold">Tercero ID</label>
+          <input id="lmTercero" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.terceroId" min="1" />
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="limpiarFiltros()" [disabled]="cargando">
+          Limpiar
+        </button>
+        <button type="button" class="btn btn-sm btn-primary" (click)="consultar()" [disabled]="cargando">
+          <i class="bi bi-search me-1" aria-hidden="true"></i>
+          Consultar mayor
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resumen -->
+  <div *ngIf="resultado && !cargando" class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Cuentas con movimiento</span>
+          <strong class="fs-5">{{ resultado.resumen.totalCuentas }}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Total Movimiento Debe</span>
+          <strong class="fs-5 font-monospace text-primary">
+            {{ resultado.resumen.totalMovimientoDebe | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}
+          </strong>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Total Movimiento Haber</span>
+          <strong class="fs-5 font-monospace text-primary">
+            {{ resultado.resumen.totalMovimientoHaber | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}
+          </strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Consultando Libro Mayor</span>
+    </div>
+  </div>
+
+  <!-- Cuentas del Mayor -->
+  <ng-container *ngIf="resultado && !cargando">
+    <section *ngFor="let cta of resultado.cuentas" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <span class="badge bg-info text-dark border border-info me-2">{{ cta.naturaleza }}</span>
+          <strong class="font-monospace">{{ cta.codigoCuenta }}</strong> — <strong>{{ cta.nombreCuenta }}</strong>
+        </div>
+        <div class="d-flex flex-wrap gap-3 small font-monospace">
+          <span>Saldo inicial: <strong>{{ cta.saldoInicial | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</strong></span>
+          <span>Debe: <strong>{{ cta.movimientoDebe | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</strong></span>
+          <span>Haber: <strong>{{ cta.movimientoHaber | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</strong></span>
+          <span class="text-primary">Saldo final: <strong>{{ cta.saldoFinal | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</strong></span>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Asiento</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Glosa / Referencia</th>
+              <th scope="col">Operación</th>
+              <th scope="col" class="text-end">Debe</th>
+              <th scope="col" class="text-end">Haber</th>
+              <th scope="col" class="text-end">Saldo acumulado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let mov of cta.movimientos">
+              <td class="font-monospace small fw-semibold">{{ mov.numeroAsiento }}</td>
+              <td class="small">{{ mov.fechaContable ? (mov.fechaContable | date:'dd/MM/yyyy') : '—' }}</td>
+              <td class="small">
+                <span>{{ mov.glosa }}</span>
+                <small *ngIf="mov.referencia" class="d-block text-muted">{{ mov.referencia }}</small>
+              </td>
+              <td class="small"><code>{{ mov.tipoOperacionCodigo || '—' }}</code></td>
+              <td class="text-end font-monospace">{{ mov.debe | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
+              <td class="text-end font-monospace">{{ mov.haber | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
+              <td class="text-end font-monospace fw-semibold">{{ mov.saldoAcumulado | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
+            </tr>
+            <tr *ngIf="!cta.movimientos || cta.movimientos.length === 0">
+              <td colspan="7" class="text-center text-muted py-3">Sin movimientos en el periodo consultado.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div *ngIf="resultado.cuentas.length === 0" class="card border-0 shadow-sm">
+      <div class="card-body text-center text-muted py-5">
+        No se encontraron cuentas con movimientos para los criterios seleccionados.
+      </div>
+    </div>
+  </ng-container>
+</section>

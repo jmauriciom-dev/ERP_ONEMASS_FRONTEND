@@ -18,6 +18,7 @@
 
       <div class="d-flex flex-wrap gap-2">
         <a
+          *appTieneRol="['ANALISTA_CXP', 'PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA']"
           class="btn btn-outline-secondary"
           routerLink="/contabilidad/cuentas-por-pagar/cuentas"
         >
@@ -26,6 +27,7 @@
         </a>
 
         <a
+          *appTieneRol="['ANALISTA_CXP']; requiereEscritura: true"
           class="btn boton-principal"
           routerLink="/contabilidad/cuentas-por-pagar/comprobantes"
         >
@@ -48,8 +50,111 @@
       </div>
 
       <div class="row g-4">
+        <!-- Ventas y cuentas por cobrar (Fase 2) -->
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['ANALISTA_CXC', 'VENDEDOR_CAJERO', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA']"
+        >
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-cash-coin"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Ventas y cuentas por cobrar</h3>
+
+                <p>
+                  Gestiona clientes, ventas, comprobantes, cuentas por cobrar y cobranzas bancarias.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a routerLink="/contabilidad/ventas-cxc/ventas">
+                    <i class="bi bi-cart-check"></i>
+                    Ventas
+                  </a>
+
+                  <a
+                    *appTieneRol="['ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/ventas-cxc/cuentas-por-cobrar"
+                  >
+                    <i class="bi bi-wallet2"></i>
+                    Cuentas por cobrar
+                  </a>
+
+                  <a
+                    *appTieneRol="['ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/ventas-cxc/cobranzas"
+                  >
+                    <i class="bi bi-credit-card-2-front"></i>
+                    Cobranzas
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/ventas-cxc/ventas"
+                aria-label="Abrir ventas y cuentas por cobrar"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Libros Contables (Fase 2) -->
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA']"
+        >
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-journal-bookmark"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Libros contables y balance</h3>
+
+                <p>
+                  Consulta el Libro Diario, Libro Mayor y Balance de comprobación con exportación CSV.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a routerLink="/contabilidad/contable/libro-diario">
+                    <i class="bi bi-journal-text"></i>
+                    Libro Diario
+                  </a>
+
+                  <a routerLink="/contabilidad/contable/libro-mayor">
+                    <i class="bi bi-collection"></i>
+                    Libro Mayor
+                  </a>
+
+                  <a routerLink="/contabilidad/contable/balance-comprobacion">
+                    <i class="bi bi-clipboard-data"></i>
+                    Balance
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/contable/libro-diario"
+                aria-label="Abrir libros contables"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
         <!-- Cuentas por pagar -->
-        <div class="col-12 col-xl-6">
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['ANALISTA_CXP', 'PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA']"
+        >
           <article class="modulo-financiero">
             <div class="modulo-financiero__contenido">
               <div class="modulo-financiero__icono">
@@ -100,7 +205,10 @@
         </div>
 
         <!-- Pagos -->
-        <div class="col-12 col-xl-6">
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA']"
+        >
           <article class="modulo-financiero">
             <div class="modulo-financiero__contenido">
               <div class="modulo-financiero__icono">
@@ -151,7 +259,10 @@
         </div>
 
         <!-- Costos -->
-        <div class="col-12 col-xl-6">
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['CONTADOR', 'AUDITOR', 'GERENCIA']"
+        >
           <article class="modulo-financiero">
             <div class="modulo-financiero__contenido">
               <div class="modulo-financiero__icono">
@@ -195,7 +306,10 @@
         </div>
 
         <!-- Registro contable -->
-        <div class="col-12 col-xl-6">
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA']"
+        >
           <article class="modulo-financiero">
             <div class="modulo-financiero__contenido">
               <div class="modulo-financiero__icono">

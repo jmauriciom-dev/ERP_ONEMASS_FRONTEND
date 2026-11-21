@@ -1,0 +1,186 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Contabilidad / Libros</p>
+      <h1 class="h3 fw-bold mb-1">Balance de Comprobación</h1>
+      <p class="text-muted mb-0">Verificación de cuadre de saldos iniciales, movimientos del periodo y saldos finales.</p>
+    </div>
+
+    <button type="button" class="btn btn-outline-success" (click)="exportarCsv()" [disabled]="exportando || cargando">
+      <span *ngIf="exportando" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+      <i *ngIf="!exportando" class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+      Exportar CSV
+    </button>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <!-- Filtros contractuales (§4.3) -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+          <label for="bcEjercicio" class="form-label small fw-semibold">Ejercicio</label>
+          <input id="bcEjercicio" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.ejercicio" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="bcPeriodo" class="form-label small fw-semibold">Periodo (mes)</label>
+          <input id="bcPeriodo" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.periodo" min="1" max="12" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="bcDesde" class="form-label small fw-semibold">Fecha desde</label>
+          <input id="bcDesde" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.fechaDesde" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="bcHasta" class="form-label small fw-semibold">Fecha hasta</label>
+          <input id="bcHasta" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.fechaHasta" />
+        </div>
+        <div class="col-6 col-md-1">
+          <label for="bcNivel" class="form-label small fw-semibold">Nivel</label>
+          <input id="bcNivel" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.nivel" min="1" max="6" />
+        </div>
+        <div class="col-6 col-md-1">
+          <label for="bcSucursal" class="form-label small fw-semibold">Suc. ID</label>
+          <input id="bcSucursal" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.sucursalId" min="1" />
+        </div>
+        <div class="col-6 col-md-1">
+          <label for="bcCentroCosto" class="form-label small fw-semibold">C. Costo</label>
+          <input id="bcCentroCosto" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.centroCostoId" min="1" />
+        </div>
+        <div class="col-6 col-md-1">
+          <label for="bcMoneda" class="form-label small fw-semibold">Moneda</label>
+          <select id="bcMoneda" class="form-select form-select-sm" [(ngModel)]="filtros.monedaCodigo">
+            <option value="">Todas</option>
+            <option value="PEN">PEN</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+        <div class="col-12 d-flex flex-wrap justify-content-between align-items-center mt-2">
+          <div class="form-check">
+            <input id="bcSoloMov" type="checkbox" class="form-check-input" [(ngModel)]="filtros.soloConMovimiento" />
+            <label for="bcSoloMov" class="form-check-label small">Mostrar solo cuentas con movimiento</label>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="limpiarFiltros()" [disabled]="cargando">
+              Limpiar
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" (click)="consultar()" [disabled]="cargando">
+              <i class="bi bi-search me-1" aria-hidden="true"></i>
+              Consultar balance
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Alerta visible si NO cuadra (§20) -->
+  <div *ngIf="balance && !cargando && hayDescuadre" class="alert alert-danger" role="alert" aria-live="polite">
+    <h2 class="h6 fw-bold mb-1">
+      <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+      Balance de comprobación descuadrado
+    </h2>
+    <p class="small mb-0">
+      Diferencia en movimientos: <strong>{{ diferenciaMovimientos | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</strong>.
+      Diferencia en saldos finales: <strong>{{ diferenciaSaldos | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</strong>.
+    </p>
+  </div>
+
+  <!-- Indicadores de cuadre -->
+  <div *ngIf="balance && !cargando" class="row g-3 mb-4" aria-live="polite">
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <span class="text-muted small d-block">Cuadre de Movimientos</span>
+            <strong class="font-monospace small">
+              Debe {{ balance.totalMovimientoDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }} /
+              Haber {{ balance.totalMovimientoHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}
+            </strong>
+          </div>
+          <span class="badge" [ngClass]="balance.cuadraMovimientos ? 'bg-success text-white' : 'bg-danger text-white'">
+            <i class="bi me-1" [ngClass]="balance.cuadraMovimientos ? 'bi-check-circle-fill' : 'bi-x-circle-fill'" aria-hidden="true"></i>
+            {{ balance.cuadraMovimientos ? 'Cuadra' : 'No cuadra' }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <span class="text-muted small d-block">Cuadre de Saldos Finales</span>
+            <strong class="font-monospace small">
+              Debe {{ balance.totalSaldoFinalDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }} /
+              Haber {{ balance.totalSaldoFinalHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}
+            </strong>
+          </div>
+          <span class="badge" [ngClass]="balance.cuadraSaldos ? 'bg-success text-white' : 'bg-danger text-white'">
+            <i class="bi me-1" [ngClass]="balance.cuadraSaldos ? 'bi-check-circle-fill' : 'bi-x-circle-fill'" aria-hidden="true"></i>
+            {{ balance.cuadraSaldos ? 'Cuadra' : 'No cuadra' }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Consultando Balance de Comprobación</span>
+    </div>
+  </div>
+
+  <!-- Tabla de Balance -->
+  <div *ngIf="balance && !cargando" class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Cuenta</th>
+            <th scope="col" class="text-center">Nivel</th>
+            <th scope="col">Naturaleza</th>
+            <th scope="col" class="text-end">S. Ini. Debe</th>
+            <th scope="col" class="text-end">S. Ini. Haber</th>
+            <th scope="col" class="text-end">Mov. Debe</th>
+            <th scope="col" class="text-end">Mov. Haber</th>
+            <th scope="col" class="text-end">S. Fin. Debe</th>
+            <th scope="col" class="text-end">S. Fin. Haber</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let l of balance.lineas">
+            <td class="font-monospace fw-semibold">{{ l.codigo }}</td>
+            <td>{{ l.nombre }}</td>
+            <td class="text-center">{{ l.nivel }}</td>
+            <td class="small">{{ l.naturaleza }}</td>
+            <td class="text-end font-monospace">{{ l.saldoInicialDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace">{{ l.saldoInicialHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace">{{ l.movimientoDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace">{{ l.movimientoHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace fw-semibold">{{ l.saldoFinalDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace fw-semibold">{{ l.saldoFinalHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+          </tr>
+          <tr *ngIf="balance.lineas.length === 0">
+            <td colspan="10" class="text-center text-muted py-4">No existen cuentas para los filtros seleccionados.</td>
+          </tr>
+        </tbody>
+        <tfoot class="table-light fw-bold">
+          <tr>
+            <td colspan="4" class="text-end">TOTALES:</td>
+            <td class="text-end font-monospace">{{ balance.totalSaldoInicialDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace">{{ balance.totalSaldoInicialHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-primary">{{ balance.totalMovimientoDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-primary">{{ balance.totalMovimientoHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-primary">{{ balance.totalSaldoFinalDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-primary">{{ balance.totalSaldoFinalHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</section>

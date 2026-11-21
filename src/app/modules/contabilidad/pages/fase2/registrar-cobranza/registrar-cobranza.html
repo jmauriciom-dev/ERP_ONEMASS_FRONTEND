@@ -1,0 +1,141 @@
+<section class="container-fluid py-3">
+  <a routerLink="/contabilidad/ventas-cxc/cobranzas" class="btn btn-link px-0 mb-2">
+    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+    Volver a cobranzas
+  </a>
+
+  <header class="mb-4 pb-2 border-bottom">
+    <p class="text-muted small mb-1">Contabilidad y Finanzas / Cobranzas / Registro</p>
+    <h1 class="h3 fw-bold mb-1">Registrar Cobranza de Cliente</h1>
+    <p class="text-muted mb-0">
+      Registro bancario en estado inicial <strong>Registrada</strong>. La confirmación y aplicación corresponden a Tesorería.
+    </p>
+  </header>
+
+  <div class="alert alert-warning small mb-4" role="status">
+    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+    Las cobranzas en efectivo estarán disponibles cuando se implemente Caja. No se utiliza la cuenta bancaria 1041 como caja ni se envía cuenta contable manual.
+  </div>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <section class="card border-0 shadow-sm">
+    <div class="card-body">
+      <form [formGroup]="formulario" novalidate>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label for="cobCliente" class="form-label fw-semibold">Cliente *</label>
+            <select id="cobCliente" class="form-select" formControlName="clienteId" *ngIf="clientes.length > 0; else inputCliCob">
+              <option [ngValue]="null">Seleccione cliente...</option>
+              <option *ngFor="let c of clientes" [ngValue]="c.clienteId">
+                {{ c.numeroDocumento }} - {{ c.razonSocial }}
+              </option>
+            </select>
+            <ng-template #inputCliCob>
+              <input id="cobCliente" type="number" class="form-control" formControlName="clienteId" min="1" placeholder="ID de cliente" />
+            </ng-template>
+          </div>
+
+          <div class="col-md-4">
+            <label for="cobSucursal" class="form-label fw-semibold">Sucursal operativa ID *</label>
+            <input id="cobSucursal" type="number" class="form-control" formControlName="sucursalId" min="1" />
+          </div>
+
+          <div class="col-md-4">
+            <label for="cobSucursalContable" class="form-label fw-semibold">Sucursal contable ID *</label>
+            <input id="cobSucursalContable" type="number" class="form-control" formControlName="sucursalContableId" min="1" />
+          </div>
+
+          <div class="col-md-3">
+            <label for="cobMoneda" class="form-label fw-semibold">Moneda *</label>
+            <select id="cobMoneda" class="form-select" formControlName="monedaCodigo">
+              <option value="PEN">PEN (S/)</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+
+          <div class="col-md-3">
+            <label for="cobImporte" class="form-label fw-semibold">Importe recibido *</label>
+            <input id="cobImporte" type="number" class="form-control" formControlName="importeRecibido" min="0.01" step="0.01" placeholder="0.00" />
+            <div *ngIf="formulario.controls.importeRecibido.touched && formulario.controls.importeRecibido.invalid" class="text-danger small mt-1">
+              El importe recibido debe ser mayor a cero.
+            </div>
+          </div>
+
+          <div class="col-md-3">
+            <label for="cobMedio" class="form-label fw-semibold">Medio de pago bancario *</label>
+            <select id="cobMedio" class="form-select" formControlName="medioPagoCodigo">
+              <option *ngFor="let m of mediosBancarios" [value]="m.codigo">{{ m.nombre }}</option>
+            </select>
+          </div>
+
+          <div class="col-md-3">
+            <label for="cobCuentaBancaria" class="form-label fw-semibold">Cuenta bancaria *</label>
+            <select id="cobCuentaBancaria" class="form-select" formControlName="cuentaBancariaId" *ngIf="cuentasBancarias.length > 0; else inputCtaManual">
+              <option [ngValue]="null">Seleccione cuenta bancaria...</option>
+              <option *ngFor="let cb of cuentasBancarias" [ngValue]="cb.cuentaBancariaId">
+                {{ cb.entidadBancariaNombre || ('Banco #' + cb.entidadBancariaId) }} - {{ cb.numeroCuentaEnmascarado }} ({{ cb.monedaCodigo }})
+              </option>
+            </select>
+            <ng-template #inputCtaManual>
+              <input id="cobCuentaBancaria" type="number" class="form-control" formControlName="cuentaBancariaId" min="1" placeholder="ID cuenta bancaria" />
+            </ng-template>
+          </div>
+
+          <div class="col-md-6">
+            <label for="cobReferencia" class="form-label fw-semibold">Referencia bancaria *</label>
+            <input
+              id="cobReferencia"
+              type="text"
+              class="form-control text-uppercase font-monospace"
+              formControlName="referencia"
+              placeholder="Ej. OP-BCP-20261121-001"
+              maxlength="100"
+            />
+            <div *ngIf="formulario.controls.referencia.touched && formulario.controls.referencia.invalid" class="text-danger small mt-1">
+              La referencia bancaria real es obligatoria (única por cuenta bancaria).
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label for="cobObs" class="form-label fw-semibold">Observación</label>
+            <input id="cobObs" type="text" class="form-control" formControlName="observacion" placeholder="Ej. Cobranza parcial factura F002-21112456" />
+          </div>
+        </div>
+
+        <div *ngIf="confirmando" class="alert alert-warning mt-4 mb-0" role="alert">
+          <p class="fw-semibold mb-2">¿Confirmar el registro de la cobranza?</p>
+          <p class="small mb-3">
+            La cobranza quedará en estado <strong>Registrada</strong> para su posterior verificación y aplicación por Tesorería.
+          </p>
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelarConfirmacion()" [disabled]="guardando">
+              Revisar
+            </button>
+            <button type="button" class="btn btn-sm btn-success" (click)="registrar()" [disabled]="guardando">
+              <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+              {{ guardando ? 'Registrando...' : 'Confirmar y registrar cobranza' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4" *ngIf="!confirmando">
+          <a routerLink="/contabilidad/ventas-cxc/cobranzas" class="btn btn-outline-secondary">Cancelar</a>
+          <ng-container *appTieneRol="['ANALISTA_CXC']; requiereEscritura: true">
+            <button type="button" class="btn btn-primary" (click)="solicitarConfirmacion()" [disabled]="guardando">
+              Continuar y registrar
+            </button>
+          </ng-container>
+        </div>
+      </form>
+    </div>
+  </section>
+</section>

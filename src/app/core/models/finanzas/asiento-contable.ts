@@ -4,6 +4,7 @@
 
 export interface LineaAsientoContableDto {
   lineaAsientoId?: number;
+  asientoContableDetalleId?: number;
   cuentaContableId?: number;
   cuentaContableCodigo?: string;
   codigoCuenta?: string;
@@ -12,8 +13,9 @@ export interface LineaAsientoContableDto {
   centroCostoId?: number | null;
   debe: number;
   haber: number;
-  descripcion?: string;
-  glosa?: string;
+  referencia?: string | null;
+  descripcion?: string | null;
+  glosa?: string | null;
 }
 
 export interface AsientoContableConsultaDto {
