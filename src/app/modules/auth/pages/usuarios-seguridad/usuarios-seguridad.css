@@ -6,10 +6,21 @@
 .panel { background: var(--fondo02); border: 1px solid var(--borde); border-top: 3px solid var(--color-identidad01); border-radius: 12px; padding: 24px; box-shadow: 0 8px 28px rgba(31, 39, 82, .04); min-width: 0; }
 .panel-cabecera, .editor-cabecera, .acceso-rapido, .acciones { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .panel-cabecera p, .correo { color: var(--texto-secundario); margin: 5px 0 0; font-size: 13px; overflow-wrap: anywhere; }
-.tabla-contenedor { max-height: 410px; overflow: auto; margin-top: 18px; scrollbar-gutter: stable; }
+.barra-busqueda { margin-top: 14px; }
+.campo-busqueda { position: relative; display: flex; align-items: center; }
+.icono-busqueda { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--texto-secundario); pointer-events: none; }
+.input-busqueda { width: 100%; box-sizing: border-box; min-height: 38px; padding: 8px 38px 8px 36px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; font-size: 13px; color: var(--texto-primario); background: #fff; }
+.input-busqueda::placeholder { color: var(--texto-secundario); }
+.input-busqueda:focus { border-color: var(--color-identidad02); outline: 2px solid var(--color-identidad01); outline-offset: 1px; }
+.input-busqueda::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.btn-limpiar-busqueda { position: absolute; right: 6px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: #efedf9; color: var(--color-identidad02); display: grid; place-items: center; font-size: 16px; line-height: 1; }
+.btn-limpiar-busqueda:hover { background: #e2ddf7; }
+.tabla-contenedor { max-height: 410px; overflow: auto; margin-top: 12px; scrollbar-gutter: stable; }
 table { width: 100%; border-collapse: collapse; }
 thead th { position: sticky; top: 0; z-index: 1; background: var(--fondo02); }
 tbody tr { height: 82px; }
+tbody tr.fila-vacia { height: auto; }
+.busqueda-sin-resultados { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 8px; color: var(--texto-secundario); text-align: center; }
 th, td { text-align: left; padding: 13px 10px; border-bottom: 1px solid var(--borde); font-size: 13px; vertical-align: middle; }
 th { color: var(--texto-secundario); font-weight: 600; }
 td strong { display: block; }
