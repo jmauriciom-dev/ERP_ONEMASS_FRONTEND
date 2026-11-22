@@ -72,6 +72,40 @@ export class UsuariosSeguridad implements OnInit {
 
   readonly usuarios = signal<UsuarioErp[]>([]);
   readonly roles = signal<RolErp[]>([]);
+  readonly busquedaUsuario = signal('');
+  readonly filtroBusquedaActivo = computed(
+    () => this.normalizarTextoBusqueda(this.busquedaUsuario()).length > 0,
+  );
+  readonly usuariosFiltrados = computed<UsuarioErp[]>(() => {
+    const termino = this.normalizarTextoBusqueda(this.busquedaUsuario());
+    const lista = this.usuarios();
+    if (!termino) return lista;
+
+    const tokens = termino.split(/\s+/).filter(Boolean);
+    const rolesPorCodigo = new Map(this.roles().map(rol => [rol.codigo, rol.nombre]));
+
+    return lista.filter(usuario => {
+      const roles = usuario.roles ?? [];
+      const etiquetasAcceso = [
+        roles.includes(ROL_GENERAL_PRUEBAS) ? 'General de pruebas' : '',
+        !roles.length ? 'Sin rol' : '',
+      ];
+      const textoBuscable = this.normalizarTextoBusqueda(
+        [
+          usuario.nombre ?? '',
+          usuario.apellidos ?? '',
+          usuario.correo ?? '',
+          usuario.estado ?? '',
+          ...roles,
+          ...roles.map(codigo => rolesPorCodigo.get(codigo) ?? ''),
+          ...etiquetasAcceso,
+          this.indicadorTerritorial(usuario),
+        ].join(' '),
+      );
+
+      return tokens.every(token => textoBuscable.includes(token));
+    });
+  });
   readonly editando = signal<UsuarioErp | null>(null);
   readonly modalAbierto = signal<'nuevo' | 'editar' | 'sucursales' | 'estado' | null>(null);
   readonly usuarioEstado = signal<UsuarioErp | null>(null);
@@ -114,6 +148,14 @@ export class UsuariosSeguridad implements OnInit {
       next: datos => { this.usuarios.set(datos.usuarios); this.roles.set(datos.roles); },
       error: err => this.error.set(mensajeDeError(err, 'No se pudieron cargar los usuarios y roles.')),
     });
+  }
+
+  actualizarBusqueda(valor: string): void {
+    this.busquedaUsuario.set(valor);
+  }
+
+  limpiarBusqueda(): void {
+    this.busquedaUsuario.set('');
   }
 
   rolesDelGrupo(codigos: string[]): RolErp[] { return this.roles().filter(rol => codigos.includes(rol.codigo)); }
@@ -169,6 +211,7 @@ export class UsuariosSeguridad implements OnInit {
     this.auth.crearUsuario(this.nuevo).subscribe({
       next: usuario => {
         this.usuarios.update(lista => [...lista, usuario].sort((a, b) => a.correo.localeCompare(b.correo)));
+        this.busquedaUsuario.set('');
         this.nuevo = this.formularioVacio(); this.modalAbierto.set(null);
         this.mensaje.set('Usuario creado. Ya puede iniciar sesión con el correo y la contraseña asignados.');
         this.procesando.set(false);
@@ -744,6 +787,10 @@ export class UsuariosSeguridad implements OnInit {
 
   private aFechaIso(fechaInput: string): string {
     return fechaInput.includes('T') ? fechaInput : `${fechaInput}T00:00:00Z`;
+  }
+
+  private normalizarTextoBusqueda(valor: string): string {
+    return valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
 
   private formularioVacio(): CrearUsuarioErp {

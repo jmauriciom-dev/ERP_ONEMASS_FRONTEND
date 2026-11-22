@@ -10,8 +10,45 @@
 <div class="columnas">
   <section class="panel usuarios-panel">
     <div class="panel-cabecera">
-      <div><h3>Usuarios</h3><p>{{ usuarios().length }} cuentas registradas</p></div>
+      <div>
+        <h3>Usuarios</h3>
+        <p aria-live="polite">
+          @if (filtroBusquedaActivo()) {
+            Mostrando {{ usuariosFiltrados().length }} de {{ usuarios().length }} {{ usuarios().length === 1 ? 'cuenta' : 'cuentas' }}
+          } @else {
+            {{ usuarios().length }} cuentas registradas
+          }
+        </p>
+      </div>
       <button type="button" class="secundario" (click)="cargar()">Actualizar lista</button>
+    </div>
+    <div class="barra-busqueda">
+      <label class="sr-only" for="busqueda-usuarios">Buscar usuario</label>
+      <div class="campo-busqueda">
+        <svg class="icono-busqueda" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M14.5 14.5L18 18M16 9.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <input
+          id="busqueda-usuarios"
+          type="search"
+          class="input-busqueda"
+          autocomplete="off"
+          placeholder="Buscar por nombre, correo, rol o estado…"
+          aria-label="Buscar usuario por nombre, correo, rol o estado"
+          [value]="busquedaUsuario()"
+          (input)="actualizarBusqueda($any($event.target).value)"
+          (keydown.escape)="limpiarBusqueda()" />
+        @if (busquedaUsuario()) {
+          <button
+            type="button"
+            class="btn-limpiar-busqueda"
+            aria-label="Limpiar búsqueda"
+            title="Limpiar búsqueda"
+            (click)="limpiarBusqueda()">
+            ×
+          </button>
+        }
+      </div>
     </div>
     <div class="tabla-contenedor" tabindex="0" aria-label="Lista de usuarios; desplázate para ver más">
       <table>
@@ -24,7 +61,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (usuario of usuarios(); track usuario.usuarioId) {
+          @for (usuario of usuariosFiltrados(); track usuario.usuarioId) {
             <tr>
               <td><strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong><small>{{ usuario.correo }}</small></td>
               <td>
@@ -62,7 +99,22 @@
                 }
               </td>
             </tr>
-          } @empty { <tr><td colspan="4">No hay usuarios registrados.</td></tr> }
+          } @empty {
+            @if (filtroBusquedaActivo()) {
+              <tr class="fila-vacia">
+                <td colspan="4">
+                  <div class="busqueda-sin-resultados">
+                    <span>No se encontraron usuarios para "{{ busquedaUsuario().trim() }}".</span>
+                    <button type="button" class="secundario btn-limpiar-filtro" (click)="limpiarBusqueda()">
+                      Limpiar búsqueda
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @else {
+              <tr><td colspan="4">No hay usuarios registrados.</td></tr>
+            }
+          }
         </tbody>
       </table>
     </div>

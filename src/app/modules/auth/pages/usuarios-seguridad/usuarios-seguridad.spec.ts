@@ -206,9 +206,11 @@ describe('Administración de usuarios del ERP', () => {
   async function configurarConSucursales(opciones: {
     actual?: UsuarioErp;
     lista?: UsuarioErp[];
+    roles?: { codigo: string; nombre: string }[];
   } = {}) {
     const actual = opciones.actual ?? ADMIN_ACTUAL;
     const lista = opciones.lista ?? [actual, OPERADOR_TIENDA, AUDITOR_GLOBAL];
+    const roles = opciones.roles ?? [];
     const salir = vi.fn(() => of(null));
 
     await TestBed.configureTestingModule({
@@ -224,7 +226,7 @@ describe('Administración de usuarios del ERP', () => {
             tieneRol: (...permitidos: string[]) =>
               actual.roles.some(rol => permitidos.includes(rol)),
             usuarios: () => of(lista),
-            roles: () => of([]),
+            roles: () => of(roles),
             salir,
             cambiarEstadoUsuario: (id: number, activar: boolean) => of({
               ...lista.find(usuario => usuario.usuarioId === id)!,
@@ -689,6 +691,161 @@ describe('Administración de usuarios del ERP', () => {
     expect(modalTexto).toContain('No fue posible consultar las sucursales.');
     expect(modalTexto).not.toContain('No hay sucursales activas disponibles.');
     expect(el.querySelector('.estado-vacio')).toBeNull();
+    httpMock.verify();
+  });
+
+  it('muestra el campo de búsqueda y la lista completa inicialmente sin botón limpiar', async () => {
+    const { fixture, httpMock } = await configurarConSucursales();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const input = el.querySelector('#busqueda-usuarios') as HTMLInputElement | null;
+    expect(input).not.toBeNull();
+    expect(el.querySelector('.btn-limpiar-busqueda')).toBeNull();
+    expect(el.querySelector('.panel-cabecera p')?.textContent?.trim()).toBe('3 cuentas registradas');
+    expect(el.querySelectorAll('tbody tr').length).toBe(3);
+    httpMock.verify();
+  });
+
+  it('filtra usuarios por nombre y apellidos sin distinguir tildes, mayúsculas ni orden multipalabra', async () => {
+    const { fixture, httpMock } = await configurarConSucursales();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector('#busqueda-usuarios') as HTMLInputElement;
+
+    const escribir = (valor: string) => {
+      input.value = valor;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    escribir('lucía');
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.querySelector('tbody')?.textContent).toContain('Lucia Tienda');
+    expect(el.querySelector('.panel-cabecera p')?.textContent?.trim()).toBe('Mostrando 1 de 3 cuentas');
+
+    escribir('  tienda   LUCIA  ');
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.querySelector('tbody')?.textContent).toContain('usuario@tiendasmass.pe');
+    httpMock.verify();
+  });
+
+  it('filtra usuarios por correo, código o nombre de rol, estado y alcance territorial', async () => {
+    const inactivo: UsuarioErp = {
+      usuarioId: 4,
+      correo: 'inactivo@tiendasmass.pe',
+      nombre: 'Mario',
+      apellidos: 'Cesado',
+      estado: 'INACTIVO',
+      roles: ['VENDEDOR_CAJERO'],
+    };
+    const { fixture, httpMock } = await configurarConSucursales({
+      lista: [ADMIN_ACTUAL, OPERADOR_TIENDA, AUDITOR_GLOBAL, inactivo],
+      roles: [
+        { codigo: 'OPERADOR_TIENDA', nombre: 'Operador de tienda' },
+        { codigo: 'VENDEDOR_CAJERO', nombre: 'Vendedor / Cajero' },
+      ],
+    });
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector('#busqueda-usuarios') as HTMLInputElement;
+
+    const escribir = (valor: string) => {
+      input.value = valor;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    escribir('auditor@tiendasmass.pe');
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.querySelector('tbody')?.textContent).toContain('Carlos Auditor');
+
+    escribir('OPERADOR_TIENDA');
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.querySelector('tbody')?.textContent).toContain('Lucia Tienda');
+
+    escribir('Operador de tienda');
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.querySelector('tbody')?.textContent).toContain('Lucia Tienda');
+
+    escribir('INACTIVO');
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.querySelector('tbody')?.textContent).toContain('Mario Cesado');
+
+    escribir('Consulta global');
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.querySelector('tbody')?.textContent).toContain('Carlos Auditor');
+    httpMock.verify();
+  });
+
+  it('muestra mensaje sin resultados y permite restablecer desde el botón Limpiar búsqueda', async () => {
+    const { fixture, httpMock } = await configurarConSucursales();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector('#busqueda-usuarios') as HTMLInputElement;
+
+    input.value = 'usuario-inexistente-xyz';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.panel-cabecera p')?.textContent?.trim()).toBe('Mostrando 0 de 3 cuentas');
+    expect(el.querySelector('tbody')?.textContent).toContain(
+      'No se encontraron usuarios para "usuario-inexistente-xyz".',
+    );
+    expect(el.querySelector('tbody')?.textContent).not.toContain('No hay usuarios registrados.');
+
+    const btnLimpiarFiltro = el.querySelector('.btn-limpiar-filtro') as HTMLButtonElement;
+    btnLimpiarFiltro.click();
+    fixture.detectChanges();
+
+    expect(input.value).toBe('');
+    expect(el.querySelectorAll('tbody tr').length).toBe(3);
+    expect(el.querySelector('.panel-cabecera p')?.textContent?.trim()).toBe('3 cuentas registradas');
+    httpMock.verify();
+  });
+
+  it('limpia con botón × o Escape y conserva las acciones sobre el usuario filtrado', async () => {
+    const { fixture, httpMock, pagina } = await configurarConSucursales();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector('#busqueda-usuarios') as HTMLInputElement;
+
+    input.value = 'Lucia';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const btnLimpiar = el.querySelector('.btn-limpiar-busqueda') as HTMLButtonElement | null;
+    expect(btnLimpiar).not.toBeNull();
+
+    // Las acciones operan sobre el usuario filtrado correcto
+    const btnEditar = el.querySelector('tbody tr .fila-acciones button') as HTMLButtonElement;
+    btnEditar.click();
+    fixture.detectChanges();
+    expect(pagina.modalAbierto()).toBe('editar');
+    expect(pagina.editando()?.usuarioId).toBe(OPERADOR_TIENDA.usuarioId);
+    pagina.cerrarModal();
+    fixture.detectChanges();
+
+    const btnSucursales = el.querySelector('tbody tr .btn-sucursales') as HTMLButtonElement;
+    btnSucursales.click();
+    fixture.detectChanges();
+    expect(pagina.modalAbierto()).toBe('sucursales');
+    expect(pagina.usuarioSeleccionadoSucursales()?.usuarioId).toBe(OPERADOR_TIENDA.usuarioId);
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`).flush(crearDetalleUsuario());
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/catalogos/sucursales`).flush(CATALOGO_SUCURSALES);
+    pagina.cerrarModal();
+    fixture.detectChanges();
+
+    // Limpiar con botón ×
+    (el.querySelector('.btn-limpiar-busqueda') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(3);
+
+    // Filtrar nuevamente y limpiar con Escape
+    input.value = 'Carlos';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(3);
+    expect(el.querySelector('.btn-limpiar-busqueda')).toBeNull();
     httpMock.verify();
   });
 });
