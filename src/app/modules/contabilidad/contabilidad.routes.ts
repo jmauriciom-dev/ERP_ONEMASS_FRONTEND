@@ -1,5 +1,8 @@
 import { Routes } from '@angular/router';
-import { MATRIZ_ACCESO_FASE4A } from '../../core/config/acceso.config';
+import {
+  MATRIZ_ACCESO_FASE4A,
+  MATRIZ_ACCESO_FASE4B,
+} from '../../core/config/acceso.config';
 import { roleGuard } from '../../core/guards/role.guard';
 
 const cargarPantallaBase = () =>
@@ -512,10 +515,19 @@ export const CONTABILIDAD_ROUTES: Routes = [
   {
     path: 'contable/asientos',
     canActivate: [roleGuard],
-    data: { roles: ['CONTADOR', 'CONTADOR_GENERAL', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'] },
+    data: { roles: MATRIZ_ACCESO_FASE4B.ASIENTOS_LECTURA },
     loadComponent: () =>
-      import('./pages/asientos-contables/asientos-contables').then(
-        m => m.AsientosContables,
+      import('./pages/fase4/asientos-manuales/asientos-bandeja/asientos-bandeja').then(
+        m => m.AsientosBandeja,
+      ),
+  },
+  {
+    path: 'contable/asientos/:id',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE4B.ASIENTOS_LECTURA },
+    loadComponent: () =>
+      import('./pages/fase4/asientos-manuales/asientos-bandeja/asientos-bandeja').then(
+        m => m.AsientosBandeja,
       ),
   },
   {

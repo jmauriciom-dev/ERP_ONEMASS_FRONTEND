@@ -598,7 +598,7 @@ export const MENU: AppMenu[] = [
           nombre: 'Asientos contables',
           ruta: '/contabilidad/contable/asientos',
           proceso: 'PA.03.03',
-          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
         },
         {
           nombre: 'Operaciones contables de ventas',

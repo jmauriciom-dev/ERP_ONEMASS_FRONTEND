@@ -1,0 +1,155 @@
+<div class="border rounded-3 bg-white">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-bottom bg-light rounded-top-3">
+    <div>
+      <span class="fw-semibold small">Líneas del asiento</span>
+      <span class="text-muted small ms-2">(Mínimo 2 líneas; cada línea con Debe o Haber, no ambos)</span>
+    </div>
+    <button
+      type="button"
+      class="btn btn-outline-primary btn-sm"
+      [disabled]="bloqueado"
+      (click)="agregarLinea()"
+    >
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+      Agregar línea
+    </button>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th style="width: 34px">#</th>
+          <th style="min-width: 240px">Cuenta contable *</th>
+          <th style="min-width: 190px">Centro de costo</th>
+          <th class="text-end" style="width: 135px">Debe</th>
+          <th class="text-end" style="width: 135px">Haber</th>
+          <th style="min-width: 150px">Referencia</th>
+          <th class="text-center" style="width: 72px">Quitar</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let linea of lineas; let i = index">
+          <td class="text-muted small fw-semibold">{{ i + 1 }}</td>
+
+          <td>
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="linea.cuentaContableId"
+              (ngModelChange)="onCambioCuenta(i, $event)"
+              [ngModelOptions]="{ standalone: true }"
+              [disabled]="bloqueado"
+              [attr.aria-label]="'Cuenta contable línea ' + (i + 1)"
+            >
+              <option [ngValue]="null">Selecciona una cuenta...</option>
+              <option *ngFor="let cuenta of cuentasDisponibles" [ngValue]="cuenta.cuentaContableId">
+                {{ cuenta.codigo }} — {{ cuenta.nombre }}{{ cuenta.requiereCentroCosto ? ' (CC oblig.)' : '' }}
+              </option>
+            </select>
+          </td>
+
+          <td>
+            <select
+              class="form-select form-select-sm"
+              [class.is-invalid]="requiereCentroCostoLinea(linea) && !linea.centroCostoId"
+              [ngModel]="linea.centroCostoId"
+              (ngModelChange)="onCambioCentroCosto(i, $event)"
+              [ngModelOptions]="{ standalone: true }"
+              [disabled]="bloqueado"
+              [attr.aria-label]="'Centro de costo línea ' + (i + 1)"
+            >
+              <option [ngValue]="null">
+                {{ requiereCentroCostoLinea(linea) ? 'Obligatorio — selecciona...' : 'Sin centro de costo' }}
+              </option>
+              <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">
+                {{ cc.codigo }} — {{ cc.nombre }}
+              </option>
+            </select>
+            <div
+              *ngIf="requiereCentroCostoLinea(linea) && !linea.centroCostoId"
+              class="text-danger small mt-1"
+            >
+              Requerido por la cuenta
+            </div>
+          </td>
+
+          <td>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              class="form-control form-control-sm text-end"
+              [class.is-invalid]="tieneAmbosMontos(linea)"
+              [ngModel]="linea.debe"
+              (ngModelChange)="onCambioMonto(i, 'debe', $event)"
+              [ngModelOptions]="{ standalone: true }"
+              [disabled]="bloqueado"
+              [attr.aria-label]="'Debe línea ' + (i + 1)"
+            />
+          </td>
+
+          <td>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              class="form-control form-control-sm text-end"
+              [class.is-invalid]="tieneAmbosMontos(linea)"
+              [ngModel]="linea.haber"
+              (ngModelChange)="onCambioMonto(i, 'haber', $event)"
+              [ngModelOptions]="{ standalone: true }"
+              [disabled]="bloqueado"
+              [attr.aria-label]="'Haber línea ' + (i + 1)"
+            />
+            <div *ngIf="tieneAmbosMontos(linea)" class="text-danger small mt-1">
+              Solo Debe o Haber
+            </div>
+          </td>
+
+          <td>
+            <input
+              type="text"
+              maxlength="200"
+              class="form-control form-control-sm"
+              [ngModel]="linea.referencia"
+              (ngModelChange)="onCambioReferencia(i, $event)"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Opcional"
+              [disabled]="bloqueado"
+              [attr.aria-label]="'Referencia línea ' + (i + 1)"
+            />
+          </td>
+
+          <td class="text-center">
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm"
+              [disabled]="bloqueado || lineas.length <= 2"
+              [title]="lineas.length <= 2 ? 'El asiento requiere mínimo 2 líneas' : 'Eliminar línea'"
+              (click)="eliminarLinea(i)"
+              [attr.aria-label]="'Eliminar línea ' + (i + 1)"
+            >
+              <i class="bi bi-trash" aria-hidden="true"></i>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+      <tfoot class="table-light">
+        <tr class="fw-bold">
+          <td colspan="3" class="text-end">
+            Totales
+            <span
+              class="badge ms-2"
+              [ngClass]="estaCuadrado ? 'bg-success text-white' : 'bg-warning text-dark'"
+            >
+              {{ estaCuadrado ? 'Asiento cuadrado' : 'Diferencia: ' + (diferencia | formatoMoneda: monedaCodigo) }}
+            </span>
+          </td>
+          <td class="text-end text-nowrap">{{ totalDebe | formatoMoneda: monedaCodigo }}</td>
+          <td class="text-end text-nowrap">{{ totalHaber | formatoMoneda: monedaCodigo }}</td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>

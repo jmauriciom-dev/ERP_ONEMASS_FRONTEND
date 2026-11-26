@@ -1,0 +1,189 @@
+<section class="card border-primary border-opacity-50 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <h2 class="h5 fw-bold mb-0">
+        <i class="bi bi-journal-plus me-2 text-primary" aria-hidden="true"></i>
+        {{ esEdicion ? 'Editar asiento ' + asientoEditar?.numeroAsiento : 'Nuevo asiento manual / ajuste contable' }}
+      </h2>
+      <p class="text-muted small mb-0 mt-1">
+        Se registra en estado <strong>Propuesto</strong> con validación previa de período abierto, centros de costo y partida doble.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      [disabled]="procesando"
+      (click)="cancelar.emit()"
+    >
+      <i class="bi bi-x-lg me-1" aria-hidden="true"></i>
+      Cerrar formulario
+    </button>
+  </div>
+
+  <div class="card-body">
+    <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+      <div>
+        <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+        {{ mensajeError }}
+      </div>
+      <button
+        *ngIf="requiereRecarga && esEdicion"
+        type="button"
+        class="btn btn-sm btn-outline-danger fw-semibold"
+        [disabled]="procesando"
+        (click)="recargarCambiosServidor()"
+      >
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Recargar datos
+      </button>
+    </div>
+
+    <div *ngIf="erroresValidacion.length > 0" class="alert alert-warning" role="alert">
+      <div class="fw-semibold mb-1">
+        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+        Corrige los siguientes puntos antes de guardar:
+      </div>
+      <ul class="mb-0 small">
+        <li *ngFor="let err of erroresValidacion">{{ err }}</li>
+      </ul>
+    </div>
+
+    <form (ngSubmit)="enviarFormulario()" novalidate>
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-md-4 col-lg-3">
+          <label for="tipoOperacionInput" class="form-label small fw-semibold">Tipo de operación *</label>
+          <select
+            id="tipoOperacionInput"
+            class="form-select form-select-sm"
+            [(ngModel)]="tipoOperacionCodigo"
+            name="tipoOperacionCodigo"
+            [disabled]="procesando"
+          >
+            <option *ngFor="let tipo of tiposOperacion" [ngValue]="tipo.codigo">
+              {{ tipo.etiqueta }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-4 col-lg-3">
+          <label for="fechaContableInput" class="form-label small fw-semibold">Fecha contable *</label>
+          <input
+            id="fechaContableInput"
+            type="date"
+            class="form-control form-control-sm"
+            [(ngModel)]="fechaContable"
+            name="fechaContable"
+            [disabled]="procesando"
+            required
+          />
+          <div class="mt-1 small" *ngIf="periodos.length > 0">
+            <span
+              *ngIf="periodoParaFecha"
+              class="badge"
+              [ngClass]="periodoFechaAbierto ? 'bg-success text-white' : 'bg-danger text-white'"
+            >
+              Período {{ periodoParaFecha.mes | number: '2.0-0' }}/{{ periodoParaFecha.anio }}:
+              {{ periodoParaFecha.estado }}
+            </span>
+            <span *ngIf="!periodoParaFecha" class="badge bg-danger text-white">
+              Sin período contable configurado para esta fecha
+            </span>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <label for="monedaAsientoInput" class="form-label small fw-semibold">Moneda *</label>
+          <select
+            id="monedaAsientoInput"
+            class="form-select form-select-sm"
+            [(ngModel)]="monedaCodigo"
+            (ngModelChange)="onCambioMoneda()"
+            name="monedaCodigo"
+            [disabled]="procesando"
+          >
+            <option *ngFor="let m of monedas" [value]="m">{{ m }}</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <label for="tipoCambioAsientoInput" class="form-label small fw-semibold">
+            Tipo de cambio{{ monedaCodigo !== 'PEN' ? ' *' : '' }}
+          </label>
+          <input
+            id="tipoCambioAsientoInput"
+            type="number"
+            min="0.0001"
+            step="0.0001"
+            class="form-control form-control-sm text-end"
+            [(ngModel)]="tipoCambio"
+            name="tipoCambio"
+            [disabled]="procesando || monedaCodigo === 'PEN'"
+          />
+        </div>
+
+        <div class="col-12 col-md-4 col-lg-2">
+          <label for="sucursalAsientoInput" class="form-label small fw-semibold">
+            Sucursal{{ !tieneAlcanceGlobal ? ' *' : '' }}
+          </label>
+          <select
+            id="sucursalAsientoInput"
+            class="form-select form-select-sm"
+            [(ngModel)]="sucursalId"
+            name="sucursalId"
+            [disabled]="procesando"
+          >
+            <option *ngIf="tieneAlcanceGlobal" [ngValue]="null">Corporativo (Global)</option>
+            <option *ngFor="let s of sucursales" [ngValue]="s.id">
+              {{ s.codigo }} — {{ s.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12">
+          <label for="glosaAsientoInput" class="form-label small fw-semibold">Glosa *</label>
+          <input
+            id="glosaAsientoInput"
+            type="text"
+            maxlength="500"
+            class="form-control form-control-sm"
+            [(ngModel)]="glosa"
+            name="glosa"
+            placeholder="Describe el motivo contable del asiento o ajuste"
+            [disabled]="procesando"
+            required
+          />
+        </div>
+      </div>
+
+      <app-asiento-lineas-editor
+        [(lineas)]="lineas"
+        [cuentas]="cuentas"
+        [centrosCosto]="centrosCosto"
+        [monedaCodigo]="monedaCodigo"
+        [bloqueado]="procesando"
+      ></app-asiento-lineas-editor>
+
+      <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="procesando"
+          (click)="cancelar.emit()"
+        >
+          Cancelar
+        </button>
+
+        <button
+          type="submit"
+          class="btn btn-primary btn-sm"
+          [disabled]="procesando"
+        >
+          <span *ngIf="procesando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+          <i *ngIf="!procesando" class="bi bi-save me-1" aria-hidden="true"></i>
+          {{ esEdicion ? 'Guardar cambios (Propuesto)' : 'Guardar asiento (Propuesto)' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</section>

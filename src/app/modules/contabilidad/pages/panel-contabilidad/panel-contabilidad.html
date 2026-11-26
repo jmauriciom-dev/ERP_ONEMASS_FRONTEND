@@ -507,7 +507,7 @@
         <!-- Registro contable -->
         <div
           class="col-12 col-xl-6"
-          *appTieneRol="['CONTADOR', 'GESTOR_MAESTROS', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA']"
+          *appTieneRol="['CONTADOR', 'CONTADOR_GENERAL', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA']"
         >
           <article class="modulo-financiero">
             <div class="modulo-financiero__contenido">
@@ -539,6 +539,7 @@
                   </a>
 
                   <a
+                    *appTieneRol="rolesAsientosLectura"
                     routerLink="/contabilidad/contable/asientos"
                   >
                     <i class="bi bi-book"></i>
@@ -549,6 +550,7 @@
 
               <a
                 class="modulo-financiero__abrir"
+                *appTieneRol="rolesAsientosLectura"
                 routerLink="/contabilidad/contable/asientos"
                 aria-label="Abrir registro contable"
               >

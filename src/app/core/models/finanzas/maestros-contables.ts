@@ -12,6 +12,12 @@ export interface CuentaContableDto {
   naturalezaCodigo: NaturalezaCuentaContable;
   permiteMovimiento: boolean;
   habilitado: boolean;
+  requiereTercero?: boolean;
+  requiereCentroCosto?: boolean;
+  requiereSucursal?: boolean;
+  requiereDocumento?: boolean;
+  monedaPermitida?: string | null;
+  estado?: string;
   rowVersion: string;
 }
 

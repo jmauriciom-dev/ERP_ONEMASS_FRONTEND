@@ -1,0 +1,242 @@
+<section class="card border-0 shadow-sm mb-4" *ngIf="asiento || cargando">
+  <div *ngIf="cargando" class="card-body text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-muted small mt-2 mb-0">Cargando detalle del asiento contable...</p>
+  </div>
+
+  <ng-container *ngIf="asiento && !cargando">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <span class="text-muted small d-block">Detalle de asiento contable</span>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+          <h2 class="h5 fw-bold mb-0">{{ asiento.numeroAsiento }}</h2>
+          <span class="badge" [ngClass]="badgeEstado(asiento.estado)">{{ asiento.estado }}</span>
+          <span class="badge bg-light text-dark border">
+            {{ etiquetaTipo(asiento.tipoOperacionCodigo) }}
+          </span>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button
+          *ngIf="puedeEditar"
+          type="button"
+          class="btn btn-outline-primary btn-sm"
+          [disabled]="procesandoContabilizacion"
+          (click)="editar.emit(asiento)"
+        >
+          <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
+          Editar
+        </button>
+
+        <button
+          *ngIf="puedeContabilizar"
+          type="button"
+          class="btn btn-success btn-sm"
+          [disabled]="procesandoContabilizacion"
+          (click)="solicitarConfirmacionContabilizar()"
+        >
+          <span *ngIf="procesandoContabilizacion" class="spinner-border spinner-border-sm me-1" role="status"></span>
+          <i *ngIf="!procesandoContabilizacion" class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+          Contabilizar
+        </button>
+
+        <button
+          *ngIf="puedeReversar"
+          type="button"
+          class="btn btn-outline-danger btn-sm"
+          [disabled]="procesandoContabilizacion"
+          (click)="reversar.emit(asiento)"
+        >
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+          Reversar
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          (click)="cerrar.emit()"
+        >
+          Cerrar detalle
+        </button>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <!-- Confirmación previa antes de contabilizar -->
+      <div
+        *ngIf="mostrarConfirmacionContabilizar"
+        class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"
+        role="alert"
+      >
+        <div>
+          <strong>Confirmar contabilización:</strong>
+          ¿Deseas contabilizar el asiento <strong>{{ asiento.numeroAsiento }}</strong> por
+          <strong>{{ asiento.totalDebe | formatoMoneda: (asiento.monedaCodigo || 'PEN') }}</strong>?
+          Una vez contabilizado no podrá editarse.
+        </div>
+        <div class="d-flex gap-2">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [disabled]="procesandoContabilizacion"
+            (click)="mostrarConfirmacionContabilizar = false"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-success btn-sm"
+            [disabled]="procesandoContabilizacion"
+            (click)="confirmarContabilizacion()"
+          >
+            <i class="bi bi-check2-all me-1" aria-hidden="true"></i>
+            Sí, contabilizar
+          </button>
+        </div>
+      </div>
+
+      <!-- Exclusividad CIERRE_EJERCICIO -->
+      <div *ngIf="bloqueadoCierreEjercicioPorRol" class="alert alert-info py-2 small mb-3" role="status">
+        <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>
+        Los asientos de <strong>CIERRE_EJERCICIO</strong> solo pueden ser contabilizados por el rol <strong>CONTADOR_GENERAL</strong>.
+      </div>
+
+      <!-- Resultado visible de la reversión recién ejecutada -->
+      <div
+        *ngIf="resultadoReversion"
+        class="alert py-2 small mb-3"
+        [ngClass]="resultadoReversion.tipoResultado === 'EXISTENTE' ? 'alert-info' : 'alert-success'"
+        role="status"
+      >
+        <div class="fw-semibold mb-1">
+          <i class="bi bi-arrow-left-right me-2" aria-hidden="true"></i>
+          Proceso de reversión ({{ resultadoReversion.tipoResultado }}): {{ resultadoReversion.mensaje }}
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <span>
+            Asiento original:
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 align-baseline fw-semibold"
+              (click)="abrirAsientoRelacionado.emit(resultadoReversion.asientoOriginalId)"
+            >
+              {{ resultadoReversion.numeroAsientoOriginal }}
+            </button>
+          </span>
+          <span>
+            Asiento de reversión generado:
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 align-baseline fw-semibold"
+              (click)="abrirAsientoRelacionado.emit(resultadoReversion.asientoReversion.asientoContableId)"
+            >
+              {{ resultadoReversion.asientoReversion.numeroAsiento }}
+            </button>
+          </span>
+        </div>
+      </div>
+
+      <!-- Metadatos principales -->
+      <div class="row g-3 mb-4 small">
+        <div class="col-6 col-md-3">
+          <span class="text-muted d-block">Fecha contable</span>
+          <strong>{{ formatearFecha(asiento.fechaContable) }}</strong>
+        </div>
+        <div class="col-6 col-md-3">
+          <span class="text-muted d-block">Sucursal</span>
+          <strong>{{ asiento.sucursalNombre || nombreSucursal(asiento.sucursalId) }}</strong>
+        </div>
+        <div class="col-6 col-md-3">
+          <span class="text-muted d-block">Moneda y tipo de cambio</span>
+          <strong>{{ asiento.monedaCodigo || 'PEN' }} (TC: {{ (asiento.tipoCambio ?? 1) | number: '1.2-6' }})</strong>
+        </div>
+        <div class="col-6 col-md-3">
+          <span class="text-muted d-block">Creador</span>
+          <strong>{{ asiento.creador || 'Sistema' }}</strong>
+        </div>
+
+        <div class="col-12">
+          <span class="text-muted d-block">Glosa</span>
+          <div class="fw-semibold">{{ asiento.glosa }}</div>
+        </div>
+
+        <div class="col-12 d-flex flex-wrap gap-3" *ngIf="asiento.asientoReversadoId || asiento.asientoReversionId">
+          <div *ngIf="asiento.asientoReversadoId" class="border rounded-2 px-3 py-2 bg-light">
+            <span class="text-muted me-1">Reversa al asiento original:</span>
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 align-baseline fw-semibold"
+              (click)="abrirAsientoRelacionado.emit(asiento.asientoReversadoId!)"
+            >
+              {{ asiento.numeroAsientoReversado || '#' + asiento.asientoReversadoId }}
+            </button>
+          </div>
+
+          <div *ngIf="asiento.asientoReversionId" class="border rounded-2 px-3 py-2 bg-light">
+            <span class="text-muted me-1">Asiento de reversión asociado:</span>
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 align-baseline fw-semibold"
+              (click)="abrirAsientoRelacionado.emit(asiento.asientoReversionId!)"
+            >
+              {{ asiento.numeroAsientoReversion || '#' + asiento.asientoReversionId }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Líneas -->
+      <div class="table-responsive border rounded-2">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Cuenta</th>
+              <th>Naturaleza</th>
+              <th>Centro de costo</th>
+              <th>Referencia</th>
+              <th class="text-end">Debe</th>
+              <th class="text-end">Haber</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let linea of lineas">
+              <td>
+                <div class="fw-semibold">{{ linea.codigoCuenta || linea.cuentaContableCodigo || '—' }}</div>
+                <div class="small text-muted">{{ linea.nombreCuenta || linea.cuentaContableNombre || '—' }}</div>
+              </td>
+              <td>
+                <span class="badge bg-light text-dark border">{{ linea.naturalezaCodigo || '—' }}</span>
+              </td>
+              <td>
+                <span *ngIf="linea.codigoCentroCosto || linea.nombreCentroCosto">
+                  {{ linea.codigoCentroCosto }} — {{ linea.nombreCentroCosto }}
+                </span>
+                <span *ngIf="!linea.codigoCentroCosto && !linea.nombreCentroCosto" class="text-muted">
+                  {{ linea.centroCostoId ? 'CC #' + linea.centroCostoId : '—' }}
+                </span>
+              </td>
+              <td class="small">{{ linea.referencia || '—' }}</td>
+              <td class="text-end fw-semibold text-nowrap">
+                {{ linea.debe | formatoMoneda: (asiento.monedaCodigo || 'PEN') }}
+              </td>
+              <td class="text-end fw-semibold text-nowrap">
+                {{ linea.haber | formatoMoneda: (asiento.monedaCodigo || 'PEN') }}
+              </td>
+            </tr>
+            <tr *ngIf="lineas.length === 0">
+              <td colspan="6" class="text-center text-muted py-4">Sin líneas registradas.</td>
+            </tr>
+          </tbody>
+          <tfoot class="table-light">
+            <tr class="fw-bold">
+              <td colspan="4" class="text-end">Totales del asiento:</td>
+              <td class="text-end text-nowrap">{{ asiento.totalDebe | formatoMoneda: (asiento.monedaCodigo || 'PEN') }}</td>
+              <td class="text-end text-nowrap">{{ asiento.totalHaber | formatoMoneda: (asiento.monedaCodigo || 'PEN') }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</section>

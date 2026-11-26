@@ -1,0 +1,447 @@
+<section class="asientos-shell w-100">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Contabilidad / Asientos manuales y ajustes</p>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 fw-bold mb-0">Asientos Contables</h1>
+        <span *ngIf="!puedeEscribir" class="badge bg-secondary text-white">Solo lectura</span>
+      </div>
+      <p class="text-muted mb-0 mt-1">
+        Bandeja paginada de asientos automáticos, manuales y ajustes, con contabilización y reversión controlada.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button
+        *appTieneRol="rolesEscritura; requiereEscritura: true"
+        type="button"
+        class="btn btn-primary btn-sm"
+        [disabled]="guardandoFormulario"
+        (click)="abrirNuevoFormulario()"
+      >
+        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+        Nuevo asiento manual
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        [disabled]="cargandoListado"
+        (click)="consultarListado(paginaActual)"
+      >
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="!puedeEscribir" class="alert alert-info py-2 small mb-4" role="status">
+    <i class="bi bi-eye me-2" aria-hidden="true"></i>
+    Tienes acceso de solo lectura (Auditoría / Gerencia). Puedes consultar filtros, detalles y trazabilidad de reversiones.
+  </div>
+
+  <div
+    *ngIf="mensajeErrorGlobal"
+    class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"
+    role="alert"
+  >
+    <div>
+      <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+      {{ mensajeErrorGlobal }}
+    </div>
+    <button
+      *ngIf="requiereRecargaGlobal"
+      type="button"
+      class="btn btn-sm btn-outline-danger fw-semibold"
+      (click)="recargarTrasConcurrenciaGlobal()"
+    >
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+      Recargar datos
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExitoGlobal" class="alert alert-success mb-4" role="status">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExitoGlobal }}
+  </div>
+
+  <!-- Formulario reutilizable de creación y edición -->
+  <app-asiento-manual-form
+    *ngIf="mostrarFormulario && puedeEscribir"
+    [asientoEditar]="asientoEnEdicion"
+    [cuentas]="cuentas"
+    [centrosCosto]="centrosCosto"
+    [periodos]="periodos"
+    [sucursales]="sucursales"
+    [sucursalPredeterminadaId]="sucursalActivaId"
+    [tieneAlcanceGlobal]="tieneAlcanceGlobal"
+    [procesando]="guardandoFormulario"
+    [mensajeError]="mensajeErrorFormulario"
+    [requiereRecarga]="requiereRecargaFormulario"
+    (guardar)="guardarFormulario($event)"
+    (recargar)="recargarFormularioDesdeServidor($event)"
+    (cancelar)="cerrarFormulario()"
+  ></app-asiento-manual-form>
+
+  <!-- Panel de detalle del asiento -->
+  <app-asiento-detalle-panel
+    [asiento]="asientoSeleccionado"
+    [cargando]="cargandoDetalle"
+    [rolesUsuario]="rolesUsuario"
+    [sucursales]="sucursales"
+    [procesandoContabilizacion]="procesandoContabilizacion"
+    [resultadoReversion]="resultadoReversion"
+    (cerrar)="cerrarDetalle()"
+    (editar)="abrirEditar($event)"
+    (contabilizar)="contabilizarAsiento($event)"
+    (reversar)="abrirModalReversion($event)"
+    (abrirAsientoRelacionado)="abrirDetalle($event)"
+  ></app-asiento-detalle-panel>
+
+  <!-- Filtros reales contra el Backend -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="filtroEjercicio" class="form-label small fw-semibold">Ejercicio</label>
+          <input
+            id="filtroEjercicio"
+            type="number"
+            min="2000"
+            max="2100"
+            class="form-control form-control-sm"
+            [(ngModel)]="filtroEjercicio"
+            name="filtroEjercicio"
+            placeholder="2026"
+          />
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="filtroPeriodo" class="form-label small fw-semibold">Período (YYYY-MM)</label>
+          <input
+            id="filtroPeriodo"
+            type="month"
+            class="form-control form-control-sm"
+            [(ngModel)]="filtroPeriodo"
+            name="filtroPeriodo"
+          />
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="filtroFechaDesde" class="form-label small fw-semibold">Desde</label>
+          <input
+            id="filtroFechaDesde"
+            type="date"
+            class="form-control form-control-sm"
+            [(ngModel)]="filtroFechaDesde"
+            name="filtroFechaDesde"
+          />
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="filtroFechaHasta" class="form-label small fw-semibold">Hasta</label>
+          <input
+            id="filtroFechaHasta"
+            type="date"
+            class="form-control form-control-sm"
+            [(ngModel)]="filtroFechaHasta"
+            name="filtroFechaHasta"
+          />
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="filtroEstado" class="form-label small fw-semibold">Estado</label>
+          <select
+            id="filtroEstado"
+            class="form-select form-select-sm"
+            [(ngModel)]="filtroEstado"
+            name="filtroEstado"
+          >
+            <option value="">Todos</option>
+            <option *ngFor="let est of estadosFiltro" [value]="est">{{ est }}</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="filtroTipoOperacion" class="form-label small fw-semibold">Tipo operación</label>
+          <select
+            id="filtroTipoOperacion"
+            class="form-select form-select-sm"
+            [(ngModel)]="filtroTipoOperacion"
+            name="filtroTipoOperacion"
+          >
+            <option value="">Todos</option>
+            <option *ngFor="let tipo of tiposOperacionFiltro" [value]="tipo.codigo">
+              {{ tipo.etiqueta }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label for="filtroNumeroAsiento" class="form-label small fw-semibold">Número de asiento</label>
+          <input
+            id="filtroNumeroAsiento"
+            type="text"
+            class="form-control form-control-sm"
+            [(ngModel)]="filtroNumeroAsiento"
+            name="filtroNumeroAsiento"
+            placeholder="Ej. MAN-2026-"
+            (keyup.enter)="consultarListado(1)"
+          />
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label for="filtroSucursal" class="form-label small fw-semibold">Sucursal</label>
+          <select
+            id="filtroSucursal"
+            class="form-select form-select-sm"
+            [(ngModel)]="filtroSucursalId"
+            name="filtroSucursalId"
+          >
+            <option [ngValue]="null">Todas las autorizadas</option>
+            <option *ngFor="let s of sucursales" [ngValue]="s.id">
+              {{ s.codigo }} — {{ s.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="filtroTamanoPagina" class="form-label small fw-semibold">Por página</label>
+          <select
+            id="filtroTamanoPagina"
+            class="form-select form-select-sm"
+            [(ngModel)]="tamanoPagina"
+            (ngModelChange)="consultarListado(1)"
+            name="tamanoPagina"
+          >
+            <option *ngFor="let tam of tamanosPagina" [ngValue]="tam">{{ tam }} filas</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-8 col-lg-4 d-flex flex-wrap gap-2 justify-content-lg-end">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            [disabled]="cargandoListado"
+            (click)="consultarListado(1)"
+          >
+            <i class="bi bi-search me-1" aria-hidden="true"></i>
+            Filtrar
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [disabled]="cargandoListado"
+            (click)="limpiarFiltros()"
+          >
+            Limpiar filtros
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resumen de totales de consulta -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Registros encontrados</span>
+          <strong class="fs-5">{{ totalRegistros }}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Página actual</span>
+          <strong class="fs-5">{{ paginaActual }} / {{ totalPaginas }}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Total Debe consulta</span>
+          <strong class="fs-5 text-primary">{{ totalDebeConsulta | formatoMoneda: 'PEN' }}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <span class="text-muted small d-block">Total Haber consulta</span>
+          <strong class="fs-5 text-success">{{ totalHaberConsulta | formatoMoneda: 'PEN' }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de asientos -->
+  <section class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+      <div *ngIf="cargandoListado" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted small mt-2 mb-0">Consultando asientos contables...</p>
+      </div>
+
+      <div *ngIf="!cargandoListado" class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Número</th>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Glosa</th>
+              <th>Sucursal</th>
+              <th>Moneda</th>
+              <th class="text-end">Debe</th>
+              <th class="text-end">Haber</th>
+              <th>Estado</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let item of items"
+              [class.table-active]="asientoSeleccionado?.asientoContableId === item.asientoContableId"
+            >
+              <td class="fw-semibold">
+                <span class="text-nowrap d-inline-block">{{ item.numeroAsiento }}</span>
+                <span *ngIf="item.asientoReversadoId" class="d-block small text-muted fw-normal">
+                  Rev. de {{ item.numeroAsientoReversado || '#' + item.asientoReversadoId }}
+                </span>
+                <span *ngIf="item.asientoReversionId" class="d-block small text-danger fw-normal">
+                  Reversado por {{ item.numeroAsientoReversion || '#' + item.asientoReversionId }}
+                </span>
+              </td>
+              <td class="text-nowrap small">{{ formatearFecha(item.fechaContable) }}</td>
+              <td class="small">{{ etiquetaTipo(item.tipoOperacionCodigo) }}</td>
+              <td class="small" style="min-width: 150px">{{ item.glosa }}</td>
+              <td class="small">{{ nombreSucursal(item.sucursalId, item.sucursalNombre) }}</td>
+              <td class="text-nowrap small">{{ item.monedaCodigo || 'PEN' }}</td>
+              <td class="text-end text-nowrap fw-semibold small">
+                {{ item.totalDebe | formatoMoneda: (item.monedaCodigo || 'PEN') }}
+              </td>
+              <td class="text-end text-nowrap fw-semibold small">
+                {{ item.totalHaber | formatoMoneda: (item.monedaCodigo || 'PEN') }}
+              </td>
+              <td>
+                <span class="badge" [ngClass]="badgeEstado(item.estado)">{{ item.estado }}</span>
+              </td>
+              <td class="text-end text-nowrap">
+                <div class="d-inline-flex gap-1">
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary btn-sm"
+                    title="Ver detalle"
+                    (click)="abrirDetalle(item.asientoContableId)"
+                  >
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    <span class="visually-hidden">Ver detalle</span>
+                  </button>
+
+                  <button
+                    *ngIf="puedeEditarFila(item)"
+                    type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    title="Editar asiento"
+                    (click)="abrirEditar(item)"
+                  >
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                    <span class="visually-hidden">Editar</span>
+                  </button>
+
+                  <button
+                    *ngIf="puedeContabilizarFila(item)"
+                    type="button"
+                    class="btn btn-outline-success btn-sm"
+                    title="Ir al detalle para contabilizar"
+                    (click)="abrirDetalleDesdeTablaConContabilizar(item)"
+                  >
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                    <span class="visually-hidden">Contabilizar</span>
+                  </button>
+
+                  <button
+                    *ngIf="puedeReversarFila(item)"
+                    type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    title="Reversar asiento"
+                    (click)="abrirModalReversion(item)"
+                  >
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                    <span class="visually-hidden">Reversar</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+
+            <tr *ngIf="items.length === 0">
+              <td colspan="10" class="text-center text-muted py-5">
+                No se encontraron asientos contables con los filtros actuales.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Paginación real Backend -->
+    <div
+      *ngIf="totalPaginas >= 1"
+      class="card-footer bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+    >
+      <span class="text-muted small">
+        Mostrando {{ items.length }} de {{ totalRegistros }} registros (página {{ paginaActual }} de {{ totalPaginas }})
+      </span>
+
+      <div class="btn-group btn-group-sm" role="group" aria-label="Paginación de asientos contables">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          [disabled]="cargandoListado || paginaActual <= 1"
+          (click)="consultarListado(1)"
+        >
+          Primera
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          [disabled]="cargandoListado || paginaActual <= 1"
+          (click)="consultarListado(paginaActual - 1)"
+        >
+          Anterior
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          [disabled]="cargandoListado || paginaActual >= totalPaginas"
+          (click)="consultarListado(paginaActual + 1)"
+        >
+          Siguiente
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          [disabled]="cargandoListado || paginaActual >= totalPaginas"
+          (click)="consultarListado(totalPaginas)"
+        >
+          Última
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Diálogo modal de reversión -->
+  <app-asiento-reversion-dialog
+    [asiento]="asientoParaReversar"
+    [periodos]="periodos"
+    [procesando]="procesandoReversion"
+    [mensajeError]="mensajeErrorReversion"
+    [requiereRecarga]="requiereRecargaReversion"
+    (confirmar)="ejecutarReversion($event)"
+    (recargar)="recargarAsientoParaReversion()"
+    (cerrar)="cerrarModalReversion()"
+  ></app-asiento-reversion-dialog>
+</section>
