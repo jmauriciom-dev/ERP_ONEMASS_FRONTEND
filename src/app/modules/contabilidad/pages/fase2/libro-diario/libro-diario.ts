@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import {
   LibroDiarioConsultaDto,
@@ -21,9 +22,28 @@ import { descargarBlobCsv } from '../../../../../shared/utils/finanzas-fase2.uti
   templateUrl: './libro-diario.html',
 })
 export class LibroDiario implements OnInit {
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly librosService = inject(LibrosContablesService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly tiposOperacionDisponibles = [
+    'RECONOCIMIENTO_FACTURA_PROVEEDOR',
+    'PAGO_PROVEEDOR',
+    'VENTA_MERCADERIA',
+    'COSTO_VENTA',
+    'DESTINO_COMPRA_MERCADERIA',
+    'COBRANZA_CLIENTE',
+    'INGRESO_TESORERIA',
+    'EGRESO_TESORERIA',
+    'CIERRE_CAJA_DIFERENCIA',
+    'RENDICION_FONDO_FIJO',
+    'REPOSICION_FONDO_FIJO',
+    'TRANSFERENCIA_BANCARIA',
+    'DEPOSITO_CAJA_BANCO',
+    'RETIRO_BANCO_CAJA',
+    'COMISION_BANCARIA',
+  ];
 
   readonly claseBadge = obtenerClaseBadgeEstado;
 
@@ -51,6 +71,11 @@ export class LibroDiario implements OnInit {
   mensajeError = '';
 
   ngOnInit(): void {
+    const qp = this.route?.snapshot?.queryParamMap;
+    const numAsiento = qp?.get('numeroAsiento')?.trim();
+    const tipoOp = qp?.get('tipoOperacion')?.trim();
+    if (numAsiento) this.filtros.numeroAsiento = numAsiento;
+    if (tipoOp) this.filtros.tipoOperacion = tipoOp;
     this.consultar(1);
   }
 
