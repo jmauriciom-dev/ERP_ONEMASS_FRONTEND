@@ -106,7 +106,7 @@
         <!-- Libros Contables (Fase 2) -->
         <div
           class="col-12 col-xl-6"
-          *appTieneRol="['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA']"
+          *appTieneRol="['CONTADOR', 'CONTADOR_GENERAL', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'ANALISTA_INGRESOS', 'ANALISTA_EGRESOS', 'CAJERO_TESORERIA', 'RESPONSABLE_FONDO_FIJO', 'APROBADOR_EGRESOS', 'AUDITOR', 'GERENCIA']"
         >
           <article class="modulo-financiero">
             <div class="modulo-financiero__contenido">
@@ -136,6 +136,14 @@
                     <i class="bi bi-clipboard-data"></i>
                     Balance
                   </a>
+
+                  <a
+                    *appTieneRol="['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/contable/operaciones-tesoreria"
+                  >
+                    <i class="bi bi-journal-check"></i>
+                    Operaciones contables
+                  </a>
                 </div>
               </div>
 
@@ -143,6 +151,189 @@
                 class="modulo-financiero__abrir"
                 routerLink="/contabilidad/contable/libro-diario"
                 aria-label="Abrir libros contables"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Tesorería Fase 3: Ingresos y Egresos -->
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['ANALISTA_INGRESOS', 'ANALISTA_EGRESOS', 'APROBADOR_EGRESOS', 'AUTORIZADOR_PAGOS', 'JEFATURA_AREA', 'EJECUTOR_TESORERIA', 'CAJERO_TESORERIA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+        >
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-cash-stack"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Tesorería: Ingresos y Egresos</h3>
+
+                <p>
+                  Gestiona ingresos no comerciales, solicitudes de egreso, aprobaciones y ejecución de desembolsos.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a
+                    *appTieneRol="['ANALISTA_INGRESOS', 'EJECUTOR_TESORERIA', 'CAJERO_TESORERIA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/tesoreria/ingresos"
+                  >
+                    <i class="bi bi-arrow-down-left-circle"></i>
+                    Ingresos
+                  </a>
+
+                  <a
+                    *appTieneRol="['ANALISTA_EGRESOS', 'SOLICITANTE_AREA', 'APROBADOR_EGRESOS', 'AUTORIZADOR_PAGOS', 'JEFATURA_AREA', 'EJECUTOR_TESORERIA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/tesoreria/solicitudes-egreso"
+                  >
+                    <i class="bi bi-file-earmark-plus"></i>
+                    Solicitudes de egreso
+                  </a>
+
+                  <a
+                    *appTieneRol="['APROBADOR_EGRESOS', 'AUTORIZADOR_PAGOS', 'JEFATURA_AREA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/tesoreria/aprobaciones-egreso"
+                  >
+                    <i class="bi bi-check2-square"></i>
+                    Aprobaciones
+                  </a>
+
+                  <a
+                    *appTieneRol="['EJECUTOR_TESORERIA', 'CAJERO_TESORERIA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/tesoreria/egresos"
+                  >
+                    <i class="bi bi-arrow-up-right-circle"></i>
+                    Ejecución de egresos
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/tesoreria/ingresos"
+                aria-label="Abrir tesorería ingresos y egresos"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Caja y Fondo Fijo (Fase 3) -->
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['CAJERO_TESORERIA', 'RESPONSABLE_FONDO_FIJO', 'EJECUTOR_TESORERIA', 'APROBADOR_EGRESOS', 'JEFATURA_AREA', 'GESTOR_MAESTROS', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+        >
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-safe"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Caja, Arqueos y Fondo Fijo</h3>
+
+                <p>
+                  Opera sesiones de caja, arqueos, cierres, entregas, rendiciones y reposiciones de fondo fijo.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a routerLink="/contabilidad/caja/cajas">
+                    <i class="bi bi-cash"></i>
+                    Caja y arqueos
+                  </a>
+
+                  <a routerLink="/contabilidad/fondo-fijo/fondos">
+                    <i class="bi bi-wallet"></i>
+                    Fondo fijo
+                  </a>
+
+                  <a
+                    *appTieneRol="['RESPONSABLE_FONDO_FIJO', 'APROBADOR_EGRESOS', 'JEFATURA_AREA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/fondo-fijo/rendiciones"
+                  >
+                    <i class="bi bi-receipt"></i>
+                    Rendiciones
+                  </a>
+
+                  <a
+                    *appTieneRol="['EJECUTOR_TESORERIA', 'CAJERO_TESORERIA', 'RESPONSABLE_FONDO_FIJO', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/fondo-fijo/reposiciones"
+                  >
+                    <i class="bi bi-arrow-repeat"></i>
+                    Reposiciones
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/caja/cajas"
+                aria-label="Abrir caja y fondo fijo"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Bancos y Transferencias (Fase 3) -->
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="['EJECUTOR_TESORERIA', 'CAJERO_TESORERIA', 'PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'APROBADOR_EGRESOS', 'ANALISTA_INGRESOS', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+        >
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-building-check"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Bancos, Transferencias y Comisiones</h3>
+
+                <p>
+                  Consulta movimientos bancarios, transferencias entre cuentas propias, depósitos/retiros y comisiones.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a routerLink="/contabilidad/bancos/movimientos">
+                    <i class="bi bi-bank2"></i>
+                    Bancos
+                  </a>
+
+                  <a
+                    *appTieneRol="['PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'APROBADOR_EGRESOS', 'EJECUTOR_TESORERIA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/bancos/transferencias"
+                  >
+                    <i class="bi bi-arrow-left-right"></i>
+                    Transferencias
+                  </a>
+
+                  <a
+                    *appTieneRol="['CAJERO_TESORERIA', 'EJECUTOR_TESORERIA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/bancos/caja-banco"
+                  >
+                    <i class="bi bi-arrow-down-up"></i>
+                    Caja ↔ Banco
+                  </a>
+
+                  <a
+                    *appTieneRol="['EJECUTOR_TESORERIA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA']"
+                    routerLink="/contabilidad/bancos/comisiones"
+                  >
+                    <i class="bi bi-percent"></i>
+                    Comisiones
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/bancos/movimientos"
+                aria-label="Abrir bancos y transferencias"
               >
                 <i class="bi bi-arrow-right"></i>
               </a>
@@ -361,32 +552,84 @@
       </div>
     </section>
 
-    <!-- Actividad futura -->
-    <section class="actividad-reciente mt-4">
-      <div
-        class="d-flex justify-content-between
-               align-items-center mb-3"
-      >
+    <!-- Indicadores reales Fase 3 -->
+    <section *appTieneRol="rolesLecturaTesoreria" class="actividad-reciente mt-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
           <h2 class="seccion-titulo mb-1">
-            Actividad reciente
+            Indicadores de Tesorería, Caja y Bancos (Fase 3)
           </h2>
 
           <p class="seccion-descripcion mb-0">
-            Últimas operaciones financieras
+            Calculados con datos reales de los endpoints vigentes del periodo actual
           </p>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-secondary"
+          [disabled]="cargandoIndicadores"
+          (click)="cargarIndicadoresReales()"
+        >
+          <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+          Actualizar indicadores
+        </button>
+      </div>
+
+      <div *ngIf="cargandoIndicadores" class="text-center py-3">
+        <div class="spinner-border spinner-border-sm text-primary" role="status">
+          <span class="visually-hidden">Cargando indicadores de tesorería</span>
         </div>
       </div>
 
-      <div class="actividad-vacia">
+      <div *ngIf="indicadores as ind" class="row g-3">
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="border rounded p-2 bg-light h-100">
+            <span class="small text-muted d-block">Ingresos del periodo ({{ ind.ingresosPeriodoCantidad }})</span>
+            <strong class="font-monospace text-success">{{ ind.ingresosPeriodoTotal | formatoMoneda }}</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="border rounded p-2 bg-light h-100">
+            <span class="small text-muted d-block">Egresos del periodo ({{ ind.egresosPeriodoCantidad }})</span>
+            <strong class="font-monospace text-danger">{{ ind.egresosPeriodoTotal | formatoMoneda }}</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="border rounded p-2 bg-light h-100">
+            <span class="small text-muted d-block">Cajas abiertas / Con dif.</span>
+            <strong>{{ ind.cajasAbiertas }} abiertas / {{ ind.cajasConDiferencia }} con dif.</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="border rounded p-2 bg-light h-100">
+            <span class="small text-muted d-block">Solicitudes / Rendiciones pend.</span>
+            <strong>{{ ind.solicitudesPendientes }} sol. / {{ ind.rendicionesPendientes }} rend.</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="border rounded p-2 bg-light h-100">
+            <span class="small text-muted d-block">Saldo disp. fondos fijos</span>
+            <strong class="font-monospace text-primary">{{ ind.saldoDisponibleFondosFijos | formatoMoneda }}</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="border rounded p-2 bg-light h-100">
+            <span class="small text-muted d-block">Transf. Aut/Ejec · Comisiones</span>
+            <strong>{{ ind.transferenciasPendAutorizacion }} aut. / {{ ind.transferenciasPendEjecucion }} ejec.</strong>
+            <small class="d-block font-monospace text-muted">Com ({{ ind.comisionesPeriodoCantidad }}): {{ ind.comisionesPeriodoTotal | formatoMoneda }}</small>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="!cargandoIndicadores && !indicadores" class="actividad-vacia">
         <i class="bi bi-clock-history"></i>
 
         <div>
-          <strong>Sin actividad disponible</strong>
+          <strong>Sin indicadores cargados todavía</strong>
 
           <p class="mb-0">
-            Las operaciones recientes aparecerán cuando
-            se registren comprobantes, cuentas y pagos.
+            Presiona «Actualizar indicadores» para consultar el resumen en tiempo real de Tesorería, Caja y Bancos.
           </p>
         </div>
       </div>

@@ -1,15 +1,165 @@
-import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ChangeDetectorRef, Component, effect, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import {
+  ROLES_LECTURA_TESORERIA,
+  ROL_GENERAL_PRUEBAS,
+} from '../../../../core/config/acceso.config';
+import { AuthService } from '../../../../core/services/auth';
+import {
+  BancosTesoreriaService,
+  CajaFondoFijoService,
+  IngresosEgresosTesoreriaService,
+} from '../../../../core/services/finanzas';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
+
+export interface IndicadoresTesoreriaFase3 {
+  ingresosPeriodoTotal: number;
+  ingresosPeriodoCantidad: number;
+  egresosPeriodoTotal: number;
+  egresosPeriodoCantidad: number;
+  cajasAbiertas: number;
+  cajasConDiferencia: number;
+  solicitudesPendientes: number;
+  rendicionesPendientes: number;
+  saldoDisponibleFondosFijos: number;
+  transferenciasPendAutorizacion: number;
+  transferenciasPendEjecucion: number;
+  comisionesPeriodoTotal: number;
+  comisionesPeriodoCantidad: number;
+}
 
 @Component({
   selector: 'app-panel-contabilidad',
   standalone: true,
-  imports: [
-    RouterLink,
-    TieneRolDirective,
-  ],
+  imports: [CommonModule, RouterLink, TieneRolDirective, FormatoMonedaPipe],
   templateUrl: './panel-contabilidad.html',
   styleUrl: './panel-contabilidad.css',
 })
-export class PanelContabilidad {}
+export class PanelContabilidad implements OnInit {
+  private readonly auth = inject(AuthService);
+  private readonly ingresosEgresosService = inject(IngresosEgresosTesoreriaService);
+  private readonly cajaFondoService = inject(CajaFondoFijoService);
+  private readonly bancosService = inject(BancosTesoreriaService);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly rolesLecturaTesoreria = [...ROLES_LECTURA_TESORERIA];
+
+  indicadores: IndicadoresTesoreriaFase3 | null = null;
+  cargandoIndicadores = false;
+  private ultimoUsuarioCargadoId: number | null = null;
+
+  constructor() {
+    effect(() => {
+      const usr = this.auth.usuario();
+      const id = usr?.usuarioId ?? null;
+      if (this.puedeVerIndicadoresTesoreria() && id !== this.ultimoUsuarioCargadoId) {
+        this.ultimoUsuarioCargadoId = id;
+        this.cargarIndicadoresReales();
+      } else if (!this.puedeVerIndicadoresTesoreria()) {
+        this.ultimoUsuarioCargadoId = null;
+        this.indicadores = null;
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    if (this.puedeVerIndicadoresTesoreria() && !this.indicadores && !this.cargandoIndicadores) {
+      this.cargarIndicadoresReales();
+    }
+  }
+
+  puedeVerIndicadoresTesoreria(): boolean {
+    const usr = this.auth.usuario();
+    if (!usr) return false;
+    const roles = usr.roles ?? [];
+    if (roles.includes(ROL_GENERAL_PRUEBAS)) return true;
+    return roles.some((r) => r !== 'ADMIN_ERP' && ROLES_LECTURA_TESORERIA.includes(r));
+  }
+
+  cargarIndicadoresReales(): void {
+    if (this.cargandoIndicadores) return;
+    this.cargandoIndicadores = true;
+
+    const ahora = new Date();
+    const prefijoPeriodo = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`;
+
+    // No existe endpoint agregado de KPIs en Fase 3: se consultan los listados GET reales
+    // y las sesiones de las cajas visibles (costo 1 + N consultas de sesiones).
+    forkJoin({
+      ingresos: this.ingresosEgresosService.listarIngresos().pipe(catchError(() => of([]))),
+      egresos: this.ingresosEgresosService.listarEgresos().pipe(catchError(() => of([]))),
+      solicitudes: this.ingresosEgresosService
+        .listarSolicitudesEgreso()
+        .pipe(catchError(() => of([]))),
+      cajas: this.cajaFondoService.listarCajas().pipe(catchError(() => of([]))),
+      fondos: this.cajaFondoService.listarFondosFijos().pipe(catchError(() => of([]))),
+      rendiciones: this.cajaFondoService.listarRendiciones().pipe(catchError(() => of([]))),
+      transferencias: this.bancosService.listarTransferencias().pipe(catchError(() => of([]))),
+      comisiones: this.bancosService.listarComisiones().pipe(catchError(() => of([]))),
+    })
+      .pipe(
+        switchMap((datos) => {
+          const sesionesObs =
+            datos.cajas.length > 0
+              ? forkJoin(
+                  datos.cajas.map((c) =>
+                    this.cajaFondoService.listarSesionesCaja(c.cajaId).pipe(catchError(() => of([]))),
+                  ),
+                )
+              : of([]);
+          return sesionesObs.pipe(
+            switchMap((sesionesPorCaja) => of({ datos, sesionesPorCaja })),
+          );
+        }),
+        finalize(() => {
+          this.cargandoIndicadores = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe(({ datos, sesionesPorCaja }) => {
+        const ingresosPeriodo = datos.ingresos.filter((i) =>
+          (i.fechaIngreso || '').startsWith(prefijoPeriodo),
+        );
+        const egresosPeriodo = datos.egresos.filter((e) =>
+          (e.fechaEgreso || '').startsWith(prefijoPeriodo),
+        );
+        const comisionesPeriodo = datos.comisiones.filter((c) =>
+          (c.fecha || '').startsWith(prefijoPeriodo),
+        );
+
+        const cajasConDiferencia = sesionesPorCaja.filter((sesiones) =>
+          sesiones.some((s) => (s.diferencia !== null && s.diferencia !== undefined && s.diferencia !== 0) ||
+            (s.arqueos ?? []).some((a) => a.diferencia !== 0)),
+        ).length;
+
+        this.indicadores = {
+          ingresosPeriodoTotal: ingresosPeriodo.reduce((acc, x) => acc + x.importe, 0),
+          ingresosPeriodoCantidad: ingresosPeriodo.length,
+          egresosPeriodoTotal: egresosPeriodo.reduce((acc, x) => acc + x.importe, 0),
+          egresosPeriodoCantidad: egresosPeriodo.length,
+          cajasAbiertas: datos.cajas.filter((c) => Boolean(c.sesionAbiertaId)).length,
+          cajasConDiferencia,
+          solicitudesPendientes: datos.solicitudes.filter((s) => s.estado === 'EnAprobacion').length,
+          rendicionesPendientes: datos.rendiciones.filter(
+            (r) => r.estado === 'Registrada' || r.estado === 'Observada',
+          ).length,
+          saldoDisponibleFondosFijos: datos.fondos.reduce(
+            (acc, f) => acc + (f.saldoDisponible || 0),
+            0,
+          ),
+          transferenciasPendAutorizacion: datos.transferencias.filter(
+            (t) => t.estado === 'Registrada',
+          ).length,
+          transferenciasPendEjecucion: datos.transferencias.filter(
+            (t) => t.estado === 'Autorizada',
+          ).length,
+          comisionesPeriodoTotal: comisionesPeriodo.reduce((acc, c) => acc + c.importe, 0),
+          comisionesPeriodoCantidad: comisionesPeriodo.length,
+        };
+        this.cdr.detectChanges();
+      });
+  }
+}
