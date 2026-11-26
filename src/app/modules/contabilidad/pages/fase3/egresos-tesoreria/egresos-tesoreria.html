@@ -1,0 +1,227 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Tesorería / Ejecución de Egresos</p>
+      <h1 class="h3 fw-bold mb-1">Ejecución de Egresos</h1>
+      <p class="text-muted mb-0">
+        Desembolso de solicitudes aprobadas por caja o banco respetando segregación de funciones (distinto de solicitante y aprobador).
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-success btn-sm" (click)="exportarCsv()" [disabled]="egresosFiltrados.length === 0">
+        <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+        Exportar CSV
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargarDatos()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button *ngIf="errorConcurrencia" type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarDatos()">
+      Recargar datos
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Registrar egreso desde solicitud aprobada -->
+  <section *appTieneRol="rolesEjecutar; requiereEscritura: true" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h2 class="h6 fw-bold mb-0">Registrar egreso desde solicitud aprobada ({{ solicitudesAprobadas.length }} disponibles)</h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="egSol" class="form-label small fw-semibold">Solicitud aprobada *</label>
+          <select id="egSol" class="form-select form-select-sm" [(ngModel)]="form.solicitudEgresoId" (ngModelChange)="alCambiarSolicitud()">
+            <option [ngValue]="null">Selecciona solicitud aprobada…</option>
+            <option *ngFor="let s of solicitudesAprobadas" [ngValue]="s.solicitudEgresoId">
+              {{ s.codigo }} · {{ s.beneficiarioNombre }} ({{ s.importeSolicitado | formatoMoneda:s.monedaCodigo }})
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label for="egFecha" class="form-label small fw-semibold">Fecha egreso</label>
+          <input id="egFecha" type="date" class="form-control form-control-sm" [(ngModel)]="form.fechaEgreso" />
+        </div>
+
+        <div class="col-md-2">
+          <label for="egMedio" class="form-label small fw-semibold">Medio de pago *</label>
+          <select id="egMedio" class="form-select form-select-sm" [(ngModel)]="form.medioPagoCodigo" (ngModelChange)="alCambiarMedio()">
+            <option *ngFor="let m of mediosPago" [value]="m.codigo">{{ m.etiqueta }}</option>
+          </select>
+        </div>
+
+        <div class="col-md-4" *ngIf="esMedioEfectivo">
+          <label for="egCaja" class="form-label small fw-semibold">Caja con sesión abierta *</label>
+          <select id="egCaja" class="form-select form-select-sm" [(ngModel)]="form.cajaId">
+            <option [ngValue]="null">Selecciona caja abierta…</option>
+            <option *ngFor="let c of cajasDisponibles" [ngValue]="c.cajaId">{{ c.codigo }} - {{ c.nombre }} ({{ c.monedaCodigo }})</option>
+          </select>
+        </div>
+
+        <div class="col-md-4" *ngIf="!esMedioEfectivo">
+          <label for="egBanco" class="form-label small fw-semibold">Cuenta bancaria *</label>
+          <select id="egBanco" class="form-select form-select-sm" [(ngModel)]="form.cuentaBancariaId">
+            <option [ngValue]="null">Selecciona cuenta bancaria…</option>
+            <option *ngFor="let cb of cuentasBancariasDisponibles" [ngValue]="cb.cuentaBancariaId">{{ etiquetaCuenta(cb) }}</option>
+          </select>
+        </div>
+
+        <div class="col-md-4">
+          <label for="egRef" class="form-label small fw-semibold">Referencia de pago *</label>
+          <input id="egRef" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="form.referencia" placeholder="OP-EGR-2026-001" />
+        </div>
+      </div>
+
+      <div *ngIf="bloqueadoRegistroSod" class="alert alert-warning mt-3 mb-0 py-2 small" role="alert">
+        <i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>
+        Separación de funciones: fuiste solicitante o aprobador de esta solicitud, por lo que no puedes registrar su ejecución.
+      </div>
+
+      <div *ngIf="confirmandoRegistro" class="alert alert-warning mt-3 mb-0" role="alert">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>¿Confirmar registro de egreso con referencia <code>{{ form.referencia | uppercase }}</code>?</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoRegistro = false" [disabled]="procesando">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-primary" (click)="registrarEgreso()" [disabled]="procesando">Confirmar registro</button>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="!confirmandoRegistro" class="d-flex justify-content-end mt-3 pt-2 border-top">
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="!formularioValido || procesando" (click)="confirmandoRegistro = true">
+          Registrar egreso
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Filtros -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-3">
+          <label for="fEgEst" class="form-label small fw-semibold">Estado</label>
+          <select id="fEgEst" class="form-select form-select-sm" [(ngModel)]="filtroEstado">
+            <option value="">Todos</option>
+            <option value="Registrado">Registrado</option>
+            <option value="Ejecutado">Ejecutado</option>
+            <option value="Contabilizado">Contabilizado</option>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label for="fEgBusq" class="form-label small fw-semibold">Buscar</label>
+          <input id="fEgBusq" type="search" class="form-control form-control-sm" [(ngModel)]="busqueda" placeholder="Código, referencia, medio…" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Listado + Detalle -->
+  <div class="row g-4">
+    <div [ngClass]="seleccionado ? 'col-lg-8' : 'col-12'">
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Código</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Sucursal</th>
+                <th scope="col">Medio / Fondo</th>
+                <th scope="col">Referencia</th>
+                <th scope="col" class="text-end">Importe</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of egresosFiltrados" [class.table-active]="seleccionado?.egresoTesoreriaId === item.egresoTesoreriaId">
+                <td class="font-monospace fw-semibold small">{{ item.codigo }}</td>
+                <td class="small">{{ item.fechaEgreso | date:'dd/MM/yyyy' }}</td>
+                <td class="small">{{ nombreSucursal(item.sucursalId) }}</td>
+                <td class="small">{{ item.medioPagoCodigo }} · {{ descripcionFondo(item) }}</td>
+                <td class="font-monospace small">{{ item.referencia }}</td>
+                <td class="text-end font-monospace">{{ item.importe | formatoMoneda:item.monedaCodigo }}</td>
+                <td><span class="badge" [ngClass]="claseBadge(item.estado)">{{ item.estado }}</span></td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="seleccionarEgreso(item)">Detalle</button>
+                </td>
+              </tr>
+              <tr *ngIf="egresosFiltrados.length === 0">
+                <td colspan="8" class="text-center text-muted py-4">No existen egresos registrados.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="seleccionado as sel" class="col-lg-4">
+      <aside class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="small text-muted d-block">Egreso #{{ sel.egresoTesoreriaId }}</span>
+            <h2 class="h6 fw-bold mb-0">{{ sel.codigo }}</h2>
+          </div>
+          <span class="badge" [ngClass]="claseBadge(sel.estado)">{{ sel.estado }}</span>
+        </div>
+        <div class="card-body small">
+          <dl class="row mb-3">
+            <dt class="col-5 text-muted">Solicitud ID</dt>
+            <dd class="col-7">#{{ sel.solicitudEgresoId }}</dd>
+            <dt class="col-5 text-muted">Medio / Fondo</dt>
+            <dd class="col-7">{{ sel.medioPagoCodigo }} · {{ descripcionFondo(sel) }}</dd>
+            <dt class="col-5 text-muted">Referencia</dt>
+            <dd class="col-7 font-monospace">{{ sel.referencia }}</dd>
+            <dt class="col-5 text-muted">Importe</dt>
+            <dd class="col-7 font-monospace fw-bold">{{ sel.importe | formatoMoneda:sel.monedaCodigo }}</dd>
+          </dl>
+
+          <ng-container *appTieneRol="rolesEjecutar; requiereEscritura: true">
+            <div *ngIf="sel.estado === 'Registrado'">
+              <div *ngIf="bloqueadoEjecucionSod(sel)" class="alert alert-warning py-2 small" role="alert">
+                Separación de funciones: el solicitante o aprobador no puede ejecutar el egreso.
+              </div>
+              <div *ngIf="!confirmandoEjecucion" class="d-grid mb-2">
+                <button type="button" class="btn btn-success btn-sm" [disabled]="procesando || bloqueadoEjecucionSod(sel)" (click)="confirmandoEjecucion = true">
+                  Ejecutar egreso
+                </button>
+              </div>
+              <div *ngIf="confirmandoEjecucion" class="alert alert-warning p-2 mb-2" role="alert">
+                <p class="mb-2">¿Confirmar salida de fondos para egreso {{ sel.codigo }}?</p>
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoEjecucion = false" [disabled]="procesando">Cancelar</button>
+                  <button type="button" class="btn btn-sm btn-success" (click)="ejecutarEgreso()" [disabled]="procesando">Confirmar ejecución</button>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+            <a
+              *ngIf="puedeContabilizar() && (sel.estado === 'Ejecutado' || sel.estado === 'Contabilizado')"
+              class="btn btn-sm btn-outline-primary"
+              [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+              [queryParams]="{ tipo: 'EGRESO_TESORERIA', id: sel.egresoTesoreriaId, asientoId: sel.asientoContableId }"
+            >
+              <i class="bi bi-journal-check me-1" aria-hidden="true"></i>
+              {{ sel.asientoContableId ? 'Ver asiento #' + sel.asientoContableId : 'Contabilizar' }}
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>

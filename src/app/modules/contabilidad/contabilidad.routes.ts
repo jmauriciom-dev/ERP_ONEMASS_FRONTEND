@@ -208,12 +208,261 @@ export const CONTABILIDAD_ROUTES: Routes = [
   },
 
   // =====================================================
+  // TESORERÍA, CAJA, FONDO FIJO Y BANCOS (FASE 3)
+  // =====================================================
+  {
+    path: 'tesoreria/ingresos',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'ANALISTA_INGRESOS',
+        'EJECUTOR_TESORERIA',
+        'CAJERO_TESORERIA',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/ingresos-tesoreria/ingresos-tesoreria').then(
+        m => m.IngresosTesoreria,
+      ),
+  },
+  {
+    path: 'tesoreria/solicitudes-egreso',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'ANALISTA_EGRESOS',
+        'SOLICITANTE_AREA',
+        'APROBADOR_EGRESOS',
+        'AUTORIZADOR_PAGOS',
+        'JEFATURA_AREA',
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/solicitudes-egreso/solicitudes-egreso').then(
+        m => m.SolicitudesEgreso,
+      ),
+  },
+  {
+    path: 'tesoreria/aprobaciones-egreso',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'APROBADOR_EGRESOS',
+        'AUTORIZADOR_PAGOS',
+        'JEFATURA_AREA',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/aprobaciones-egreso/aprobaciones-egreso').then(
+        m => m.AprobacionesEgreso,
+      ),
+  },
+  {
+    path: 'tesoreria/egresos',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'EJECUTOR_TESORERIA',
+        'CAJERO_TESORERIA',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/egresos-tesoreria/egresos-tesoreria').then(
+        m => m.EgresosTesoreria,
+      ),
+  },
+  {
+    path: 'caja/cajas',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'CAJERO_TESORERIA',
+        'EJECUTOR_TESORERIA',
+        'GESTOR_MAESTROS',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/cajas-operacion/cajas-operacion').then(m => m.CajasOperacion),
+  },
+  {
+    path: 'caja/cajas/:id',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'CAJERO_TESORERIA',
+        'EJECUTOR_TESORERIA',
+        'GESTOR_MAESTROS',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/cajas-operacion/cajas-operacion').then(m => m.CajasOperacion),
+  },
+  {
+    path: 'fondo-fijo/fondos',
+    canActivate: [roleGuard],
+    data: {
+      tab: 'fondos',
+      roles: [
+        'RESPONSABLE_FONDO_FIJO',
+        'CAJERO_TESORERIA',
+        'EJECUTOR_TESORERIA',
+        'APROBADOR_EGRESOS',
+        'JEFATURA_AREA',
+        'GESTOR_MAESTROS',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/fondos-fijos/fondos-fijos').then(m => m.FondosFijos),
+  },
+  {
+    path: 'fondo-fijo/rendiciones',
+    canActivate: [roleGuard],
+    data: {
+      tab: 'rendiciones',
+      roles: [
+        'RESPONSABLE_FONDO_FIJO',
+        'APROBADOR_EGRESOS',
+        'JEFATURA_AREA',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/fondos-fijos/fondos-fijos').then(m => m.FondosFijos),
+  },
+  {
+    path: 'fondo-fijo/reposiciones',
+    canActivate: [roleGuard],
+    data: {
+      tab: 'reposiciones',
+      roles: [
+        'EJECUTOR_TESORERIA',
+        'CAJERO_TESORERIA',
+        'RESPONSABLE_FONDO_FIJO',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/fondos-fijos/fondos-fijos').then(m => m.FondosFijos),
+  },
+  {
+    path: 'bancos/movimientos',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'EJECUTOR_TESORERIA',
+        'CAJERO_TESORERIA',
+        'PROGRAMADOR_PAGOS',
+        'AUTORIZADOR_PAGOS',
+        'ANALISTA_INGRESOS',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/movimientos-bancarios/movimientos-bancarios').then(
+        m => m.MovimientosBancarios,
+      ),
+  },
+  {
+    path: 'bancos/transferencias',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'PROGRAMADOR_PAGOS',
+        'AUTORIZADOR_PAGOS',
+        'APROBADOR_EGRESOS',
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/transferencias-bancarias/transferencias-bancarias').then(
+        m => m.TransferenciasBancarias,
+      ),
+  },
+  {
+    path: 'bancos/caja-banco',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'CAJERO_TESORERIA',
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/operaciones-caja-banco/operaciones-caja-banco').then(
+        m => m.OperacionesCajaBanco,
+      ),
+  },
+  {
+    path: 'bancos/comisiones',
+    canActivate: [roleGuard],
+    data: {
+      roles: [
+        'EJECUTOR_TESORERIA',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+      ],
+    },
+    loadComponent: () =>
+      import('./pages/fase3/comisiones-bancarias/comisiones-bancarias').then(
+        m => m.ComisionesBancarias,
+      ),
+  },
+
+  // =====================================================
   // CONTABILIDAD
   // =====================================================
   {
     path: 'contable/plan-cuentas',
     canActivate: [roleGuard],
-    data: { roles: ['CONTADOR', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA'] },
+    data: { roles: ['CONTADOR', 'CONTADOR_GENERAL', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA'] },
     loadComponent: () =>
       import('./pages/maestros-contables/maestros-contables').then(
         m => m.MaestrosContables,
@@ -222,7 +471,7 @@ export const CONTABILIDAD_ROUTES: Routes = [
   {
     path: 'contable/periodos',
     canActivate: [roleGuard],
-    data: { roles: ['CONTADOR', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA'] },
+    data: { roles: ['CONTADOR', 'CONTADOR_GENERAL', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA'] },
     loadComponent: () =>
       import('./pages/maestros-contables/maestros-contables').then(
         m => m.MaestrosContables,
@@ -231,7 +480,7 @@ export const CONTABILIDAD_ROUTES: Routes = [
   {
     path: 'contable/parametrizacion',
     canActivate: [roleGuard],
-    data: { roles: ['CONTADOR', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA'] },
+    data: { roles: ['CONTADOR', 'CONTADOR_GENERAL', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA'] },
     loadComponent: () =>
       import('./pages/maestros-contables/maestros-contables').then(
         m => m.MaestrosContables,
@@ -240,7 +489,7 @@ export const CONTABILIDAD_ROUTES: Routes = [
   {
     path: 'contable/asientos',
     canActivate: [roleGuard],
-    data: { roles: ['CONTADOR', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'] },
+    data: { roles: ['CONTADOR', 'CONTADOR_GENERAL', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'] },
     loadComponent: () =>
       import('./pages/asientos-contables/asientos-contables').then(
         m => m.AsientosContables,
@@ -249,17 +498,39 @@ export const CONTABILIDAD_ROUTES: Routes = [
   {
     path: 'contable/operaciones-venta',
     canActivate: [roleGuard],
-    data: { roles: ['CONTADOR', 'AUDITOR', 'GERENCIA'] },
+    data: { roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'] },
     loadComponent: () =>
       import('./pages/fase2/operaciones-contables-fase2/operaciones-contables-fase2').then(
         m => m.OperacionesContablesFase2,
       ),
   },
   {
+    path: 'contable/operaciones-tesoreria',
+    canActivate: [roleGuard],
+    data: { roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'] },
+    loadComponent: () =>
+      import('./pages/fase3/operaciones-contables-fase3/operaciones-contables-fase3').then(
+        m => m.OperacionesContablesFase3,
+      ),
+  },
+  {
     path: 'contable/libro-diario',
     canActivate: [roleGuard],
     data: {
-      roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+      roles: [
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'ANALISTA_CXP',
+        'ANALISTA_CXC',
+        'EJECUTOR_TESORERIA',
+        'ANALISTA_INGRESOS',
+        'ANALISTA_EGRESOS',
+        'CAJERO_TESORERIA',
+        'RESPONSABLE_FONDO_FIJO',
+        'APROBADOR_EGRESOS',
+        'AUDITOR',
+        'GERENCIA',
+      ],
     },
     loadComponent: () =>
       import('./pages/fase2/libro-diario/libro-diario').then(m => m.LibroDiario),
@@ -268,7 +539,20 @@ export const CONTABILIDAD_ROUTES: Routes = [
     path: 'contable/libro-mayor',
     canActivate: [roleGuard],
     data: {
-      roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+      roles: [
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'ANALISTA_CXP',
+        'ANALISTA_CXC',
+        'EJECUTOR_TESORERIA',
+        'ANALISTA_INGRESOS',
+        'ANALISTA_EGRESOS',
+        'CAJERO_TESORERIA',
+        'RESPONSABLE_FONDO_FIJO',
+        'APROBADOR_EGRESOS',
+        'AUDITOR',
+        'GERENCIA',
+      ],
     },
     loadComponent: () =>
       import('./pages/fase2/libro-mayor/libro-mayor').then(m => m.LibroMayor),
@@ -277,7 +561,20 @@ export const CONTABILIDAD_ROUTES: Routes = [
     path: 'contable/balance-comprobacion',
     canActivate: [roleGuard],
     data: {
-      roles: ['CONTADOR', 'ANALISTA_CXP', 'ANALISTA_CXC', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+      roles: [
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'ANALISTA_CXP',
+        'ANALISTA_CXC',
+        'EJECUTOR_TESORERIA',
+        'ANALISTA_INGRESOS',
+        'ANALISTA_EGRESOS',
+        'CAJERO_TESORERIA',
+        'RESPONSABLE_FONDO_FIJO',
+        'APROBADOR_EGRESOS',
+        'AUDITOR',
+        'GERENCIA',
+      ],
     },
     loadComponent: () =>
       import('./pages/fase2/balance-comprobacion/balance-comprobacion').then(

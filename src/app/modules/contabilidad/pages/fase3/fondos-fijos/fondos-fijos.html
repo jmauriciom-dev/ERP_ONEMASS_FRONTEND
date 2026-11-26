@@ -1,0 +1,595 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Caja y Fondo Fijo</p>
+      <h1 class="h3 fw-bold mb-1">Fondo Fijo / Caja Chica</h1>
+      <p class="text-muted mb-0">
+        Control de fondos fijos (1021), entregas sin reconocimiento de gasto, rendición de comprobantes, aprobación y reposiciones.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <div class="btn-group btn-group-sm" role="tablist">
+        <button type="button" class="btn" [ngClass]="tabActiva === 'fondos' ? 'btn-primary' : 'btn-outline-primary'" (click)="tabActiva = 'fondos'">Fondos y Entregas</button>
+        <button type="button" class="btn" [ngClass]="tabActiva === 'rendiciones' ? 'btn-primary' : 'btn-outline-primary'" (click)="tabActiva = 'rendiciones'">Rendiciones</button>
+        <button type="button" class="btn" [ngClass]="tabActiva === 'reposiciones' ? 'btn-primary' : 'btn-outline-primary'" (click)="tabActiva = 'reposiciones'">Reposiciones</button>
+      </div>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargarTodo()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button *ngIf="errorConcurrencia" type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarTodo()">
+      Recargar datos
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- TAB 1: FONDOS Y ENTREGAS -->
+  <div *ngIf="tabActiva === 'fondos'">
+    <div class="alert alert-info py-2 small mb-4">
+      <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+      <strong>La entrega no reconoce gasto. El gasto se reconoce al aprobar la rendición.</strong>
+    </div>
+
+    <div class="d-flex justify-content-end mb-3" *appTieneRol="rolesCrearFondo; requiereEscritura: true">
+      <button type="button" class="btn btn-primary btn-sm" (click)="toggleCrearFondo()">
+        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+        {{ mostrarCrearFondo ? 'Cerrar creación' : 'Nuevo fondo fijo' }}
+      </button>
+    </div>
+
+    <section *ngIf="mostrarCrearFondo" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3"><h2 class="h6 fw-bold mb-0">Crear fondo fijo</h2></div>
+      <div class="card-body">
+        <div *ngIf="avisoCuentasContables" class="alert alert-warning py-1 px-2 small mb-3">
+          {{ avisoCuentasContables }}
+        </div>
+        <div class="row g-3">
+          <div class="col-md-2">
+            <label for="ffCod" class="form-label small fw-semibold">Código *</label>
+            <input id="ffCod" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="nuevoFondo.codigo" placeholder="FF-CEDI-01" />
+          </div>
+          <div class="col-md-4">
+            <label for="ffNom" class="form-label small fw-semibold">Nombre *</label>
+            <input id="ffNom" type="text" class="form-control form-control-sm" [(ngModel)]="nuevoFondo.nombre" />
+          </div>
+          <div class="col-md-3">
+            <label for="ffSuc" class="form-label small fw-semibold">Sucursal *</label>
+            <select id="ffSuc" class="form-select form-select-sm" [(ngModel)]="nuevoFondo.sucursalId">
+              <option [ngValue]="0">Selecciona sucursal…</option>
+              <option *ngFor="let s of sucursalesOperables" [ngValue]="s.sucursalId">{{ s.etiqueta }}</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="ffResp" class="form-label small fw-semibold">Responsable Usuario ID *</label>
+            <input id="ffResp" type="number" min="1" class="form-control form-control-sm" [(ngModel)]="nuevoFondo.responsableUsuarioId" />
+          </div>
+          <div class="col-md-2">
+            <label for="ffMon" class="form-label small fw-semibold">Moneda</label>
+            <select id="ffMon" class="form-select form-select-sm" [(ngModel)]="nuevoFondo.monedaCodigo">
+              <option value="PEN">PEN</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="ffImp" class="form-label small fw-semibold">Importe autorizado *</label>
+            <input id="ffImp" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="nuevoFondo.importeAutorizado" />
+          </div>
+          <div class="col-md-4">
+            <label for="ffCta" class="form-label small fw-semibold">Cuenta contable (1021) *</label>
+            <select *ngIf="cuentasFondo1021.length > 0" id="ffCta" class="form-select form-select-sm" [(ngModel)]="nuevoFondo.cuentaContableId">
+              <option [ngValue]="0">Selecciona cuenta…</option>
+              <option *ngFor="let c of cuentasFondo1021" [ngValue]="c.cuentaContableId">{{ c.codigo }} - {{ c.nombre }}</option>
+            </select>
+            <input *ngIf="cuentasFondo1021.length === 0" id="ffCta" type="number" min="1" class="form-control form-control-sm" [(ngModel)]="nuevoFondo.cuentaContableId" placeholder="ID cuenta contable 1021" />
+          </div>
+        </div>
+        <div class="d-flex justify-content-end mt-3">
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="procesando" (click)="crearFondo()">Guardar fondo fijo</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="row g-4">
+      <div [ngClass]="fondoSeleccionado ? 'col-lg-8' : 'col-12'">
+        <div class="card border-0 shadow-sm">
+          <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Código</th>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Sucursal</th>
+                  <th scope="col">Responsable</th>
+                  <th scope="col" class="text-end">Autorizado</th>
+                  <th scope="col" class="text-end">Disponible</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let f of fondos" [class.table-active]="fondoSeleccionado?.fondoFijoId === f.fondoFijoId">
+                  <td class="font-monospace fw-semibold small">{{ f.codigo }}</td>
+                  <td class="small">{{ f.nombre }}</td>
+                  <td class="small">{{ nombreSucursal(f.sucursalId) }}</td>
+                  <td class="small">Usuario #{{ f.responsableUsuarioId }}</td>
+                  <td class="text-end font-monospace">{{ f.importeAutorizado | formatoMoneda:f.monedaCodigo }}</td>
+                  <td class="text-end font-monospace fw-bold text-primary">{{ f.saldoDisponible | formatoMoneda:f.monedaCodigo }}</td>
+                  <td><span class="badge" [ngClass]="claseBadge(f.estado)">{{ f.estado }}</span></td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="fondoSeleccionado = f; confirmandoEntrega = false">Detalle / Entregar</button>
+                  </td>
+                </tr>
+                <tr *ngIf="fondos.length === 0">
+                  <td colspan="8" class="text-center text-muted py-4">No existen fondos fijos registrados.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="fondoSeleccionado as sel" class="col-lg-4">
+        <aside class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div>
+              <span class="small text-muted d-block">Fondo #{{ sel.fondoFijoId }} · Cta #{{ sel.cuentaContableId }}</span>
+              <h2 class="h6 fw-bold mb-0">{{ sel.codigo }}</h2>
+            </div>
+            <span class="badge" [ngClass]="claseBadge(sel.estado)">{{ sel.estado }}</span>
+          </div>
+          <div class="card-body small">
+            <dl class="row mb-3">
+              <dt class="col-6 text-muted">Autorizado</dt>
+              <dd class="col-6 text-end font-monospace">{{ sel.importeAutorizado | formatoMoneda:sel.monedaCodigo }}</dd>
+              <dt class="col-6 text-muted">Saldo disponible</dt>
+              <dd class="col-6 text-end font-monospace fw-bold">{{ sel.saldoDisponible | formatoMoneda:sel.monedaCodigo }}</dd>
+              <dt class="col-6 text-muted">Responsable</dt>
+              <dd class="col-6 text-end">Usuario #{{ sel.responsableUsuarioId }}</dd>
+            </dl>
+
+            <ng-container *appTieneRol="rolesEntregarReponer; requiereEscritura: true">
+              <div class="border-top pt-3">
+                <h3 class="small fw-bold mb-2">Entregar fondos (custodia)</h3>
+                <p class="text-muted mb-2">La entrega no reconoce gasto. El gasto se reconoce al aprobar la rendición.</p>
+                <div class="mb-2">
+                  <label for="entImp" class="form-label fw-semibold">Importe a entregar *</label>
+                  <input id="entImp" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="formEntrega.importeEntregado" />
+                </div>
+                <div class="mb-2">
+                  <label for="entMed" class="form-label fw-semibold">Medio de origen</label>
+                  <select id="entMed" class="form-select form-select-sm" [(ngModel)]="formEntrega.medioPagoCodigo">
+                    <option *ngFor="let m of mediosPago" [value]="m.codigo">{{ m.etiqueta }}</option>
+                  </select>
+                </div>
+                <div class="mb-2" *ngIf="formEntrega.medioPagoCodigo !== 'EFECTIVO'">
+                  <label for="entBco" class="form-label fw-semibold">Cuenta bancaria *</label>
+                  <select id="entBco" class="form-select form-select-sm" [(ngModel)]="formEntrega.cuentaBancariaId">
+                    <option [ngValue]="null">Selecciona cuenta…</option>
+                    <option *ngFor="let cb of cuentasBancariasActivas" [ngValue]="cb.cuentaBancariaId">{{ etiquetaCuenta(cb) }}</option>
+                  </select>
+                </div>
+                <div class="mb-2" *ngIf="formEntrega.medioPagoCodigo === 'EFECTIVO'">
+                  <label for="entCaj" class="form-label fw-semibold">Caja con sesión abierta *</label>
+                  <select id="entCaj" class="form-select form-select-sm" [(ngModel)]="formEntrega.cajaId">
+                    <option [ngValue]="null">Selecciona caja…</option>
+                    <option *ngFor="let c of cajasAbiertas" [ngValue]="c.cajaId">{{ c.codigo }} - {{ c.nombre }}</option>
+                  </select>
+                </div>
+                <div class="mb-2">
+                  <label for="entRef" class="form-label fw-semibold">Referencia *</label>
+                  <input id="entRef" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="formEntrega.referencia" />
+                </div>
+
+                <div *ngIf="!confirmandoEntrega" class="d-grid">
+                  <button type="button" class="btn btn-sm btn-primary" (click)="confirmandoEntrega = true">Entregar fondo</button>
+                </div>
+                <div *ngIf="confirmandoEntrega" class="alert alert-warning p-2 mb-0" role="alert">
+                  <p class="mb-2">¿Confirmar entrega por {{ formEntrega.importeEntregado | formatoMoneda:sel.monedaCodigo }}?</p>
+                  <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoEntrega = false" [disabled]="procesando">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-success" (click)="entregarFondo()" [disabled]="procesando">Confirmar entrega</button>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: RENDICIONES -->
+  <div *ngIf="tabActiva === 'rendiciones'">
+    <section *appTieneRol="rolesRendir; requiereEscritura: true" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3">
+        <h2 class="h6 fw-bold mb-0">Registrar rendición de fondo fijo</h2>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-3">
+          <div class="col-md-3">
+            <label for="rdFondo" class="form-label small fw-semibold">Fondo fijo *</label>
+            <select id="rdFondo" class="form-select form-select-sm" [(ngModel)]="formRendicion.fondoFijoId">
+              <option [ngValue]="null">Selecciona fondo…</option>
+              <option *ngFor="let f of fondos" [ngValue]="f.fondoFijoId">
+                {{ f.codigo }} - Disp: {{ f.saldoDisponible | formatoMoneda:f.monedaCodigo }}
+              </option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="rdEntrega" class="form-label small fw-semibold">Entrega ID *</label>
+            <input id="rdEntrega" type="number" min="1" class="form-control form-control-sm" [(ngModel)]="formRendicion.entregaFondoFijoId" placeholder="Ej. 1" />
+            <small class="text-muted" *ngIf="entregasRecientes.length > 0">
+              Última entrega creada: #{{ entregasRecientes[0].entregaFondoFijoId }} ({{ entregasRecientes[0].codigo }})
+            </small>
+          </div>
+          <div class="col-md-2">
+            <label for="rdFecha" class="form-label small fw-semibold">Fecha rendición</label>
+            <input id="rdFecha" type="date" class="form-control form-control-sm" [(ngModel)]="formRendicion.fechaRendicion" />
+          </div>
+          <div class="col-md-2">
+            <label for="rdDev" class="form-label small fw-semibold">Importe devuelto</label>
+            <input id="rdDev" type="number" min="0" step="0.01" class="form-control form-control-sm text-end" [(ngModel)]="formRendicion.importeDevuelto" />
+          </div>
+          <div class="col-md-2 small">
+            <span class="text-muted d-block">Total gastado / rendido</span>
+            <strong class="font-monospace d-block">{{ totalGastadoRendicion | formatoMoneda }}</strong>
+            <span class="font-monospace text-primary">Rendido: {{ totalRendidoRendicion | formatoMoneda }}</span>
+          </div>
+        </div>
+
+        <h3 class="small fw-bold mb-2">Comprobantes sustentatorios</h3>
+        <div *ngFor="let c of comprobantesForm; let i = index" class="border rounded p-2 mb-2 bg-light">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+              <label class="form-label small">RUC *</label>
+              <input type="text" class="form-control form-control-sm" [(ngModel)]="c.rucProveedor" placeholder="2060..." />
+            </div>
+            <div class="col-md-1">
+              <label class="form-label small">Tipo *</label>
+              <select class="form-select form-select-sm" [(ngModel)]="c.tipoDocumento">
+                <option value="BOLETA">BOLETA</option>
+                <option value="FACTURA">FACTURA</option>
+                <option value="RECIBO">RECIBO</option>
+                <option value="TICKET">TICKET</option>
+              </select>
+            </div>
+            <div class="col-md-1">
+              <label class="form-label small">Serie *</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="c.serieDocumento" placeholder="B001" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Número *</label>
+              <input type="text" class="form-control form-control-sm" [(ngModel)]="c.numeroDocumento" placeholder="000123" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Fecha gasto *</label>
+              <input type="date" class="form-control form-control-sm" [(ngModel)]="c.fechaGasto" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Categoría egreso *</label>
+              <select class="form-select form-select-sm" [(ngModel)]="c.categoriaEgresoId">
+                <option [ngValue]="0">Selecciona…</option>
+                <option *ngFor="let cat of categoriasEgreso" [ngValue]="cat.categoriaEgresoId">{{ cat.codigo }} - {{ cat.nombre }}</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Centro costo {{ exigeCcEnComprobante(c.categoriaEgresoId) ? '*' : '' }}</label>
+              <select class="form-select form-select-sm" [(ngModel)]="c.centroCostoId">
+                <option [ngValue]="null">Opcional…</option>
+                <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">{{ cc.codigo }}</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Proveedor *</label>
+              <input type="text" class="form-control form-control-sm" [(ngModel)]="c.nombreProveedor" />
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small">Concepto *</label>
+              <input type="text" class="form-control form-control-sm" [(ngModel)]="c.concepto" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Importe *</label>
+              <input type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="c.importe" />
+            </div>
+            <div class="col-md-1 text-end">
+              <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="comprobantesForm.length <= 1" (click)="quitarComprobante(i)">×</button>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="comprobantesDuplicadosMensaje" class="alert alert-danger py-2 small mt-2" role="alert">
+          <i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>
+          {{ comprobantesDuplicadosMensaje }}
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="agregarComprobante()">Agregar comprobante</button>
+          <div class="d-flex gap-2">
+            <button *ngIf="!confirmandoRendicion" type="button" class="btn btn-sm btn-primary" [disabled]="!formularioRendicionValido || procesando" (click)="confirmandoRendicion = true">
+              Registrar rendición
+            </button>
+            <ng-container *ngIf="confirmandoRendicion">
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoRendicion = false" [disabled]="procesando">Cancelar</button>
+              <button type="button" class="btn btn-sm btn-success" (click)="registrarRendicion()" [disabled]="procesando">Confirmar rendición</button>
+            </ng-container>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="d-flex justify-content-end mb-2">
+      <button type="button" class="btn btn-sm btn-outline-success" (click)="exportarRendicionesCsv()" [disabled]="rendiciones.length === 0">Exportar rendiciones CSV</button>
+    </div>
+
+    <div class="row g-4">
+      <div [ngClass]="rendicionSeleccionada ? 'col-lg-7' : 'col-12'">
+        <div class="card border-0 shadow-sm">
+          <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Código</th>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Fondo / Entrega</th>
+                  <th scope="col" class="text-end">Gastado</th>
+                  <th scope="col" class="text-end">Devuelto</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let r of rendiciones" [class.table-active]="rendicionSeleccionada?.rendicionFondoFijoId === r.rendicionFondoFijoId">
+                  <td class="font-monospace fw-semibold small">{{ r.codigo }}</td>
+                  <td class="small">{{ r.fechaRendicion | date:'dd/MM/yyyy' }}</td>
+                  <td class="small">Fondo #{{ r.fondoFijoId }} · Ent #{{ r.entregaFondoFijoId }}</td>
+                  <td class="text-end font-monospace">{{ r.importeGastado | formatoMoneda }}</td>
+                  <td class="text-end font-monospace">{{ r.importeDevuelto | formatoMoneda }}</td>
+                  <td><span class="badge" [ngClass]="claseBadge(r.estado)">{{ r.estado }}</span></td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="rendicionSeleccionada = r; confirmandoDecision = false">Detalle / Decidir</button>
+                  </td>
+                </tr>
+                <tr *ngIf="rendiciones.length === 0">
+                  <td colspan="7" class="text-center text-muted py-4">No existen rendiciones registradas.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="rendicionSeleccionada as sel" class="col-lg-5">
+        <aside class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div>
+              <span class="small text-muted d-block">Rendición #{{ sel.rendicionFondoFijoId }}</span>
+              <h2 class="h6 fw-bold mb-0">{{ sel.codigo }}</h2>
+            </div>
+            <span class="badge" [ngClass]="claseBadge(sel.estado)">{{ sel.estado }}</span>
+          </div>
+          <div class="card-body small">
+            <dl class="row mb-3">
+              <dt class="col-5 text-muted">Entregado / Gastado</dt>
+              <dd class="col-7 font-monospace">{{ sel.importeEntregado | formatoMoneda }} / <strong>{{ sel.importeGastado | formatoMoneda }}</strong></dd>
+              <dt class="col-5 text-muted">Devuelto / Rendido</dt>
+              <dd class="col-7 font-monospace">{{ sel.importeDevuelto | formatoMoneda }} / {{ sel.importeRendido | formatoMoneda }}</dd>
+            </dl>
+
+            <h3 class="small fw-bold mb-2">Comprobantes ({{ sel.detalles.length }})</h3>
+            <ul class="list-unstyled mb-3">
+              <li *ngFor="let d of sel.detalles" class="border-bottom pb-1 mb-1">
+                <div class="d-flex justify-content-between">
+                  <span class="font-monospace fw-semibold">{{ d.tipoDocumento }} {{ d.serieDocumento }}-{{ d.numeroDocumento }}</span>
+                  <span class="font-monospace">{{ d.importe | formatoMoneda }}</span>
+                </div>
+                <div class="text-muted">{{ d.rucProveedor }} · {{ d.nombreProveedor }} — {{ d.concepto }}</div>
+              </li>
+            </ul>
+
+            <ng-container *appTieneRol="rolesDecidir; requiereEscritura: true">
+              <div *ngIf="sel.estado === 'Registrada' || sel.estado === 'Observada'" class="border-top pt-3">
+                <div *ngIf="bloqueadaDecisionSod(sel)" class="alert alert-warning py-2" role="alert">
+                  Separación de funciones: el responsable del fondo no puede aprobar ni rechazar su rendición.
+                </div>
+
+                <label for="decObs" class="form-label fw-semibold">Observación / Comentario</label>
+                <textarea id="decObs" rows="2" class="form-control form-control-sm mb-2" [(ngModel)]="observacionDecision"></textarea>
+
+                <div *ngIf="!confirmandoDecision" class="d-flex gap-2">
+                  <button type="button" class="btn btn-sm btn-success" [disabled]="bloqueadaDecisionSod(sel) || procesando" (click)="decisionRendicion = 'APROBAR'; confirmandoDecision = true">Aprobar</button>
+                  <button type="button" class="btn btn-sm btn-warning" [disabled]="bloqueadaDecisionSod(sel) || procesando" (click)="decisionRendicion = 'OBSERVAR'; confirmandoDecision = true">Observar</button>
+                  <button type="button" class="btn btn-sm btn-danger" [disabled]="bloqueadaDecisionSod(sel) || procesando" (click)="decisionRendicion = 'RECHAZAR'; confirmandoDecision = true">Rechazar</button>
+                </div>
+
+                <div *ngIf="confirmandoDecision" class="alert alert-warning p-2 mt-2 mb-0" role="alert">
+                  <p class="mb-2">¿Confirmar decisión <strong>{{ decisionRendicion }}</strong> sobre {{ sel.codigo }}?</p>
+                  <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoDecision = false" [disabled]="procesando">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-primary" (click)="decidirRendicion()" [disabled]="procesando">Confirmar</button>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+
+            <div class="d-flex flex-wrap gap-2 pt-3 border-top mt-3" *ngIf="puedeContabilizar() && (sel.estado === 'Aprobada' || sel.estado === 'Contabilizada' || sel.estado === 'Repuesta')">
+              <a
+                class="btn btn-sm btn-outline-primary"
+                [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+                [queryParams]="{ tipo: 'RENDICION_FONDO_FIJO', id: sel.rendicionFondoFijoId, asientoId: sel.asientoContableId }"
+              >
+                {{ sel.asientoContableId ? 'Ver asiento #' + sel.asientoContableId : 'Contabilizar rendición' }}
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: REPOSICIONES -->
+  <div *ngIf="tabActiva === 'reposiciones'">
+    <div *ngIf="!tieneRolEntregarReponer" class="alert alert-info py-2 small mb-4">
+      <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+      La ejecución de reposiciones corresponde a <code>EJECUTOR_TESORERIA</code> o <code>CAJERO_TESORERIA</code>. A continuación se muestra el seguimiento de rendiciones aprobadas y repuestas.
+    </div>
+
+    <section *appTieneRol="rolesEntregarReponer; requiereEscritura: true" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3">
+        <h2 class="h6 fw-bold mb-0">Reponer fondo fijo desde rendición aprobada ({{ rendicionesParaReponer.length }} disponibles)</h2>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label for="repRend" class="form-label small fw-semibold">Rendición aprobada *</label>
+            <select id="repRend" class="form-select form-select-sm" [(ngModel)]="formReposicion.rendicionFondoFijoId" (ngModelChange)="alSeleccionarRendicionReposicion()">
+              <option [ngValue]="null">Selecciona rendición…</option>
+              <option *ngFor="let r of rendicionesParaReponer" [ngValue]="r.rendicionFondoFijoId">
+                {{ r.codigo }} · Gastado: {{ r.importeGastado | formatoMoneda }} ({{ r.estado }})
+              </option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label for="repImp" class="form-label small fw-semibold">Importe repuesto *</label>
+            <input id="repImp" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="formReposicion.importeRepuesto" />
+          </div>
+          <div class="col-md-2">
+            <label for="repMed" class="form-label small fw-semibold">Medio</label>
+            <select id="repMed" class="form-select form-select-sm" [(ngModel)]="formReposicion.medioPagoCodigo">
+              <option *ngFor="let m of mediosPago" [value]="m.codigo">{{ m.etiqueta }}</option>
+            </select>
+          </div>
+          <div class="col-md-4" *ngIf="formReposicion.medioPagoCodigo !== 'EFECTIVO'">
+            <label for="repBco" class="form-label small fw-semibold">Cuenta bancaria *</label>
+            <select id="repBco" class="form-select form-select-sm" [(ngModel)]="formReposicion.cuentaBancariaId">
+              <option [ngValue]="null">Selecciona cuenta…</option>
+              <option *ngFor="let cb of cuentasBancariasActivas" [ngValue]="cb.cuentaBancariaId">{{ etiquetaCuenta(cb) }}</option>
+            </select>
+          </div>
+          <div class="col-md-4" *ngIf="formReposicion.medioPagoCodigo === 'EFECTIVO'">
+            <label for="repCaj" class="form-label small fw-semibold">Caja abierta *</label>
+            <select id="repCaj" class="form-select form-select-sm" [(ngModel)]="formReposicion.cajaId">
+              <option [ngValue]="null">Selecciona caja…</option>
+              <option *ngFor="let c of cajasAbiertas" [ngValue]="c.cajaId">{{ c.codigo }} - {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label for="repRef" class="form-label small fw-semibold">Referencia *</label>
+            <input id="repRef" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="formReposicion.referencia" placeholder="REP-FF-2026-001" />
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-3">
+          <button *ngIf="!confirmandoReposicion" type="button" class="btn btn-sm btn-primary" [disabled]="!formReposicion.rendicionFondoFijoId || procesando" (click)="confirmandoReposicion = true">
+            Ejecutar reposición
+          </button>
+          <ng-container *ngIf="confirmandoReposicion">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoReposicion = false" [disabled]="procesando">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-success" (click)="reponerFondo()" [disabled]="procesando">Confirmar reposición</button>
+          </ng-container>
+        </div>
+      </div>
+    </section>
+
+    <section *ngIf="reposicionesRecientes.length > 0" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3">
+        <h3 class="h6 fw-bold mb-0">Reposiciones ejecutadas en esta sesión</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Código</th>
+              <th scope="col">ID</th>
+              <th scope="col">Fecha</th>
+              <th scope="col" class="text-end">Importe</th>
+              <th scope="col">Referencia</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="text-end">Contabilización</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let rep of reposicionesRecientes">
+              <td class="font-monospace fw-semibold small">{{ rep.codigo }}</td>
+              <td class="font-monospace small">#{{ rep.reposicionFondoFijoId }}</td>
+              <td class="small">{{ rep.fechaReposicion | date:'dd/MM/yyyy' }}</td>
+              <td class="text-end font-monospace">{{ rep.importeRepuesto | formatoMoneda }}</td>
+              <td class="font-monospace small">{{ rep.referencia }}</td>
+              <td><span class="badge" [ngClass]="claseBadge(rep.estado)">{{ rep.estado }}</span></td>
+              <td class="text-end">
+                <a
+                  *ngIf="puedeContabilizar()"
+                  class="btn btn-sm btn-outline-primary"
+                  [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+                  [queryParams]="{ tipo: 'REPOSICION_FONDO_FIJO', id: rep.reposicionFondoFijoId, asientoId: rep.asientoContableId }"
+                >
+                  Contabilizar
+                </a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h3 class="h6 fw-bold mb-0">Seguimiento de rendiciones para reposición</h3>
+        <span class="small text-muted">Aprobadas, contabilizadas y repuestas</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Rendición</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Fondo / Entrega</th>
+              <th scope="col" class="text-end">Gastado</th>
+              <th scope="col" class="text-end">Devuelto</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="text-end">Trazabilidad</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of rendicionesConSeguimientoReposicion">
+              <td class="font-monospace fw-semibold small">{{ r.codigo }}</td>
+              <td class="small">{{ r.fechaRendicion | date:'dd/MM/yyyy' }}</td>
+              <td class="small">Fondo #{{ r.fondoFijoId }} · Ent #{{ r.entregaFondoFijoId }}</td>
+              <td class="text-end font-monospace">{{ r.importeGastado | formatoMoneda }}</td>
+              <td class="text-end font-monospace">{{ r.importeDevuelto | formatoMoneda }}</td>
+              <td><span class="badge" [ngClass]="claseBadge(r.estado)">{{ r.estado }}</span></td>
+              <td class="text-end">
+                <a
+                  *ngIf="puedeContabilizar()"
+                  class="btn btn-sm btn-outline-primary"
+                  [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+                  [queryParams]="{ tipo: r.estado === 'Repuesta' ? 'REPOSICION_FONDO_FIJO' : 'RENDICION_FONDO_FIJO', id: r.rendicionFondoFijoId, asientoId: r.asientoContableId }"
+                >
+                  {{ r.asientoContableId ? 'Ver asiento #' + r.asientoContableId : 'Operaciones contables' }}
+                </a>
+                <span *ngIf="!puedeContabilizar()" class="small text-muted">
+                  {{ r.estado === 'Repuesta' ? 'Reposición ejecutada' : 'Pendiente de reposición' }}
+                </span>
+              </td>
+            </tr>
+            <tr *ngIf="rendicionesConSeguimientoReposicion.length === 0">
+              <td colspan="7" class="text-center text-muted py-4">
+                No existen rendiciones aprobadas o repuestas registradas.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</section>

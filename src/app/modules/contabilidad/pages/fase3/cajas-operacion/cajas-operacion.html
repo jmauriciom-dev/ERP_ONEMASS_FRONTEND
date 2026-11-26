@@ -1,0 +1,469 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Caja y Fondo Fijo / Cajas</p>
+      <h1 class="h3 fw-bold mb-1">Cajas, Sesiones, Arqueos y Cierre</h1>
+      <p class="text-muted mb-0">
+        Administración de cajas generales (cuenta 1011), sesiones únicas abiertas, movimientos, arqueos por denominación y cierre controlado.
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <ng-container *appTieneRol="rolesMaestro; requiereEscritura: true">
+        <button type="button" class="btn btn-primary btn-sm" (click)="toggleCrearCaja()">
+          <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+          {{ mostrarCrearCaja ? 'Cerrar formulario' : 'Nueva caja' }}
+        </button>
+      </ng-container>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargarCajas()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button *ngIf="errorConcurrencia && cajaSeleccionada" type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarSesiones(cajaSeleccionada.cajaId)">
+      Recargar sesión
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Crear caja -->
+  <section *ngIf="mostrarCrearCaja" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h2 class="h6 fw-bold mb-0">Crear caja en maestro</h2>
+    </div>
+    <div class="card-body">
+      <div *ngIf="avisoCuentasContables" class="alert alert-warning py-1 px-2 small mb-3">
+        {{ avisoCuentasContables }}
+      </div>
+      <div class="row g-3">
+        <div class="col-md-2">
+          <label for="cjCod" class="form-label small fw-semibold">Código *</label>
+          <input id="cjCod" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="nuevaCaja.codigo" placeholder="CAJA-CEDI-01" />
+        </div>
+        <div class="col-md-3">
+          <label for="cjNom" class="form-label small fw-semibold">Nombre *</label>
+          <input id="cjNom" type="text" class="form-control form-control-sm" [(ngModel)]="nuevaCaja.nombre" />
+        </div>
+        <div class="col-md-3">
+          <label for="cjSuc" class="form-label small fw-semibold">Sucursal *</label>
+          <select id="cjSuc" class="form-select form-select-sm" [(ngModel)]="nuevaCaja.sucursalId">
+            <option [ngValue]="0">Selecciona sucursal…</option>
+            <option *ngFor="let s of sucursalesOperables" [ngValue]="s.sucursalId">{{ s.etiqueta }}</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="cjMon" class="form-label small fw-semibold">Moneda</label>
+          <select id="cjMon" class="form-select form-select-sm" [(ngModel)]="nuevaCaja.monedaCodigo">
+            <option value="PEN">PEN</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="cjTol" class="form-label small fw-semibold">Tolerancia</label>
+          <input id="cjTol" type="number" step="0.01" min="0" class="form-control form-control-sm text-end" [(ngModel)]="nuevaCaja.toleranciaDiferencia" />
+        </div>
+        <div class="col-md-5">
+          <label for="cjCta" class="form-label small fw-semibold">Cuenta contable (1011) *</label>
+          <select *ngIf="cuentasCaja1011.length > 0" id="cjCta" class="form-select form-select-sm" [(ngModel)]="nuevaCaja.cuentaContableId">
+            <option [ngValue]="0">Selecciona cuenta…</option>
+            <option *ngFor="let c of cuentasCaja1011" [ngValue]="c.cuentaContableId">{{ c.codigo }} - {{ c.nombre }}</option>
+          </select>
+          <input *ngIf="cuentasCaja1011.length === 0" id="cjCta" type="number" min="1" class="form-control form-control-sm" [(ngModel)]="nuevaCaja.cuentaContableId" placeholder="ID cuenta contable 1011" />
+        </div>
+        <div class="col-md-3">
+          <label for="cjResp" class="form-label small fw-semibold">Responsable Usuario ID (opc.)</label>
+          <input id="cjResp" type="number" min="1" class="form-control form-control-sm" [(ngModel)]="nuevaCaja.responsableUsuarioId" />
+        </div>
+      </div>
+      <div class="d-flex justify-content-end mt-3">
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="procesando" (click)="crearCaja()">Guardar caja</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Maestro de cajas -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Nombre</th>
+            <th scope="col">Sucursal</th>
+            <th scope="col">Moneda / Cta</th>
+            <th scope="col" class="text-end">Tolerancia</th>
+            <th scope="col">Sesión abierta</th>
+            <th scope="col" class="text-end">Saldo teórico</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Operar</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of cajas" [class.table-active]="cajaSeleccionada?.cajaId === c.cajaId">
+            <td class="font-monospace fw-semibold small">{{ c.codigo }}</td>
+            <td class="small">{{ c.nombre }}</td>
+            <td class="small">{{ nombreSucursal(c.sucursalId) }}</td>
+            <td class="small">{{ c.monedaCodigo }} · Cta #{{ c.cuentaContableId }}</td>
+            <td class="text-end font-monospace small">{{ c.toleranciaDiferencia | formatoMoneda:c.monedaCodigo }}</td>
+            <td class="small">
+              <span *ngIf="c.sesionAbiertaId" class="badge bg-success text-white">Sesión #{{ c.sesionAbiertaId }}</span>
+              <span *ngIf="!c.sesionAbiertaId" class="text-muted">Sin sesión</span>
+            </td>
+            <td class="text-end font-monospace fw-semibold">
+              {{ c.saldoTeoricoActual !== null && c.saldoTeoricoActual !== undefined ? (c.saldoTeoricoActual | formatoMoneda:c.monedaCodigo) : '—' }}
+            </td>
+            <td><span class="badge" [ngClass]="claseBadge(c.estado)">{{ c.estado }}</span></td>
+            <td class="text-end">
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="seleccionarCaja(c)">Gestionar</button>
+            </td>
+          </tr>
+          <tr *ngIf="cajas.length === 0">
+            <td colspan="9" class="text-center text-muted py-4">No hay cajas registradas para las sucursales visibles.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Operación de caja seleccionada -->
+  <section *ngIf="cajaSeleccionada as caja" class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <span class="small text-muted d-block">Caja #{{ caja.cajaId }} · Tolerancia {{ caja.toleranciaDiferencia | formatoMoneda:caja.monedaCodigo }}</span>
+        <h2 class="h5 fw-bold mb-0">{{ caja.codigo }} — {{ caja.nombre }}</h2>
+      </div>
+      <div class="btn-group btn-group-sm" role="tablist" aria-label="Secciones de caja">
+        <button type="button" class="btn" [ngClass]="tabActiva === 'apertura' ? 'btn-primary' : 'btn-outline-primary'" (click)="tabActiva = 'apertura'">Apertura</button>
+        <button type="button" class="btn" [ngClass]="tabActiva === 'movimientos' ? 'btn-primary' : 'btn-outline-primary'" (click)="tabActiva = 'movimientos'">Movimientos</button>
+        <button type="button" class="btn" [ngClass]="tabActiva === 'arqueo' ? 'btn-primary' : 'btn-outline-primary'" (click)="tabActiva = 'arqueo'">Arqueos</button>
+        <button type="button" class="btn" [ngClass]="tabActiva === 'cierre' ? 'btn-primary' : 'btn-outline-primary'" (click)="tabActiva = 'cierre'">Cierre</button>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div *ngIf="cargandoSesiones" class="text-center py-4">
+        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Cargando sesiones</span></div>
+      </div>
+
+      <ng-container *ngIf="!cargandoSesiones">
+        <!-- Selector de sesión histórica + resumen -->
+        <div class="row g-3 mb-4 small" *ngIf="sesiones.length > 0">
+          <div class="col-md-4">
+            <label for="cjSesSel" class="form-label fw-semibold">Sesión visualizada</label>
+            <select id="cjSesSel" class="form-select form-select-sm" [(ngModel)]="sesionSeleccionada">
+              <option *ngFor="let s of sesiones" [ngValue]="s">
+                Sesión #{{ s.cajaSesionId }} ({{ s.estado }}) — {{ s.fechaHoraApertura | date:'dd/MM/yyyy HH:mm' }}
+              </option>
+            </select>
+          </div>
+          <ng-container *ngIf="sesionSeleccionada as ses">
+            <div class="col-md-2">
+              <span class="text-muted d-block">Saldo inicial</span>
+              <strong class="font-monospace">{{ ses.saldoInicial | formatoMoneda:caja.monedaCodigo }}</strong>
+            </div>
+            <div class="col-md-2">
+              <span class="text-muted d-block">Saldo teórico</span>
+              <strong class="font-monospace text-primary">{{ ses.saldoTeorico | formatoMoneda:caja.monedaCodigo }}</strong>
+            </div>
+            <div class="col-md-2">
+              <span class="text-muted d-block">Total contado / Dif.</span>
+              <strong class="font-monospace">
+                {{ ses.saldoContado !== null && ses.saldoContado !== undefined ? (ses.saldoContado | formatoMoneda:caja.monedaCodigo) : (ultimoArqueo(ses)?.totalContado !== undefined ? (ultimoArqueo(ses)!.totalContado | formatoMoneda:caja.monedaCodigo) : '—') }}
+              </strong>
+              <small class="d-block font-monospace" *ngIf="ses.diferencia !== null && ses.diferencia !== undefined">
+                Dif: {{ ses.diferencia | formatoMoneda:caja.monedaCodigo }}
+              </small>
+            </div>
+            <div class="col-md-2">
+              <span class="text-muted d-block">Estado sesión / arqueo</span>
+              <span class="badge me-1" [ngClass]="claseBadge(ses.estado)">{{ ses.estado }}</span>
+              <span *ngIf="ultimoArqueo(ses) as arq" class="badge" [ngClass]="claseBadge(arq.estado)">{{ arq.estado }}</span>
+            </div>
+          </ng-container>
+        </div>
+
+        <!-- TAB APERTURA -->
+        <div *ngIf="tabActiva === 'apertura'">
+          <div *ngIf="tieneSesionAbierta" class="alert alert-warning" role="alert">
+            <i class="bi bi-lock-fill me-2" aria-hidden="true"></i>
+            Esta caja ya tiene una sesión abierta (#{{ sesionAbierta?.cajaSesionId || caja.sesionAbiertaId }}). No se puede abrir una segunda sesión simultánea.
+          </div>
+
+          <ng-container *appTieneRol="rolesOperar; requiereEscritura: true">
+            <div *ngIf="!tieneSesionAbierta" class="border rounded p-3 bg-light">
+              <h3 class="h6 fw-bold mb-3">Abrir nueva sesión de caja</h3>
+              <div class="row g-3">
+                <div class="col-md-3">
+                  <label for="apSaldo" class="form-label small fw-semibold">Saldo inicial *</label>
+                  <input id="apSaldo" type="number" step="0.01" min="0" class="form-control form-control-sm text-end" [(ngModel)]="formApertura.saldoInicial" />
+                </div>
+                <div class="col-md-9">
+                  <label for="apObs" class="form-label small fw-semibold">Observación</label>
+                  <input id="apObs" type="text" class="form-control form-control-sm" [(ngModel)]="formApertura.observacion" />
+                </div>
+              </div>
+              <div class="mt-3 d-flex justify-content-end gap-2">
+                <button *ngIf="!confirmandoApertura" type="button" class="btn btn-sm btn-primary" (click)="confirmandoApertura = true">Abrir sesión</button>
+                <ng-container *ngIf="confirmandoApertura">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoApertura = false" [disabled]="procesando">Cancelar</button>
+                  <button type="button" class="btn btn-sm btn-success" (click)="abrirCaja()" [disabled]="procesando">Confirmar apertura</button>
+                </ng-container>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+
+        <!-- TAB MOVIMIENTOS -->
+        <div *ngIf="tabActiva === 'movimientos'">
+          <ng-container *appTieneRol="rolesOperar; requiereEscritura: true">
+            <div *ngIf="!sesionAbierta" class="alert alert-secondary small">
+              Los movimientos de caja están bloqueados porque no existe una sesión abierta (las sesiones cerradas no admiten movimientos).
+            </div>
+
+            <div *ngIf="sesionAbierta" class="border rounded p-3 bg-light mb-3">
+              <h3 class="h6 fw-bold mb-2">Registrar movimiento en sesión #{{ sesionAbierta.cajaSesionId }}</h3>
+              <div class="row g-2 align-items-end">
+                <div class="col-md-2">
+                  <label for="mcTipo" class="form-label small fw-semibold">Tipo</label>
+                  <select id="mcTipo" class="form-select form-select-sm" [(ngModel)]="formMovimiento.tipoMovimiento" (ngModelChange)="alCambiarTipoMovimiento()">
+                    <option value="INGRESO">INGRESO</option>
+                    <option value="EGRESO">EGRESO</option>
+                    <option value="REPOSICION">REPOSICION</option>
+                    <option value="RENDICION">RENDICION</option>
+                    <option value="AJUSTE">AJUSTE</option>
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <label for="mcSentido" class="form-label small fw-semibold">Sentido</label>
+                  <select id="mcSentido" class="form-select form-select-sm" [(ngModel)]="formMovimiento.esIngreso" [disabled]="formMovimiento.tipoMovimiento === 'INGRESO' || formMovimiento.tipoMovimiento === 'EGRESO'">
+                    <option [ngValue]="true">Ingreso (+)</option>
+                    <option [ngValue]="false">Egreso (-)</option>
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <label for="mcImp" class="form-label small fw-semibold">Importe *</label>
+                  <input id="mcImp" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="formMovimiento.importe" />
+                </div>
+                <div class="col-md-2">
+                  <label for="mcRef" class="form-label small fw-semibold">Referencia *</label>
+                  <input id="mcRef" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="formMovimiento.referencia" />
+                </div>
+                <div class="col-md-3">
+                  <label for="mcCon" class="form-label small fw-semibold">Concepto *</label>
+                  <input id="mcCon" type="text" class="form-control form-control-sm" [(ngModel)]="formMovimiento.concepto" />
+                </div>
+                <div class="col-md-1">
+                  <button type="button" class="btn btn-sm btn-primary w-100" [disabled]="procesando" (click)="registrarMovimiento()">Grabar</button>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <div class="d-flex justify-content-end mb-2" *ngIf="sesionSeleccionada && sesionSeleccionada.movimientos.length > 0">
+            <button type="button" class="btn btn-sm btn-outline-success" (click)="exportarMovimientosCsv()">Exportar movimientos CSV</button>
+          </div>
+
+          <div class="table-responsive" *ngIf="sesionSeleccionada as ses">
+            <table class="table table-hover table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Código</th>
+                  <th scope="col">Fecha/Hora</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Concepto</th>
+                  <th scope="col">Referencia</th>
+                  <th scope="col" class="text-end">Saldo Ant.</th>
+                  <th scope="col" class="text-end">Importe</th>
+                  <th scope="col" class="text-end">Saldo Post.</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let m of ses.movimientos">
+                  <td class="font-monospace small">{{ m.codigo }}</td>
+                  <td class="small">{{ m.fechaHora | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td class="small">{{ m.tipoMovimiento }}</td>
+                  <td class="small">{{ m.concepto }}</td>
+                  <td class="font-monospace small">{{ m.referencia }}</td>
+                  <td class="text-end font-monospace small">{{ m.saldoAnterior | formatoMoneda:m.monedaCodigo }}</td>
+                  <td class="text-end font-monospace fw-semibold" [ngClass]="m.esIngreso ? 'text-success' : 'text-danger'">
+                    {{ m.esIngreso ? '+' : '-' }}{{ m.importe | formatoMoneda:m.monedaCodigo }}
+                  </td>
+                  <td class="text-end font-monospace fw-bold">{{ m.saldoPosterior | formatoMoneda:m.monedaCodigo }}</td>
+                </tr>
+                <tr *ngIf="ses.movimientos.length === 0">
+                  <td colspan="8" class="text-center text-muted py-3">Sin movimientos registrados en esta sesión.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB ARQUEO -->
+        <div *ngIf="tabActiva === 'arqueo'">
+          <ng-container *appTieneRol="rolesOperar; requiereEscritura: true">
+            <div *ngIf="sesionAbierta" class="mb-4">
+              <div class="alert alert-info py-2 small">
+                <i class="bi bi-calculator me-1" aria-hidden="true"></i>
+                Vista previa calculada en Angular. El Backend recalcula y valida el efectivo contado, total contado y la diferencia final.
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-3">
+                  <thead class="table-light">
+                    <tr>
+                      <th scope="col">Denominación</th>
+                      <th scope="col" style="width: 150px;">Cantidad</th>
+                      <th scope="col" class="text-end">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let l of lineasArqueo">
+                      <td class="font-monospace">{{ l.denominacion | formatoMoneda:caja.monedaCodigo }}</td>
+                      <td>
+                        <input type="number" min="0" step="1" class="form-control form-control-sm text-end" [(ngModel)]="l.cantidad" [attr.aria-label]="'Cantidad para ' + l.denominacion" />
+                      </td>
+                      <td class="text-end font-monospace">{{ calcularSubtotal(l.denominacion, l.cantidad) | formatoMoneda:caja.monedaCodigo }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                  <label for="arqOtros" class="form-label small fw-semibold">Otros medios</label>
+                  <input id="arqOtros" type="number" min="0" step="0.01" class="form-control form-control-sm text-end" [(ngModel)]="arqueoOtrosMedios" />
+                </div>
+                <div class="col-md-5">
+                  <label for="arqObs" class="form-label small fw-semibold">Observación de arqueo</label>
+                  <input id="arqObs" type="text" class="form-control form-control-sm" [(ngModel)]="arqueoObservacion" />
+                </div>
+                <div class="col-md-4 text-end small">
+                  <div>Total contado (vista previa): <strong class="font-monospace">{{ totalContadoPreview | formatoMoneda:caja.monedaCodigo }}</strong></div>
+                  <div>Saldo teórico: <strong class="font-monospace">{{ sesionAbierta.saldoTeorico | formatoMoneda:caja.monedaCodigo }}</strong></div>
+                  <div [ngClass]="diferenciaArqueoPreview === 0 ? 'text-success' : 'text-warning fw-bold'">
+                    Diferencia previa: <strong class="font-monospace">{{ diferenciaArqueoPreview | formatoMoneda:caja.monedaCodigo }}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2 mt-3">
+                <button *ngIf="!confirmandoArqueo" type="button" class="btn btn-sm btn-primary" (click)="confirmandoArqueo = true">Registrar arqueo</button>
+                <ng-container *ngIf="confirmandoArqueo">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoArqueo = false" [disabled]="procesando">Cancelar</button>
+                  <button type="button" class="btn btn-sm btn-success" (click)="registrarArqueo()" [disabled]="procesando">Confirmar arqueo</button>
+                </ng-container>
+              </div>
+            </div>
+          </ng-container>
+
+          <div *ngIf="sesionSeleccionada as ses">
+            <h3 class="h6 fw-bold mb-2">Arqueos de la sesión</h3>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Fecha/Hora</th>
+                    <th scope="col" class="text-end">Saldo teórico</th>
+                    <th scope="col" class="text-end">Efectivo</th>
+                    <th scope="col" class="text-end">Total contado</th>
+                    <th scope="col" class="text-end">Diferencia</th>
+                    <th scope="col">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let a of ses.arqueos">
+                    <td class="font-monospace small">#{{ a.arqueoCajaId }}</td>
+                    <td class="small">{{ a.fechaHora | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td class="text-end font-monospace">{{ a.saldoTeorico | formatoMoneda:caja.monedaCodigo }}</td>
+                    <td class="text-end font-monospace">{{ a.efectivoContado | formatoMoneda:caja.monedaCodigo }}</td>
+                    <td class="text-end font-monospace">{{ a.totalContado | formatoMoneda:caja.monedaCodigo }}</td>
+                    <td class="text-end font-monospace">{{ a.diferencia | formatoMoneda:caja.monedaCodigo }}</td>
+                    <td><span class="badge" [ngClass]="claseBadge(a.estado)">{{ a.estado }}</span></td>
+                  </tr>
+                  <tr *ngIf="ses.arqueos.length === 0">
+                    <td colspan="7" class="text-center text-muted py-3">No hay arqueos registrados en esta sesión.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB CIERRE -->
+        <div *ngIf="tabActiva === 'cierre'">
+          <ng-container *appTieneRol="rolesOperar; requiereEscritura: true">
+            <div *ngIf="sesionAbierta as sa" class="border rounded p-3 bg-light mb-3">
+              <h3 class="h6 fw-bold mb-3">Cerrar sesión #{{ sa.cajaSesionId }}</h3>
+              <div class="row g-3">
+                <div class="col-md-3">
+                  <label for="cieSaldo" class="form-label small fw-semibold">Saldo contado final *</label>
+                  <input id="cieSaldo" type="number" step="0.01" min="0" class="form-control form-control-sm text-end" [(ngModel)]="formCierre.saldoContado" />
+                </div>
+                <div class="col-md-3">
+                  <span class="text-muted small d-block">Saldo teórico / Diferencia</span>
+                  <strong class="font-monospace d-block">{{ sa.saldoTeorico | formatoMoneda:caja.monedaCodigo }}</strong>
+                  <span class="font-monospace small" [ngClass]="diferenciaCierrePreview === 0 ? 'text-success' : 'text-danger fw-bold'">
+                    Dif: {{ diferenciaCierrePreview | formatoMoneda:caja.monedaCodigo }}
+                  </span>
+                </div>
+                <div class="col-md-6">
+                  <label for="cieMotivo" class="form-label small fw-semibold">
+                    Motivo de diferencia {{ diferenciaCierrePreview !== 0 ? '* (obligatorio)' : '(opcional)' }}
+                  </label>
+                  <input id="cieMotivo" type="text" class="form-control form-control-sm" [(ngModel)]="formCierre.motivoDiferencia" placeholder="Ej. Sobrante por redondeo de caja" />
+                </div>
+                <div class="col-12">
+                  <label for="cieObs" class="form-label small fw-semibold">Observación de cierre</label>
+                  <input id="cieObs" type="text" class="form-control form-control-sm" [(ngModel)]="formCierre.observacion" />
+                </div>
+              </div>
+
+              <div *ngIf="cierreSuperaTolerancia" class="alert alert-danger py-2 small mt-3 mb-0" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                Advertencia: la diferencia ({{ diferenciaCierrePreview | formatoMoneda:caja.monedaCodigo }}) supera la tolerancia configurada ({{ caja.toleranciaDiferencia | formatoMoneda:caja.monedaCodigo }}). El Backend bloqueará el cierre sin aprobación previa.
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+                <small class="text-danger" *ngIf="faltaMotivoCierre">El motivo de diferencia es obligatorio cuando existe diferencia distinta de cero.</small>
+                <small class="text-muted" *ngIf="!faltaMotivoCierre">RowVersion sesión lista para cierre seguro.</small>
+                <div class="d-flex gap-2">
+                  <button *ngIf="!confirmandoCierre" type="button" class="btn btn-sm btn-danger" [disabled]="!puedeCerrarSesion" (click)="confirmandoCierre = true">Cerrar sesión</button>
+                  <ng-container *ngIf="confirmandoCierre">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoCierre = false" [disabled]="procesando">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-danger" (click)="cerrarCaja()" [disabled]="!puedeCerrarSesion">Confirmar cierre definitivo</button>
+                  </ng-container>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <div *ngIf="sesionSeleccionada as ses" class="small">
+            <div *ngIf="ses.estado === 'Cerrada'" class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span>
+                Sesión #{{ ses.cajaSesionId }} cerrada el {{ ses.fechaHoraCierre | date:'dd/MM/yyyy HH:mm' }}.
+                Diferencia final: <strong class="font-monospace">{{ ses.diferencia | formatoMoneda:caja.monedaCodigo }}</strong>.
+              </span>
+              <a
+                *ngIf="puedeContabilizar() && ses.diferencia && ses.diferencia !== 0"
+                class="btn btn-sm btn-primary"
+                [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+                [queryParams]="{ tipo: 'CIERRE_CAJA_DIFERENCIA', id: ses.cajaSesionId }"
+              >
+                Contabilizar diferencia de cierre
+              </a>
+            </div>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+  </section>
+</section>

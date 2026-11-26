@@ -147,16 +147,16 @@
           </thead>
           <tbody>
             <tr *ngFor="let mov of cta.movimientos">
-              <td class="font-monospace small fw-semibold">{{ mov.numeroAsiento }}</td>
-              <td class="small">{{ mov.fechaContable ? (mov.fechaContable | date:'dd/MM/yyyy') : '—' }}</td>
+              <td class="font-monospace small fw-semibold text-nowrap">{{ mov.numeroAsiento }}</td>
+              <td class="small text-nowrap">{{ mov.fechaContable ? (mov.fechaContable | date:'dd/MM/yyyy') : '—' }}</td>
               <td class="small">
                 <span>{{ mov.glosa }}</span>
                 <small *ngIf="mov.referencia" class="d-block text-muted">{{ mov.referencia }}</small>
               </td>
               <td class="small"><code>{{ mov.tipoOperacionCodigo || '—' }}</code></td>
-              <td class="text-end font-monospace">{{ mov.debe | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
-              <td class="text-end font-monospace">{{ mov.haber | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
-              <td class="text-end font-monospace fw-semibold">{{ mov.saldoAcumulado | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
+              <td class="text-end font-monospace text-nowrap">{{ mov.debe | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
+              <td class="text-end font-monospace text-nowrap">{{ mov.haber | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
+              <td class="text-end font-monospace fw-semibold text-nowrap">{{ mov.saldoAcumulado | formatoMoneda:(resultado.monedaCodigo || 'PEN') }}</td>
             </tr>
             <tr *ngIf="!cta.movimientos || cta.movimientos.length === 0">
               <td colspan="7" class="text-center text-muted py-3">Sin movimientos en el periodo consultado.</td>

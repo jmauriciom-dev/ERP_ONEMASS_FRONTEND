@@ -24,7 +24,23 @@ const GRUPOS = [
   { nombre: 'Recepción, inventario y activos', codigos: ['OPERADOR_RECEPCION', 'INSPECTOR_CALIDAD', 'CONTROL_INVENTARIO', 'CONTROL_PATRIMONIAL'] },
   { nombre: 'Distribución y transporte', codigos: ['OPERADOR_TIENDA', 'COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR'] },
   { nombre: 'Planeamiento', codigos: ['ANALISTA_PLANEAMIENTO'] },
-  { nombre: 'Finanzas', codigos: ['ANALISTA_CXP', 'PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'EJECUTOR_TESORERIA', 'CONTADOR'] },
+  {
+    nombre: 'Finanzas',
+    codigos: [
+      'ANALISTA_CXP',
+      'ANALISTA_CXC',
+      'ANALISTA_INGRESOS',
+      'ANALISTA_EGRESOS',
+      'CAJERO_TESORERIA',
+      'RESPONSABLE_FONDO_FIJO',
+      'APROBADOR_EGRESOS',
+      'PROGRAMADOR_PAGOS',
+      'AUTORIZADOR_PAGOS',
+      'EJECUTOR_TESORERIA',
+      'CONTADOR',
+      'CONTADOR_GENERAL',
+    ],
+  },
   { nombre: 'Ventas y CRM', codigos: ['VENDEDOR_CAJERO', 'ATENCION_CLIENTE'] },
 ];
 const ROLES_EXCLUSIVOS = ['ADMIN_ERP', 'AUDITOR', 'GERENCIA', ROL_GENERAL_PRUEBAS];

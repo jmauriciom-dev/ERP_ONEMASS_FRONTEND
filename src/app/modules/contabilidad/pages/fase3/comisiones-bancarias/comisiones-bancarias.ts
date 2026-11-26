@@ -1,0 +1,241 @@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { MATRIZ_ACCESO_FASE3 } from '../../../../../core/config/acceso.config';
+import { SucursalCatalogo } from '../../../../../core/models/compras/catalogos';
+import {
+  CategoriaEgresoDto,
+  CentroCostoListaDto,
+  ComisionBancariaDto,
+  CuentaBancariaDto,
+  RegistrarComisionBancariaDto,
+} from '../../../../../core/models/finanzas';
+import { AuthService } from '../../../../../core/services/auth';
+import { CatalogosService } from '../../../../../core/services/compras/catalogos.service';
+import {
+  BancosTesoreriaService,
+  CentrosCostoService,
+  CuentasBancariasService,
+  ErrorFinanzasService,
+  IngresosEgresosTesoreriaService,
+} from '../../../../../core/services/finanzas';
+import { ContextoSucursalFinanzasService } from '../../../../../core/services/finanzas/contexto-sucursal-finanzas.service';
+import { TieneRolDirective } from '../../../../../shared/directives/tiene-rol.directive';
+import { FormatoMonedaPipe } from '../../../../../shared/pipes/formato-moneda.pipe';
+import { obtenerClaseBadgeEstado } from '../../../../../shared/utils/estado-estilo';
+import {
+  etiquetaCuentaBancaria,
+  exportarTablaCsv,
+  fechaHoyIso,
+  normalizarReferencia,
+} from '../../../../../shared/utils/finanzas-fase3.util';
+
+@Component({
+  selector: 'app-comisiones-bancarias',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink, TieneRolDirective, FormatoMonedaPipe],
+  templateUrl: './comisiones-bancarias.html',
+})
+export class ComisionesBancarias implements OnInit {
+  private readonly bancosService = inject(BancosTesoreriaService);
+  private readonly cuentasService = inject(CuentasBancariasService);
+  private readonly tesoreriaService = inject(IngresosEgresosTesoreriaService);
+  private readonly centrosCostoService = inject(CentrosCostoService);
+  private readonly catalogosService = inject(CatalogosService);
+  private readonly contextoSucursal = inject(ContextoSucursalFinanzasService);
+  private readonly errorService = inject(ErrorFinanzasService);
+  private readonly auth = inject(AuthService);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly claseBadge = obtenerClaseBadgeEstado;
+  readonly etiquetaCuenta = etiquetaCuentaBancaria;
+  readonly rolesRegistrar = [...MATRIZ_ACCESO_FASE3.COMISIONES_REGISTRAR];
+
+  comisiones: ComisionBancariaDto[] = [];
+  cuentasBancarias: CuentaBancariaDto[] = [];
+  categoriasEgreso: CategoriaEgresoDto[] = [];
+  centrosCosto: CentroCostoListaDto[] = [];
+  sucursales: SucursalCatalogo[] = [];
+
+  filtroCuentaId: number | null = null;
+  busqueda = '';
+  cargando = false;
+  procesando = false;
+  confirmando = false;
+  mensajeError = '';
+  mensajeExito = '';
+
+  form = {
+    cuentaBancariaId: null as number | null,
+    sucursalId: null as number | null,
+    centroCostoId: null as number | null,
+    categoriaEgresoId: null as number | null,
+    fecha: fechaHoyIso(),
+    tipoCambio: null as number | null,
+    importe: null as number | null,
+    referencia: '',
+    concepto: '',
+  };
+
+  ngOnInit(): void {
+    const suc = this.contextoSucursal.sucursalActivaId();
+    if (suc && suc > 0) this.form.sucursalId = suc;
+    this.cargarDatos();
+  }
+
+  get cuentaSeleccionada(): CuentaBancariaDto | null {
+    return (
+      this.cuentasBancarias.find((c) => c.cuentaBancariaId === Number(this.form.cuentaBancariaId)) ??
+      null
+    );
+  }
+
+  get requiereTipoCambio(): boolean {
+    return Boolean(this.cuentaSeleccionada && this.cuentaSeleccionada.monedaCodigo !== 'PEN');
+  }
+
+  get formularioValido(): boolean {
+    return Boolean(
+      this.form.cuentaBancariaId &&
+        this.form.sucursalId &&
+        this.form.importe &&
+        Number(this.form.importe) > 0 &&
+        (!this.requiereTipoCambio || (this.form.tipoCambio && Number(this.form.tipoCambio) > 0)) &&
+        normalizarReferencia(this.form.referencia).length >= 2 &&
+        this.form.concepto.trim().length >= 2,
+    );
+  }
+
+  get comisionesFiltradas(): ComisionBancariaDto[] {
+    const q = this.busqueda.trim().toLowerCase();
+    return this.comisiones.filter((c) => {
+      if (this.filtroCuentaId && c.cuentaBancariaId !== Number(this.filtroCuentaId)) return false;
+      if (q) {
+        const txt = `${c.codigo} ${c.referencia} ${c.concepto}`.toLowerCase();
+        if (!txt.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  get sucursalesOperables(): { sucursalId: number; etiqueta: string }[] {
+    const autorizadas = this.contextoSucursal.sucursales();
+    if (autorizadas.length > 0 && !this.contextoSucursal.tieneAlcanceGlobalOperacion()) {
+      return autorizadas
+        .filter((s) => s.puedeOperar)
+        .map((s) => ({ sucursalId: s.sucursalId, etiqueta: `${s.codigo} - ${s.nombre}` }));
+    }
+    return this.sucursales
+      .filter((s) => s.activo)
+      .map((s) => ({ sucursalId: s.id, etiqueta: `${s.codigo} - ${s.nombre}` }));
+  }
+
+  cargarDatos(): void {
+    this.cargando = true;
+    this.mensajeError = '';
+
+    forkJoin({
+      comisiones: this.bancosService.listarComisiones().pipe(catchError(() => of([]))),
+      cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
+      categorias: this.tesoreriaService.listarCategoriasEgreso().pipe(catchError(() => of([]))),
+      centros: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
+      sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
+    })
+      .pipe(
+        finalize(() => {
+          this.cargando = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: (res) => {
+          this.comisiones = res.comisiones;
+          this.cuentasBancarias = res.cuentas.filter((c) => c.habilitado);
+          this.categoriasEgreso = res.categorias.filter((c) => c.habilitado);
+          this.centrosCosto = res.centros;
+          this.sucursales = res.sucursales;
+
+          if (!this.form.sucursalId && this.sucursalesOperables.length > 0) {
+            this.form.sucursalId = this.sucursalesOperables[0].sucursalId;
+          }
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  registrarComision(): void {
+    if (!this.formularioValido || this.procesando) return;
+
+    const dto: RegistrarComisionBancariaDto = {
+      cuentaBancariaId: Number(this.form.cuentaBancariaId),
+      sucursalId: Number(this.form.sucursalId),
+      centroCostoId: this.form.centroCostoId ? Number(this.form.centroCostoId) : null,
+      categoriaEgresoId: this.form.categoriaEgresoId ? Number(this.form.categoriaEgresoId) : null,
+      fecha: this.form.fecha || null,
+      tipoCambio: this.requiereTipoCambio ? Number(this.form.tipoCambio) : null,
+      importe: Number(this.form.importe),
+      referencia: normalizarReferencia(this.form.referencia),
+      concepto: this.form.concepto.trim(),
+    };
+
+    this.procesando = true;
+    this.mensajeError = '';
+    this.mensajeExito = '';
+
+    this.bancosService
+      .registrarComisionBancaria(dto)
+      .pipe(
+        finalize(() => {
+          this.procesando = false;
+          this.confirmando = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: (creada) => {
+          this.comisiones = [creada, ...this.comisiones];
+          this.form.importe = null;
+          this.form.referencia = '';
+          this.form.concepto = '';
+          this.mensajeExito = `Comisión bancaria ${creada.codigo} registrada (asiento esperado 6391 / 1041).`;
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  nombreCuenta(id: number): string {
+    const cb = this.cuentasBancarias.find((c) => c.cuentaBancariaId === id);
+    return cb ? this.etiquetaCuenta(cb) : `Cuenta #${id}`;
+  }
+
+  puedeContabilizar(): boolean {
+    return this.auth.tieneRol('CONTADOR', 'CONTADOR_GENERAL', 'ACCESO_GENERAL_PRUEBAS');
+  }
+
+  exportarCsv(): void {
+    exportarTablaCsv(
+      ['Código', 'Fecha', 'Cuenta', 'Moneda', 'Importe', 'Referencia', 'Concepto', 'Estado'],
+      this.comisionesFiltradas.map((c) => [
+        c.codigo,
+        c.fecha,
+        this.nombreCuenta(c.cuentaBancariaId),
+        c.monedaCodigo,
+        c.importe.toFixed(2),
+        c.referencia,
+        c.concepto,
+        c.estado,
+      ]),
+      'comisiones-bancarias.csv',
+    );
+  }
+}

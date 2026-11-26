@@ -1,5 +1,4 @@
 @import 'bootstrap/dist/css/bootstrap.min.css';
-@import 'bootstrap/dist/css/bootstrap.min.css';
 @import 'bootstrap-icons/font/bootstrap-icons.min.css';
 :root {
   /* Identidad Mass */
@@ -38,4 +37,11 @@ nav {
   position: sticky;
   top: 61px; /* Esta es la altura aproximada de tu barra blanca. Si notas que se monta o queda un hueco, ajusta este número (ej. 60px o 65px) */
   z-index: 1040;
+}
+
+/* Evita doble flecha (nativa + SVG Bootstrap) en selectores */
+select.form-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
 }

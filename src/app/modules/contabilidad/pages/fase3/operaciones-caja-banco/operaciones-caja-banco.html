@@ -1,0 +1,244 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Bancos / Caja ↔ Banco</p>
+      <h1 class="h3 fw-bold mb-1">Depósitos de Caja a Banco y Retiros de Banco a Caja</h1>
+      <p class="text-muted mb-0">
+        Operaciones atómicas entre caja con sesión abierta (1011) y cuenta bancaria enmascarada (1041) con asiento propuesto automático.
+      </p>
+    </div>
+
+    <div class="btn-group btn-group-sm" role="tablist">
+      <button type="button" class="btn" [ngClass]="tipoOperacion === 'DEPOSITO' ? 'btn-primary' : 'btn-outline-primary'" (click)="tipoOperacion = 'DEPOSITO'; confirmando = false">
+        Depósito Caja → Banco
+      </button>
+      <button type="button" class="btn" [ngClass]="tipoOperacion === 'RETIRO' ? 'btn-primary' : 'btn-outline-primary'" (click)="tipoOperacion = 'RETIRO'; confirmando = false">
+        Retiro Banco → Caja
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <div *ngIf="!tieneRolOperar" class="alert alert-info py-2 small mb-4">
+    <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+    El registro de depósitos Caja → Banco y retiros Banco → Caja requiere rol <code>CAJERO_TESORERIA</code> o <code>EJECUTOR_TESORERIA</code>. Abajo se muestra la disponibilidad actual y el historial reciente.
+  </div>
+
+  <section *appTieneRol="rolesOperar; requiereEscritura: true" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h2 class="h6 fw-bold mb-0">
+        {{ tipoOperacion === 'DEPOSITO' ? 'Registrar depósito de caja a banco (1041 / 1011)' : 'Registrar retiro de banco a caja (1011 / 1041)' }}
+      </h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="cbCaja" class="form-label small fw-semibold">Caja con sesión abierta *</label>
+          <select id="cbCaja" class="form-select form-select-sm" [(ngModel)]="form.cajaId">
+            <option [ngValue]="null">Selecciona caja abierta…</option>
+            <option *ngFor="let c of cajasAbiertas" [ngValue]="c.cajaId">
+              {{ c.codigo }} - {{ c.nombre }} (Teórico: {{ c.saldoTeoricoActual | formatoMoneda:c.monedaCodigo }})
+            </option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="cbBanco" class="form-label small fw-semibold">Cuenta bancaria *</label>
+          <select id="cbBanco" class="form-select form-select-sm" [(ngModel)]="form.cuentaBancariaId">
+            <option [ngValue]="null">Selecciona cuenta bancaria…</option>
+            <option *ngFor="let cb of cuentasActivas" [ngValue]="cb.cuentaBancariaId">{{ etiquetaCuenta(cb) }}</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="cbFecha" class="form-label small fw-semibold">Fecha</label>
+          <input id="cbFecha" type="date" class="form-control form-control-sm" [(ngModel)]="form.fecha" />
+        </div>
+        <div class="col-md-2">
+          <label for="cbImp" class="form-label small fw-semibold">Importe *</label>
+          <input id="cbImp" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="form.importe" />
+        </div>
+        <div class="col-md-4">
+          <label for="cbRef" class="form-label small fw-semibold">Referencia *</label>
+          <input id="cbRef" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="form.referencia" />
+        </div>
+        <div class="col-md-8">
+          <label for="cbCon" class="form-label small fw-semibold">Concepto *</label>
+          <input id="cbCon" type="text" class="form-control form-control-sm" [(ngModel)]="form.concepto" />
+        </div>
+      </div>
+
+      <div *ngIf="confirmando" class="alert alert-warning mt-3 mb-0" role="alert">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>
+            ¿Confirmar <strong>{{ tipoOperacion === 'DEPOSITO' ? 'Depósito Caja → Banco' : 'Retiro Banco → Caja' }}</strong>
+            por {{ form.importe | formatoMoneda }}?
+          </span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmando = false" [disabled]="procesando">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-success" (click)="ejecutarOperacion()" [disabled]="procesando">Confirmar operación</button>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="!confirmando" class="d-flex justify-content-end mt-3 pt-2 border-top">
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="!formularioValido || procesando" (click)="confirmando = true">
+          {{ tipoOperacion === 'DEPOSITO' ? 'Registrar depósito' : 'Registrar retiro' }}
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resultado atómico -->
+  <section *ngIf="resultado as res" class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0">Última operación ejecutada: {{ res.operacion }}</h2>
+      <span class="badge" [ngClass]="claseBadge(res.estadoAsiento)">{{ res.estadoAsiento }}</span>
+    </div>
+    <div class="card-body small">
+      <dl class="row mb-3">
+        <dt class="col-md-3 text-muted">Mov. Caja / Mov. Banco</dt>
+        <dd class="col-md-9 font-monospace">#{{ res.movimientoCajaId }} / #{{ res.movimientoBancarioId }}</dd>
+        <dt class="col-md-3 text-muted">Saldo caja posterior</dt>
+        <dd class="col-md-9 font-monospace fw-bold">{{ res.saldoCajaPosterior | formatoMoneda }}</dd>
+        <dt class="col-md-3 text-muted">Referencia</dt>
+        <dd class="col-md-9 font-monospace">{{ res.referencia }}</dd>
+        <dt class="col-md-3 text-muted">Asiento contable</dt>
+        <dd class="col-md-9 font-monospace">{{ res.numeroAsiento }} (ID #{{ res.asientoContableId }})</dd>
+      </dl>
+
+      <a
+        *ngIf="puedeContabilizar()"
+        class="btn btn-sm btn-outline-primary"
+        [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+        [queryParams]="{ asientoId: res.asientoContableId, tipo: tipoOperacion === 'DEPOSITO' ? 'DEPOSITO_CAJA_BANCO' : 'RETIRO_BANCO_CAJA' }"
+      >
+        Ir a contabilizar asiento #{{ res.asientoContableId }}
+      </a>
+    </div>
+  </section>
+
+  <!-- Disponibilidad actual (Cajas y Cuentas enmascaradas) + Historial Caja-Banco -->
+  <div class="row g-4 mt-1">
+    <div class="col-md-6">
+      <section class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">Cajas disponibles ({{ cajasAbiertas.length }} abiertas / {{ cajas.length }} total)</h2>
+          <a class="btn btn-sm btn-outline-secondary" routerLink="/contabilidad/caja/cajas">Ver cajas</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Caja</th>
+                <th scope="col">Sesión</th>
+                <th scope="col" class="text-end">Saldo teórico</th>
+                <th scope="col">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let c of cajas">
+                <td class="small"><strong class="font-monospace">{{ c.codigo }}</strong> — {{ c.nombre }}</td>
+                <td class="small">{{ c.sesionAbiertaId ? ('Sesión #' + c.sesionAbiertaId) : 'Sin sesión abierta' }}</td>
+                <td class="text-end font-monospace text-nowrap">
+                  {{ c.saldoTeoricoActual !== null && c.saldoTeoricoActual !== undefined ? (c.saldoTeoricoActual | formatoMoneda:c.monedaCodigo) : '—' }}
+                </td>
+                <td><span class="badge" [ngClass]="claseBadge(c.estado)">{{ c.estado }}</span></td>
+              </tr>
+              <tr *ngIf="cajas.length === 0">
+                <td colspan="4" class="text-center text-muted py-3">No existen cajas visibles.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-md-6">
+      <section class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">Cuentas bancarias activas ({{ cuentasBancariasActivas.length }})</h2>
+          <a class="btn btn-sm btn-outline-secondary" routerLink="/contabilidad/bancos/movimientos">Ver movimientos</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Banco / Cuenta enmascarada</th>
+                <th scope="col">Moneda</th>
+                <th scope="col">Tipo</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let cb of cuentasBancariasActivas">
+                <td class="small">{{ etiquetaCuenta(cb) }}</td>
+                <td class="small font-monospace">{{ cb.monedaCodigo }}</td>
+                <td class="small">{{ cb.tipoCuentaCodigo }}</td>
+              </tr>
+              <tr *ngIf="cuentasBancariasActivas.length === 0">
+                <td colspan="3" class="text-center text-muted py-3">No hay cuentas bancarias habilitadas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0">
+        Historial {{ tipoOperacion === 'DEPOSITO' ? 'Depósito Caja → Banco' : 'Retiro Banco → Caja' }} ({{ movimientosFiltrados.length }})
+      </h2>
+      <span class="small text-muted">Cuentas bancarias enmascaradas (****XXXX)</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Cuenta bancaria</th>
+            <th scope="col">Tipo / Origen</th>
+            <th scope="col">Referencia</th>
+            <th scope="col" class="text-end">Importe</th>
+            <th scope="col" class="text-end">Asiento</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let m of movimientosFiltrados">
+            <td class="font-monospace fw-semibold small text-nowrap">{{ m.codigo }}</td>
+            <td class="small text-nowrap">{{ m.fechaOperacion | date:'dd/MM/yyyy' }}</td>
+            <td class="small">{{ etiquetaCuentaPorId(m.cuentaBancariaId) }}</td>
+            <td class="small"><code>{{ m.tipoMovimiento }}</code> · {{ m.documentoOrigenTipo }}</td>
+            <td class="font-monospace small">{{ m.referencia }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ m.importe | formatoMoneda:m.monedaCodigo }}</td>
+            <td class="text-end">
+              <a
+                *ngIf="m.asientoContableId"
+                class="btn btn-sm btn-outline-primary"
+                [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+                [queryParams]="{ asientoId: m.asientoContableId, tipo: tipoOperacion === 'DEPOSITO' ? 'DEPOSITO_CAJA_BANCO' : 'RETIRO_BANCO_CAJA' }"
+              >
+                Asiento #{{ m.asientoContableId }}
+              </a>
+              <span *ngIf="!m.asientoContableId" class="small text-muted">—</span>
+            </td>
+          </tr>
+          <tr *ngIf="movimientosFiltrados.length === 0">
+            <td colspan="7" class="text-center text-muted py-4">
+              No se registran movimientos de {{ tipoOperacion === 'DEPOSITO' ? 'depósito caja → banco' : 'retiro banco → caja' }} para los criterios actuales.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>

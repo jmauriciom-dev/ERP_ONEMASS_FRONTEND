@@ -38,19 +38,19 @@
           <label for="bcHasta" class="form-label small fw-semibold">Fecha hasta</label>
           <input id="bcHasta" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.fechaHasta" />
         </div>
-        <div class="col-6 col-md-1">
+        <div class="col-6 col-md-2">
           <label for="bcNivel" class="form-label small fw-semibold">Nivel</label>
           <input id="bcNivel" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.nivel" min="1" max="6" />
         </div>
-        <div class="col-6 col-md-1">
+        <div class="col-6 col-md-2">
           <label for="bcSucursal" class="form-label small fw-semibold">Suc. ID</label>
           <input id="bcSucursal" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.sucursalId" min="1" />
         </div>
-        <div class="col-6 col-md-1">
+        <div class="col-6 col-md-2">
           <label for="bcCentroCosto" class="form-label small fw-semibold">C. Costo</label>
           <input id="bcCentroCosto" type="number" class="form-control form-control-sm" [(ngModel)]="filtros.centroCostoId" min="1" />
         </div>
-        <div class="col-6 col-md-1">
+        <div class="col-6 col-md-2">
           <label for="bcMoneda" class="form-label small fw-semibold">Moneda</label>
           <select id="bcMoneda" class="form-select form-select-sm" [(ngModel)]="filtros.monedaCodigo">
             <option value="">Todas</option>
@@ -154,16 +154,16 @@
         </thead>
         <tbody>
           <tr *ngFor="let l of balance.lineas">
-            <td class="font-monospace fw-semibold">{{ l.codigo }}</td>
+            <td class="font-monospace fw-semibold text-nowrap">{{ l.codigo }}</td>
             <td>{{ l.nombre }}</td>
             <td class="text-center">{{ l.nivel }}</td>
             <td class="small">{{ l.naturaleza }}</td>
-            <td class="text-end font-monospace">{{ l.saldoInicialDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace">{{ l.saldoInicialHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace">{{ l.movimientoDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace">{{ l.movimientoHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace fw-semibold">{{ l.saldoFinalDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace fw-semibold">{{ l.saldoFinalHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ l.saldoInicialDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ l.saldoInicialHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ l.movimientoDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ l.movimientoHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace fw-semibold text-nowrap">{{ l.saldoFinalDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace fw-semibold text-nowrap">{{ l.saldoFinalHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
           </tr>
           <tr *ngIf="balance.lineas.length === 0">
             <td colspan="10" class="text-center text-muted py-4">No existen cuentas para los filtros seleccionados.</td>
@@ -172,12 +172,12 @@
         <tfoot class="table-light fw-bold">
           <tr>
             <td colspan="4" class="text-end">TOTALES:</td>
-            <td class="text-end font-monospace">{{ balance.totalSaldoInicialDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace">{{ balance.totalSaldoInicialHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace text-primary">{{ balance.totalMovimientoDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace text-primary">{{ balance.totalMovimientoHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace text-primary">{{ balance.totalSaldoFinalDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
-            <td class="text-end font-monospace text-primary">{{ balance.totalSaldoFinalHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ balance.totalSaldoInicialDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ balance.totalSaldoInicialHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-primary text-nowrap">{{ balance.totalMovimientoDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-primary text-nowrap">{{ balance.totalMovimientoHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-primary text-nowrap">{{ balance.totalSaldoFinalDebe | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
+            <td class="text-end font-monospace text-primary text-nowrap">{{ balance.totalSaldoFinalHaber | formatoMoneda:(balance.monedaCodigo || 'PEN') }}</td>
           </tr>
         </tfoot>
       </table>

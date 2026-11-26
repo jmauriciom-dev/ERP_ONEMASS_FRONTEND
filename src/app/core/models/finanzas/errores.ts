@@ -9,7 +9,9 @@ export interface BackendErrorDto {
   detail?: string;
   errors?: Record<string, string[]>;
   message?: string;
+  mensaje?: string;
   codigo?: string;
+  traceId?: string;
   [key: string]: unknown;
 }
 
@@ -39,5 +41,6 @@ export interface DetalleErrorFinanzas {
   esSeparacionFunciones: boolean;
   requiereRecargar: boolean;
   accionRecomendada: 'RECARGAR' | 'INICIAR_SESION' | 'VERIFICAR_DATOS' | 'NINGUNA';
+  traceId?: string;
   timestamp: string;
 }

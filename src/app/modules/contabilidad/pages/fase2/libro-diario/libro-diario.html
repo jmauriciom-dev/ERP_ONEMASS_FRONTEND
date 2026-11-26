@@ -44,7 +44,10 @@
         </div>
         <div class="col-6 col-md-2">
           <label for="ldOperacion" class="form-label small fw-semibold">Operación</label>
-          <input id="ldOperacion" type="text" class="form-control form-control-sm" [(ngModel)]="filtros.tipoOperacion" placeholder="VENTA_MERCADERIA" />
+          <input id="ldOperacion" type="text" list="tiposOperacionLista" class="form-control form-control-sm" [(ngModel)]="filtros.tipoOperacion" placeholder="Ej. INGRESO_TESORERIA" />
+          <datalist id="tiposOperacionLista">
+            <option *ngFor="let op of tiposOperacionDisponibles" [value]="op"></option>
+          </datalist>
         </div>
         <div class="col-6 col-md-2">
           <label for="ldAsiento" class="form-label small fw-semibold">N.° Asiento</label>
@@ -160,8 +163,8 @@
         </thead>
         <tbody>
           <tr *ngFor="let item of resultado.items">
-            <td class="font-monospace fw-semibold small">{{ item.numeroAsiento }}</td>
-            <td class="small">{{ item.fechaContable ? (item.fechaContable | date:'dd/MM/yyyy') : '—' }}</td>
+            <td class="font-monospace fw-semibold small text-nowrap">{{ item.numeroAsiento }}</td>
+            <td class="small text-nowrap">{{ item.fechaContable ? (item.fechaContable | date:'dd/MM/yyyy') : '—' }}</td>
             <td class="small">
               <strong class="font-monospace">{{ item.codigoCuenta }}</strong>
               <span class="d-block text-muted">{{ item.nombreCuenta }}</span>
@@ -170,8 +173,8 @@
               <span>{{ item.glosa }}</span>
               <small *ngIf="item.documento" class="d-block text-muted font-monospace">{{ item.documento }}</small>
             </td>
-            <td class="text-end font-monospace">{{ item.debe | formatoMoneda:item.monedaCodigo }}</td>
-            <td class="text-end font-monospace">{{ item.haber | formatoMoneda:item.monedaCodigo }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ item.debe | formatoMoneda:item.monedaCodigo }}</td>
+            <td class="text-end font-monospace text-nowrap">{{ item.haber | formatoMoneda:item.monedaCodigo }}</td>
             <td class="small font-monospace">{{ item.monedaCodigo }} ({{ item.tipoCambio | number:'1.2-4' }})</td>
             <td class="small">{{ item.codigoSucursal || (item.sucursalId ? ('#' + item.sucursalId) : '—') }}</td>
             <td class="small">{{ item.terceroId ? ((item.terceroTipo || 'ID') + ' #' + item.terceroId) : '—' }}</td>
