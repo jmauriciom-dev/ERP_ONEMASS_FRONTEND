@@ -1,0 +1,165 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Tesorería / Aprobaciones</p>
+      <h1 class="h3 fw-bold mb-1">Aprobaciones de Solicitudes de Egreso</h1>
+      <p class="text-muted mb-0">
+        Evaluación de solicitudes en aprobación con control estricto de separación de funciones y concurrencia.
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-success btn-sm" (click)="exportarCsv()" [disabled]="solicitudesFiltradas.length === 0">
+        <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+        Exportar CSV
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargar()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button *ngIf="errorConcurrencia" type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargar()">
+      Recargar datos
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-3">
+          <label for="fApEst" class="form-label small fw-semibold">Estado</label>
+          <select id="fApEst" class="form-select form-select-sm" [(ngModel)]="filtroEstado">
+            <option value="EnAprobacion">Pendientes (EnAprobacion)</option>
+            <option value="">Todas</option>
+            <option value="Aprobada">Aprobada</option>
+            <option value="Observada">Observada</option>
+            <option value="Rechazada">Rechazada</option>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label for="fApBusq" class="form-label small fw-semibold">Buscar</label>
+          <input id="fApBusq" type="search" class="form-control form-control-sm" [(ngModel)]="busqueda" placeholder="Código, beneficiario, categoría…" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="row g-4">
+    <div [ngClass]="seleccionada ? 'col-lg-7' : 'col-12'">
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Código</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Sucursal</th>
+                <th scope="col">Beneficiario / Categoría</th>
+                <th scope="col" class="text-end">Importe</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of solicitudesFiltradas" [class.table-active]="seleccionada?.solicitudEgresoId === item.solicitudEgresoId">
+                <td class="font-monospace fw-semibold small">{{ item.codigo }}</td>
+                <td class="small">{{ item.fechaSolicitud | date:'dd/MM/yyyy' }}</td>
+                <td class="small">{{ nombreSucursal(item.sucursalId) }}</td>
+                <td class="small">
+                  <strong>{{ item.beneficiarioNombre }}</strong>
+                  <span class="d-block text-muted">{{ item.categoriaNombre }}</span>
+                </td>
+                <td class="text-end font-monospace">{{ item.importeSolicitado | formatoMoneda:item.monedaCodigo }}</td>
+                <td><span class="badge" [ngClass]="claseBadge(item.estado)">{{ item.estado }}</span></td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="seleccionar(item)">Evaluar</button>
+                </td>
+              </tr>
+              <tr *ngIf="solicitudesFiltradas.length === 0">
+                <td colspan="7" class="text-center text-muted py-4">No existen solicitudes para el filtro seleccionado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="seleccionada as sel" class="col-lg-5">
+      <aside class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="small text-muted d-block">Solicitud #{{ sel.solicitudEgresoId }}</span>
+            <h2 class="h6 fw-bold mb-0">{{ sel.codigo }}</h2>
+          </div>
+          <span class="badge" [ngClass]="claseBadge(sel.estado)">{{ sel.estado }}</span>
+        </div>
+        <div class="card-body small">
+          <dl class="row mb-3">
+            <dt class="col-4 text-muted">Beneficiario</dt>
+            <dd class="col-8">{{ sel.beneficiarioNombre }}</dd>
+            <dt class="col-4 text-muted">Categoría</dt>
+            <dd class="col-8">{{ sel.categoriaNombre }}</dd>
+            <dt class="col-4 text-muted">Importe</dt>
+            <dd class="col-8 font-monospace fw-bold">{{ sel.importeSolicitado | formatoMoneda:sel.monedaCodigo }}</dd>
+            <dt class="col-4 text-muted">Sustento</dt>
+            <dd class="col-8 font-monospace">{{ sel.documentoSustento }}</dd>
+            <dt class="col-4 text-muted">Concepto</dt>
+            <dd class="col-8">{{ sel.concepto }}</dd>
+          </dl>
+
+          <div *ngIf="bloqueadoPorSod" class="alert alert-warning py-2" role="alert">
+            <i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>
+            Separación de funciones: fuiste el solicitante (#{{ sel.solicitanteUsuarioId }}), por lo que no puedes aprobar ni rechazar esta solicitud.
+          </div>
+
+          <ng-container *appTieneRol="rolesDecidir; requiereEscritura: true">
+            <div *ngIf="sel.estado === 'EnAprobacion'" class="border-top pt-3">
+              <label for="apComentario" class="form-label fw-semibold">
+                Comentario {{ decision !== 'APROBAR' ? '(obligatorio)' : '(opcional al aprobar)' }}
+              </label>
+              <textarea
+                id="apComentario"
+                rows="2"
+                class="form-control form-control-sm mb-2"
+                [(ngModel)]="comentario"
+                placeholder="Motivo o sustento de la decisión…"
+              ></textarea>
+
+              <div *ngIf="!confirmandoDecision" class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-success" [disabled]="bloqueadoPorSod || procesando" (click)="prepararDecision('APROBAR')">
+                  Aprobar
+                </button>
+                <button type="button" class="btn btn-sm btn-warning" [disabled]="bloqueadoPorSod || procesando" (click)="prepararDecision('OBSERVAR')">
+                  Observar
+                </button>
+                <button type="button" class="btn btn-sm btn-danger" [disabled]="bloqueadoPorSod || procesando" (click)="prepararDecision('RECHAZAR')">
+                  Rechazar
+                </button>
+              </div>
+
+              <div *ngIf="confirmandoDecision" class="alert alert-warning p-2 mt-2 mb-0" role="alert">
+                <p class="mb-2">¿Confirmar decisión <strong>{{ decision }}</strong> sobre {{ sel.codigo }}?</p>
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoDecision = false" [disabled]="procesando">Cancelar</button>
+                  <button type="button" class="btn btn-sm btn-primary" (click)="ejecutarDecision()" [disabled]="!puedeDecidirSeleccionada">
+                    Confirmar decisión
+                  </button>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>

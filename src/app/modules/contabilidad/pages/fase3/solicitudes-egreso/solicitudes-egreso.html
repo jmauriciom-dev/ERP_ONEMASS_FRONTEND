@@ -1,0 +1,365 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Tesorería / Egresos</p>
+      <h1 class="h3 fw-bold mb-1">Solicitudes de Egreso</h1>
+      <p class="text-muted mb-0">
+        Creación y envío a aprobación de solicitudes de egreso no comerciales con control de centro de costo.
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-success btn-sm" (click)="exportarCsv()" [disabled]="solicitudesFiltradas.length === 0">
+        <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+        Exportar CSV
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargarDatos()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button *ngIf="errorConcurrencia" type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarDatos()">
+      Recargar datos
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Formulario solicitud -->
+  <section *appTieneRol="rolesEscribir; requiereEscritura: true" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h2 class="h6 fw-bold mb-0">Nueva solicitud de egreso</h2>
+      <ng-container *appTieneRol="rolesCategorias; requiereEscritura: true">
+        <button type="button" class="btn btn-sm btn-outline-primary" (click)="toggleNuevaCategoria()">
+          <i class="bi bi-tag me-1" aria-hidden="true"></i>
+          {{ mostrarNuevaCategoria ? 'Cerrar categoría' : 'Nueva categoría de egreso' }}
+        </button>
+      </ng-container>
+    </div>
+
+    <div class="card-body">
+      <div *ngIf="mostrarNuevaCategoria" class="border rounded p-3 bg-light mb-3">
+        <h3 class="h6 fw-bold mb-2">Crear categoría de egreso</h3>
+        <div *ngIf="avisoCuentasContables" class="alert alert-warning py-1 px-2 small mb-2">
+          {{ avisoCuentasContables }}
+        </div>
+        <div class="row g-2 align-items-end">
+          <div class="col-md-2">
+            <label for="catEgCod" class="form-label small fw-semibold">Código</label>
+            <input id="catEgCod" type="text" class="form-control form-control-sm" [(ngModel)]="nuevaCategoria.codigo" />
+          </div>
+          <div class="col-md-3">
+            <label for="catEgNom" class="form-label small fw-semibold">Nombre</label>
+            <input id="catEgNom" type="text" class="form-control form-control-sm" [(ngModel)]="nuevaCategoria.nombre" />
+          </div>
+          <div class="col-md-3">
+            <label for="catEgCta" class="form-label small fw-semibold">Cuenta contable</label>
+            <select *ngIf="cuentasContables.length > 0" id="catEgCta" class="form-select form-select-sm" [(ngModel)]="nuevaCategoria.cuentaContableId">
+              <option [ngValue]="0">Selecciona cuenta…</option>
+              <option *ngFor="let c of cuentasContables" [ngValue]="c.cuentaContableId">{{ c.codigo }} - {{ c.nombre }}</option>
+            </select>
+            <input *ngIf="cuentasContables.length === 0" id="catEgCta" type="number" min="1" class="form-control form-control-sm" [(ngModel)]="nuevaCategoria.cuentaContableId" placeholder="ID cuenta contable" />
+          </div>
+          <div class="col-md-2">
+            <div class="form-check">
+              <input id="catEgCc" type="checkbox" class="form-check-input" [(ngModel)]="nuevaCategoria.requiereCentroCosto" />
+              <label for="catEgCc" class="form-check-label small">Exige Centro Costo</label>
+            </div>
+          </div>
+          <div class="col-md-2">
+            <button type="button" class="btn btn-sm btn-primary w-100" [disabled]="guardandoCategoria" (click)="crearCategoria()">Guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label for="solSucursal" class="form-label small fw-semibold">Sucursal *</label>
+          <select id="solSucursal" class="form-select form-select-sm" [(ngModel)]="form.sucursalId">
+            <option [ngValue]="null">Selecciona sucursal…</option>
+            <option *ngFor="let s of sucursalesOperables" [ngValue]="s.sucursalId">{{ s.etiqueta }}</option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label for="solCategoria" class="form-label small fw-semibold">Categoría de egreso *</label>
+          <select id="solCategoria" class="form-select form-select-sm" [(ngModel)]="form.categoriaEgresoId">
+            <option [ngValue]="null">Selecciona categoría…</option>
+            <option *ngFor="let c of categorias" [ngValue]="c.categoriaEgresoId">
+              {{ c.codigo }} - {{ c.nombre }} ({{ c.codigoCuenta || '—' }})
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label for="solCentroCosto" class="form-label small fw-semibold">
+            Centro de costo {{ exigeCentroCosto ? '* (obligatorio)' : '(opcional)' }}
+          </label>
+          <select id="solCentroCosto" class="form-select form-select-sm" [(ngModel)]="form.centroCostoId">
+            <option [ngValue]="null">{{ exigeCentroCosto ? 'Selecciona centro de costo…' : 'Sin centro de costo' }}</option>
+            <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">{{ cc.codigo }} - {{ cc.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label for="solFecha" class="form-label small fw-semibold">Fecha solicitud</label>
+          <input id="solFecha" type="date" class="form-control form-control-sm" [(ngModel)]="form.fechaSolicitud" />
+        </div>
+
+        <div class="col-md-2">
+          <label for="solBenTipo" class="form-label small fw-semibold">Tipo beneficiario</label>
+          <select id="solBenTipo" class="form-select form-select-sm" [(ngModel)]="form.beneficiarioTipo">
+            <option value="PROVEEDOR">PROVEEDOR</option>
+            <option value="EMPLEADO">EMPLEADO</option>
+            <option value="TERCERO">TERCERO</option>
+            <option value="BANCO">BANCO</option>
+            <option value="OTRO">OTRO</option>
+          </select>
+        </div>
+
+        <div class="col-md-4">
+          <label for="solBenNom" class="form-label small fw-semibold">Nombre beneficiario *</label>
+          <input id="solBenNom" type="text" class="form-control form-control-sm" [(ngModel)]="form.beneficiarioNombre" />
+        </div>
+
+        <div class="col-md-2">
+          <label for="solMoneda" class="form-label small fw-semibold">Moneda *</label>
+          <select id="solMoneda" class="form-select form-select-sm" [(ngModel)]="form.monedaCodigo">
+            <option value="PEN">PEN (S/)</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label for="solTc" class="form-label small fw-semibold">Tipo cambio</label>
+          <input id="solTc" type="number" step="0.0001" min="0.0001" class="form-control form-control-sm" [(ngModel)]="form.tipoCambio" [disabled]="!requiereTipoCambio" />
+        </div>
+
+        <div class="col-md-2">
+          <label for="solImporte" class="form-label small fw-semibold">Importe *</label>
+          <input id="solImporte" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="form.importeSolicitado" />
+        </div>
+
+        <div class="col-md-4">
+          <label for="solSustento" class="form-label small fw-semibold">Documento de sustento *</label>
+          <input id="solSustento" type="text" class="form-control form-control-sm" [(ngModel)]="form.documentoSustento" placeholder="REC-LUZ-2026-11" />
+        </div>
+
+        <div class="col-md-8">
+          <label for="solConcepto" class="form-label small fw-semibold">Concepto *</label>
+          <input id="solConcepto" type="text" class="form-control form-control-sm" [(ngModel)]="form.concepto" />
+        </div>
+      </div>
+
+      <div *ngIf="exigeCentroCosto" class="alert alert-info py-2 small mt-3 mb-0">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+        La categoría {{ categoriaSeleccionada?.codigo }} ({{ categoriaSeleccionada?.codigoCuenta || 'cuenta 636' }}) exige Centro de Costo.
+      </div>
+
+      <!-- Detalles opcionales -->
+      <div class="mt-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-semibold text-muted">Detalles por línea (opcional)</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="agregarDetalle()">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+            Agregar línea
+          </button>
+        </div>
+        <div *ngFor="let d of detallesForm; let i = index" class="row g-2 mb-2 align-items-center">
+          <div class="col-md-5"><input type="text" class="form-control form-control-sm" [(ngModel)]="d.concepto" placeholder="Concepto" /></div>
+          <div class="col-md-2"><input type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="d.importe" /></div>
+          <div class="col-md-4">
+            <select class="form-select form-select-sm" [(ngModel)]="d.centroCostoId">
+              <option [ngValue]="null">Sin centro costo</option>
+              <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">{{ cc.codigo }} - {{ cc.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-md-1 text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Eliminar línea" (click)="quitarDetalle(i)">×</button>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="confirmandoCreacion" class="alert alert-warning mt-3 mb-0" role="alert">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>¿Confirmar registro de solicitud por <strong>{{ form.importeSolicitado | formatoMoneda:form.monedaCodigo }}</strong>?</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoCreacion = false" [disabled]="guardando">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-primary" (click)="crearSolicitud()" [disabled]="guardando">Confirmar creación</button>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="!confirmandoCreacion" class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+        <small class="text-danger" *ngIf="!formularioValido">{{ erroresFormulario[0] }}</small>
+        <small class="text-success" *ngIf="formularioValido">Solicitud completa lista para crear.</small>
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="!formularioValido || guardando" (click)="solicitarCreacion()">
+          Crear solicitud
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Filtros -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-3">
+          <label for="fSolSuc" class="form-label small fw-semibold">Sucursal</label>
+          <select id="fSolSuc" class="form-select form-select-sm" [(ngModel)]="filtros.sucursalId" (ngModelChange)="pagina = 1">
+            <option [ngValue]="null">Todas</option>
+            <option *ngFor="let s of sucursales" [ngValue]="s.id">{{ s.codigo }} - {{ s.nombre }}</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="fSolEst" class="form-label small fw-semibold">Estado</label>
+          <select id="fSolEst" class="form-select form-select-sm" [(ngModel)]="filtros.estado" (ngModelChange)="pagina = 1">
+            <option value="">Todos</option>
+            <option value="Borrador">Borrador</option>
+            <option value="EnAprobacion">EnAprobacion</option>
+            <option value="Aprobada">Aprobada</option>
+            <option value="Observada">Observada</option>
+            <option value="Rechazada">Rechazada</option>
+            <option value="Programada">Programada</option>
+            <option value="Ejecutada">Ejecutada</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="fSolMon" class="form-label small fw-semibold">Moneda</label>
+          <select id="fSolMon" class="form-select form-select-sm" [(ngModel)]="filtros.monedaCodigo" (ngModelChange)="pagina = 1">
+            <option value="">Todas</option>
+            <option value="PEN">PEN</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="fSolBusq" class="form-label small fw-semibold">Búsqueda</label>
+          <input id="fSolBusq" type="search" class="form-control form-control-sm" [(ngModel)]="filtros.busqueda" (ngModelChange)="pagina = 1" placeholder="Código, beneficiario, sustento…" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tabla + Detalle -->
+  <div class="row g-4">
+    <div [ngClass]="seleccionada ? 'col-lg-8' : 'col-12'">
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Código</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Sucursal</th>
+                <th scope="col">Categoría / Beneficiario</th>
+                <th scope="col" class="text-end">Importe</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of solicitudesPaginadas" [class.table-active]="seleccionada?.solicitudEgresoId === item.solicitudEgresoId">
+                <td class="font-monospace fw-semibold small">{{ item.codigo }}</td>
+                <td class="small">{{ item.fechaSolicitud | date:'dd/MM/yyyy' }}</td>
+                <td class="small">{{ nombreSucursal(item.sucursalId) }}</td>
+                <td class="small">
+                  <strong>{{ item.categoriaNombre }}</strong>
+                  <span class="d-block text-muted">{{ item.beneficiarioNombre }} · {{ item.documentoSustento }}</span>
+                </td>
+                <td class="text-end font-monospace">{{ item.importeSolicitado | formatoMoneda:item.monedaCodigo }}</td>
+                <td><span class="badge" [ngClass]="claseBadge(item.estado)">{{ item.estado }}</span></td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="verDetalle(item)">Detalle</button>
+                    <ng-container *appTieneRol="rolesEscribir; requiereEscritura: true">
+                      <button
+                        *ngIf="item.estado === 'Borrador' || item.estado === 'Observada'"
+                        type="button"
+                        class="btn btn-sm btn-warning"
+                        [disabled]="guardando"
+                        (click)="enviarAAprobacion(item)"
+                      >
+                        Enviar
+                      </button>
+                    </ng-container>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="solicitudesPaginadas.length === 0">
+                <td colspan="7" class="text-center text-muted py-4">No se encontraron solicitudes de egreso.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div *ngIf="totalPaginas > 1" class="card-footer bg-white d-flex justify-content-between align-items-center">
+          <span class="small text-muted">Página {{ pagina }} de {{ totalPaginas }}</span>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="pagina <= 1" (click)="pagina = pagina - 1">Anterior</button>
+            <button type="button" class="btn btn-outline-secondary" [disabled]="pagina >= totalPaginas" (click)="pagina = pagina + 1">Siguiente</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="seleccionada as sel" class="col-lg-4">
+      <aside class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="small text-muted d-block">Solicitud #{{ sel.solicitudEgresoId }}</span>
+            <h2 class="h6 fw-bold mb-0">{{ sel.codigo }}</h2>
+          </div>
+          <span class="badge" [ngClass]="claseBadge(sel.estado)">{{ sel.estado }}</span>
+        </div>
+        <div class="card-body small">
+          <dl class="row mb-3">
+            <dt class="col-5 text-muted">Beneficiario</dt>
+            <dd class="col-7">{{ sel.beneficiarioNombre }} ({{ sel.beneficiarioTipo }})</dd>
+            <dt class="col-5 text-muted">Categoría</dt>
+            <dd class="col-7">{{ sel.categoriaNombre }}</dd>
+            <dt class="col-5 text-muted">Centro costo</dt>
+            <dd class="col-7">{{ nombreCentroCosto(sel.centroCostoId) }}</dd>
+            <dt class="col-5 text-muted">Importe</dt>
+            <dd class="col-7 font-monospace fw-bold">{{ sel.importeSolicitado | formatoMoneda:sel.monedaCodigo }}</dd>
+            <dt class="col-5 text-muted">Sustento</dt>
+            <dd class="col-7 font-monospace">{{ sel.documentoSustento }}</dd>
+            <dt class="col-5 text-muted">Concepto</dt>
+            <dd class="col-7">{{ sel.concepto }}</dd>
+            <dt class="col-5 text-muted" *ngIf="sel.comentarioAprobacion">Obs./Decisión</dt>
+            <dd class="col-7" *ngIf="sel.comentarioAprobacion">{{ sel.comentarioAprobacion }}</dd>
+          </dl>
+
+          <ng-container *appTieneRol="rolesEscribir; requiereEscritura: true">
+            <div *ngIf="sel.estado === 'Borrador' || sel.estado === 'Observada'" class="d-grid mb-3">
+              <button type="button" class="btn btn-warning btn-sm" [disabled]="guardando" (click)="enviarAAprobacion(sel)">
+                <i class="bi bi-send me-1" aria-hidden="true"></i>
+                Enviar a aprobación
+              </button>
+            </div>
+          </ng-container>
+
+          <div *ngIf="sel.aprobaciones.length > 0" class="border-top pt-2">
+            <h3 class="small fw-bold mb-2">Historial de decisiones</h3>
+            <ul class="list-unstyled mb-0">
+              <li *ngFor="let ap of sel.aprobaciones" class="mb-2 pb-1 border-bottom">
+                <div class="d-flex justify-content-between">
+                  <span class="badge" [ngClass]="claseBadge(ap.decision)">{{ ap.decision }}</span>
+                  <span class="text-muted">{{ ap.fechaDecision | date:'dd/MM/yyyy HH:mm' }}</span>
+                </div>
+                <p class="mb-0 mt-1" *ngIf="ap.comentario">{{ ap.comentario }}</p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>

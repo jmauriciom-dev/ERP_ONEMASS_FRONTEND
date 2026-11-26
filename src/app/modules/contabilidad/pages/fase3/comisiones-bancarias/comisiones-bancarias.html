@@ -1,0 +1,163 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Bancos / Comisiones</p>
+      <h1 class="h3 fw-bold mb-1">Comisiones y Cargos Bancarios</h1>
+      <p class="text-muted mb-0">
+        Registro de comisiones, mantenimientos y portes bancarios con asiento contable esperado <code>6391 / 1041</code>.
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-success btn-sm" (click)="exportarCsv()" [disabled]="comisionesFiltradas.length === 0">Exportar CSV</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargarDatos()" [disabled]="cargando">Actualizar</button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <section *appTieneRol="rolesRegistrar; requiereEscritura: true" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0">Registrar comisión bancaria</h2>
+      <span class="badge bg-light text-dark border">Asiento esperado: Debe 6391 / Haber 1041</span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="comBco" class="form-label small fw-semibold">Cuenta bancaria *</label>
+          <select id="comBco" class="form-select form-select-sm" [(ngModel)]="form.cuentaBancariaId">
+            <option [ngValue]="null">Selecciona cuenta bancaria…</option>
+            <option *ngFor="let cb of cuentasBancarias" [ngValue]="cb.cuentaBancariaId">{{ etiquetaCuenta(cb) }}</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="comSuc" class="form-label small fw-semibold">Sucursal *</label>
+          <select id="comSuc" class="form-select form-select-sm" [(ngModel)]="form.sucursalId">
+            <option [ngValue]="null">Selecciona sucursal…</option>
+            <option *ngFor="let s of sucursalesOperables" [ngValue]="s.sucursalId">{{ s.etiqueta }}</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="comFecha" class="form-label small fw-semibold">Fecha</label>
+          <input id="comFecha" type="date" class="form-control form-control-sm" [(ngModel)]="form.fecha" />
+        </div>
+        <div class="col-md-3">
+          <label for="comImp" class="form-label small fw-semibold">Importe *</label>
+          <input id="comImp" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="form.importe" />
+        </div>
+        <div class="col-md-3">
+          <label for="comRef" class="form-label small fw-semibold">Referencia *</label>
+          <input id="comRef" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="form.referencia" />
+        </div>
+        <div class="col-md-2" *ngIf="requiereTipoCambio">
+          <label for="comTc" class="form-label small fw-semibold">Tipo cambio *</label>
+          <input id="comTc" type="number" step="0.0001" min="0.0001" class="form-control form-control-sm text-end" [(ngModel)]="form.tipoCambio" />
+        </div>
+        <div class="col-md-3">
+          <label for="comCc" class="form-label small fw-semibold">Centro costo (opc.)</label>
+          <select id="comCc" class="form-select form-select-sm" [(ngModel)]="form.centroCostoId">
+            <option [ngValue]="null">Sin centro costo</option>
+            <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">{{ cc.codigo }} - {{ cc.nombre }}</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="comCat" class="form-label small fw-semibold">Categoría egreso (opc.)</label>
+          <select id="comCat" class="form-select form-select-sm" [(ngModel)]="form.categoriaEgresoId">
+            <option [ngValue]="null">Automática (6391)</option>
+            <option *ngFor="let cat of categoriasEgreso" [ngValue]="cat.categoriaEgresoId">{{ cat.codigo }} - {{ cat.nombre }}</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label for="comCon" class="form-label small fw-semibold">Concepto *</label>
+          <input id="comCon" type="text" class="form-control form-control-sm" [(ngModel)]="form.concepto" placeholder="Comisión mantenimiento de cuenta" />
+        </div>
+      </div>
+
+      <div *ngIf="confirmando" class="alert alert-warning mt-3 mb-0">
+        <div class="d-flex justify-content-between align-items-center">
+          <span>¿Confirmar comisión bancaria por {{ form.importe | formatoMoneda:(cuentaSeleccionada?.monedaCodigo || 'PEN') }}?</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmando = false">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-primary" (click)="registrarComision()" [disabled]="procesando">Confirmar</button>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="!confirmando" class="d-flex justify-content-end mt-3 pt-2 border-top">
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="!formularioValido || procesando" (click)="confirmando = true">
+          Registrar comisión
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Filtros y lista -->
+  <section class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label for="fComBco" class="form-label small fw-semibold">Cuenta bancaria</label>
+          <select id="fComBco" class="form-select form-select-sm" [(ngModel)]="filtroCuentaId">
+            <option [ngValue]="null">Todas</option>
+            <option *ngFor="let cb of cuentasBancarias" [ngValue]="cb.cuentaBancariaId">{{ etiquetaCuenta(cb) }}</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="fComBusq" class="form-label small fw-semibold">Buscar</label>
+          <input id="fComBusq" type="search" class="form-control form-control-sm" [(ngModel)]="busqueda" placeholder="Código, referencia, concepto…" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Cuenta</th>
+            <th scope="col">Concepto</th>
+            <th scope="col">Referencia</th>
+            <th scope="col" class="text-end">Importe</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Contabilidad</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of comisionesFiltradas">
+            <td class="font-monospace fw-semibold small">{{ c.codigo }}</td>
+            <td class="small">{{ c.fecha | date:'dd/MM/yyyy' }}</td>
+            <td class="small">{{ nombreCuenta(c.cuentaBancariaId) }}</td>
+            <td class="small">{{ c.concepto }}</td>
+            <td class="font-monospace small">{{ c.referencia }}</td>
+            <td class="text-end font-monospace">{{ c.importe | formatoMoneda:c.monedaCodigo }}</td>
+            <td><span class="badge" [ngClass]="claseBadge(c.estado)">{{ c.estado }}</span></td>
+            <td class="text-end">
+              <a
+                *ngIf="puedeContabilizar()"
+                class="btn btn-sm btn-outline-primary"
+                [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+                [queryParams]="{ tipo: 'COMISION_BANCARIA', id: c.comisionBancariaId, asientoId: c.asientoContableId }"
+              >
+                {{ c.asientoContableId ? 'Asiento #' + c.asientoContableId : 'Contabilizar' }}
+              </a>
+            </td>
+          </tr>
+          <tr *ngIf="comisionesFiltradas.length === 0">
+            <td colspan="8" class="text-center text-muted py-4">No existen comisiones bancarias registradas.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

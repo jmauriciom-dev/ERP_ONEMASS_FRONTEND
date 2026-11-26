@@ -1,0 +1,177 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Bancos / Movimientos Bancarios</p>
+      <h1 class="h3 fw-bold mb-1">Movimientos Bancarios</h1>
+      <p class="text-muted mb-0">
+        Consulta de cargos y abonos bancarios en cuentas enmascaradas (****XXXX), referencia y trazabilidad de documento origen.
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-success btn-sm" (click)="exportarCsv()" [disabled]="movimientosFiltrados.length === 0">
+        <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+        Exportar CSV
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="consultarMovimientos()" [disabled]="cargando">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <!-- Filtros -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label for="fMbCuenta" class="form-label small fw-semibold">Cuenta bancaria</label>
+          <select id="fMbCuenta" class="form-select form-select-sm" [(ngModel)]="filtros.cuentaBancariaId">
+            <option [ngValue]="null">Todas las cuentas</option>
+            <option *ngFor="let cb of cuentasBancarias" [ngValue]="cb.cuentaBancariaId">{{ etiquetaCuenta(cb) }}</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="fMbDesde" class="form-label small fw-semibold">Desde</label>
+          <input id="fMbDesde" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.desde" />
+        </div>
+        <div class="col-md-2">
+          <label for="fMbHasta" class="form-label small fw-semibold">Hasta</label>
+          <input id="fMbHasta" type="date" class="form-control form-control-sm" [(ngModel)]="filtros.hasta" />
+        </div>
+        <div class="col-md-2">
+          <label for="fMbTipo" class="form-label small fw-semibold">Tipo</label>
+          <select id="fMbTipo" class="form-select form-select-sm" [(ngModel)]="filtros.tipoMovimiento" (ngModelChange)="pagina = 1">
+            <option value="">Todos</option>
+            <option value="Deposito">Deposito</option>
+            <option value="Retiro">Retiro</option>
+            <option value="TransferenciaSalida">TransferenciaSalida</option>
+            <option value="TransferenciaEntrada">TransferenciaEntrada</option>
+            <option value="Comision">Comision</option>
+            <option value="Cargo">Cargo</option>
+            <option value="Abono">Abono</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="fMbBusq" class="form-label small fw-semibold">Buscar</label>
+          <input id="fMbBusq" type="search" class="form-control form-control-sm" [(ngModel)]="filtros.busqueda" (ngModelChange)="pagina = 1" placeholder="Referencia, origen…" />
+        </div>
+        <div class="col-md-1">
+          <button type="button" class="btn btn-sm btn-primary w-100" (click)="consultarMovimientos()" [disabled]="cargando">Filtrar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resumen -->
+  <div class="row g-3 mb-4" *ngIf="!cargando">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm"><div class="card-body py-2">
+        <span class="small text-muted d-block">Movimientos</span>
+        <strong class="fs-5">{{ movimientosFiltrados.length }}</strong>
+      </div></div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm"><div class="card-body py-2">
+        <span class="small text-muted d-block">Total cargos</span>
+        <strong class="fs-5 font-monospace text-danger">{{ totalCargos | formatoMoneda }}</strong>
+      </div></div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm"><div class="card-body py-2">
+        <span class="small text-muted d-block">Total abonos</span>
+        <strong class="fs-5 font-monospace text-success">{{ totalAbonos | formatoMoneda }}</strong>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Tabla + Detalle -->
+  <div class="row g-4">
+    <div [ngClass]="seleccionado ? 'col-lg-8' : 'col-12'">
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Cuenta</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Tipo</th>
+                <th scope="col" class="text-end">Cargo</th>
+                <th scope="col" class="text-end">Abono</th>
+                <th scope="col">Referencia</th>
+                <th scope="col">Documento origen</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="text-end">Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let m of movimientosPaginados" [class.table-active]="seleccionado?.movimientoBancarioId === m.movimientoBancarioId">
+                <td class="small">{{ nombreCuenta(m.cuentaBancariaId) }}</td>
+                <td class="small">{{ m.fechaOperacion | date:'dd/MM/yyyy' }}</td>
+                <td class="small fw-semibold">{{ m.tipoMovimiento }}</td>
+                <td class="text-end font-monospace text-danger">{{ m.cargo | formatoMoneda:m.monedaCodigo }}</td>
+                <td class="text-end font-monospace text-success">{{ m.abono | formatoMoneda:m.monedaCodigo }}</td>
+                <td class="font-monospace small">{{ m.referencia }}</td>
+                <td class="small"><code>{{ m.documentoOrigenTipo }}</code> #{{ m.documentoOrigenId }}</td>
+                <td><span class="badge" [ngClass]="claseBadge(m.estado)">{{ m.estado }}</span></td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="verDetalle(m)">Ver</button>
+                </td>
+              </tr>
+              <tr *ngIf="movimientosPaginados.length === 0">
+                <td colspan="9" class="text-center text-muted py-4">No existen movimientos bancarios registrados.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div *ngIf="totalPaginas > 1" class="card-footer bg-white d-flex justify-content-between align-items-center">
+          <span class="small text-muted">Página {{ pagina }} de {{ totalPaginas }}</span>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="pagina <= 1" (click)="pagina = pagina - 1">Anterior</button>
+            <button type="button" class="btn btn-outline-secondary" [disabled]="pagina >= totalPaginas" (click)="pagina = pagina + 1">Siguiente</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="seleccionado as sel" class="col-lg-4">
+      <aside class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="small text-muted d-block">Movimiento #{{ sel.movimientoBancarioId }}</span>
+            <h2 class="h6 fw-bold mb-0">{{ sel.codigo }}</h2>
+          </div>
+          <span class="badge" [ngClass]="claseBadge(sel.estado)">{{ sel.estado }}</span>
+        </div>
+        <div class="card-body small">
+          <dl class="row mb-3">
+            <dt class="col-5 text-muted">Cuenta</dt>
+            <dd class="col-7">{{ nombreCuenta(sel.cuentaBancariaId) }}</dd>
+            <dt class="col-5 text-muted">Sucursal</dt>
+            <dd class="col-7">{{ nombreSucursal(sel.sucursalId) }}</dd>
+            <dt class="col-5 text-muted">Descripción</dt>
+            <dd class="col-7">{{ sel.descripcion }}</dd>
+            <dt class="col-5 text-muted">Conciliado</dt>
+            <dd class="col-7">{{ sel.conciliado ? 'Sí' : 'Pendiente' }}</dd>
+            <dt class="col-5 text-muted">Asiento ID</dt>
+            <dd class="col-7">{{ sel.asientoContableId ? '#' + sel.asientoContableId : '—' }}</dd>
+          </dl>
+          <a
+            *ngIf="sel.asientoContableId"
+            class="btn btn-sm btn-outline-primary"
+            [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+            [queryParams]="{ asientoId: sel.asientoContableId }"
+          >
+            Ver asiento #{{ sel.asientoContableId }}
+          </a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>

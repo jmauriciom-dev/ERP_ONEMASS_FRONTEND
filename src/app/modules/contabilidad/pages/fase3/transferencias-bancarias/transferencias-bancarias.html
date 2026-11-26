@@ -1,0 +1,230 @@
+<section class="container-fluid py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Bancos / Transferencias</p>
+      <h1 class="h3 fw-bold mb-1">Transferencias Bancarias entre Cuentas Propias</h1>
+      <p class="text-muted mb-0">
+        Traslados internos entre cuentas bancarias propias con autorización, ejecución segregada y alcance territorial en origen y destino.
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-success btn-sm" (click)="exportarCsv()" [disabled]="transferencias.length === 0">
+        Exportar CSV
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargarDatos()" [disabled]="cargando">
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div class="alert alert-info py-2 small mb-4">
+    <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+    <strong>Las transferencias entre cuentas propias no reconocen ingreso ni gasto.</strong>
+  </div>
+
+  <div *ngIf="mensajeError" class="alert alert-danger" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+    <button *ngIf="errorConcurrencia" type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarDatos()">Recargar datos</button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Registrar transferencia -->
+  <section *appTieneRol="rolesCrear; requiereEscritura: true" class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h2 class="h6 fw-bold mb-0">Nueva transferencia entre cuentas propias</h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="trCtaOrg" class="form-label small fw-semibold">Cuenta origen *</label>
+          <select id="trCtaOrg" class="form-select form-select-sm" [(ngModel)]="form.cuentaOrigenId">
+            <option [ngValue]="null">Selecciona cuenta origen…</option>
+            <option *ngFor="let cb of cuentasActivas" [ngValue]="cb.cuentaBancariaId">{{ etiquetaCuenta(cb) }}</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="trCtaDst" class="form-label small fw-semibold">Cuenta destino *</label>
+          <select id="trCtaDst" class="form-select form-select-sm" [(ngModel)]="form.cuentaDestinoId">
+            <option [ngValue]="null">Selecciona cuenta destino…</option>
+            <option *ngFor="let cb of cuentasActivas" [ngValue]="cb.cuentaBancariaId" [disabled]="cb.cuentaBancariaId === form.cuentaOrigenId">
+              {{ etiquetaCuenta(cb) }}
+            </option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="trFecha" class="form-label small fw-semibold">Fecha</label>
+          <input id="trFecha" type="date" class="form-control form-control-sm" [(ngModel)]="form.fecha" />
+        </div>
+        <div class="col-md-2">
+          <label for="trImp" class="form-label small fw-semibold">Importe origen *</label>
+          <input id="trImp" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="form.importeOrigen" />
+        </div>
+        <div class="col-md-3">
+          <label for="trSucOrg" class="form-label small fw-semibold">Sucursal origen *</label>
+          <select id="trSucOrg" class="form-select form-select-sm" [(ngModel)]="form.sucursalOrigenId">
+            <option [ngValue]="null">Selecciona…</option>
+            <option *ngFor="let s of sucursalesOperables" [ngValue]="s.sucursalId">{{ s.etiqueta }}</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="trSucDst" class="form-label small fw-semibold">Sucursal destino *</label>
+          <select id="trSucDst" class="form-select form-select-sm" [(ngModel)]="form.sucursalDestinoId">
+            <option [ngValue]="null">Selecciona…</option>
+            <option *ngFor="let s of sucursalesOperables" [ngValue]="s.sucursalId">{{ s.etiqueta }}</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="trTc" class="form-label small fw-semibold">Tipo cambio {{ monedasDiferentes ? '*' : '' }}</label>
+          <input id="trTc" type="number" step="0.0001" min="0.0001" class="form-control form-control-sm text-end" [(ngModel)]="form.tipoCambio" [disabled]="!monedasDiferentes" />
+        </div>
+        <div class="col-md-4">
+          <label for="trRef" class="form-label small fw-semibold">Referencia bancaria *</label>
+          <input id="trRef" type="text" class="form-control form-control-sm text-uppercase" [(ngModel)]="form.referencia" />
+        </div>
+        <div class="col-12">
+          <label for="trCon" class="form-label small fw-semibold">Concepto *</label>
+          <input id="trCon" type="text" class="form-control form-control-sm" [(ngModel)]="form.concepto" />
+        </div>
+      </div>
+
+      <div *ngIf="mismaCuentaSeleccionada" class="alert alert-danger py-2 small mt-3 mb-0" role="alert">
+        No puedes seleccionar la misma cuenta bancaria como origen y destino.
+      </div>
+      <div *ngIf="sinAlcanceOrigen || sinAlcanceDestino" class="alert alert-warning py-2 small mt-3 mb-0" role="alert">
+        Requiere alcance operativo habilitado tanto en sucursal origen como en sucursal destino.
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+        <small class="text-danger" *ngIf="!formularioValido">{{ erroresFormulario[0] }}</small>
+        <small class="text-muted" *ngIf="formularioValido">Transferencia lista para registrar.</small>
+        <div class="d-flex gap-2">
+          <button *ngIf="!confirmandoCreacion" type="button" class="btn btn-sm btn-primary" [disabled]="!formularioValido || procesando" (click)="confirmandoCreacion = true">
+            Registrar transferencia
+          </button>
+          <ng-container *ngIf="confirmandoCreacion">
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoCreacion = false" [disabled]="procesando">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-success" (click)="crearTransferencia()" [disabled]="procesando">Confirmar registro</button>
+          </ng-container>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Listado + Detalle -->
+  <div class="row g-4">
+    <div [ngClass]="seleccionada ? 'col-lg-8' : 'col-12'">
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Código</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Origen → Destino</th>
+                <th scope="col" class="text-end">Importe Origen</th>
+                <th scope="col" class="text-end">Importe Destino</th>
+                <th scope="col">Referencia</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let t of transferencias" [class.table-active]="seleccionada?.transferenciaBancariaId === t.transferenciaBancariaId">
+                <td class="font-monospace fw-semibold small">{{ t.codigo }}</td>
+                <td class="small">{{ t.fecha | date:'dd/MM/yyyy' }}</td>
+                <td class="small">
+                  <div>{{ nombreCuenta(t.cuentaOrigenId) }} ({{ nombreSucursal(t.sucursalOrigenId) }})</div>
+                  <div class="text-muted">→ {{ nombreCuenta(t.cuentaDestinoId) }} ({{ nombreSucursal(t.sucursalDestinoId) }})</div>
+                </td>
+                <td class="text-end font-monospace">{{ t.importeOrigen | formatoMoneda:t.monedaOrigenCodigo }}</td>
+                <td class="text-end font-monospace">{{ t.importeDestino | formatoMoneda:t.monedaDestinoCodigo }}</td>
+                <td class="font-monospace small">{{ t.referencia }}</td>
+                <td><span class="badge" [ngClass]="claseBadge(t.estado)">{{ t.estado }}</span></td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="seleccionada = t; confirmandoAccion = null">Gestionar</button>
+                </td>
+              </tr>
+              <tr *ngIf="transferencias.length === 0">
+                <td colspan="8" class="text-center text-muted py-4">No existen transferencias bancarias registradas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="seleccionada as sel" class="col-lg-4">
+      <aside class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="small text-muted d-block">Transferencia #{{ sel.transferenciaBancariaId }}</span>
+            <h2 class="h6 fw-bold mb-0">{{ sel.codigo }}</h2>
+          </div>
+          <span class="badge" [ngClass]="claseBadge(sel.estado)">{{ sel.estado }}</span>
+        </div>
+        <div class="card-body small">
+          <dl class="row mb-3">
+            <dt class="col-5 text-muted">Creador / Aut. / Ejec.</dt>
+            <dd class="col-7">#{{ sel.creadoPorUsuarioId || '—' }} / #{{ sel.autorizadoPorUsuarioId || '—' }} / #{{ sel.ejecutadoPorUsuarioId || '—' }}</dd>
+            <dt class="col-5 text-muted">Tipo cambio</dt>
+            <dd class="col-7 font-monospace">{{ sel.tipoCambio | number:'1.2-4' }}</dd>
+            <dt class="col-5 text-muted">Concepto</dt>
+            <dd class="col-7">{{ sel.concepto }}</dd>
+          </dl>
+
+          <ng-container *appTieneRol="rolesAutorizar; requiereEscritura: true">
+            <div *ngIf="sel.estado === 'Registrada'" class="mb-2">
+              <div *ngIf="bloqueadaAutorizarSod(sel)" class="alert alert-warning py-2" role="alert">
+                Separación de funciones: quien registró la transferencia no puede autorizarla.
+              </div>
+              <button *ngIf="confirmandoAccion !== 'autorizar'" type="button" class="btn btn-sm btn-warning w-100" [disabled]="bloqueadaAutorizarSod(sel) || procesando" (click)="confirmandoAccion = 'autorizar'">
+                Autorizar transferencia
+              </button>
+              <div *ngIf="confirmandoAccion === 'autorizar'" class="alert alert-warning p-2 mb-0">
+                <p class="mb-2">¿Autorizar {{ sel.codigo }}?</p>
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoAccion = null">Cancelar</button>
+                  <button type="button" class="btn btn-sm btn-warning" (click)="autorizarTransferencia()" [disabled]="procesando">Confirmar</button>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <ng-container *appTieneRol="rolesEjecutar; requiereEscritura: true">
+            <div *ngIf="sel.estado === 'Autorizada'" class="mb-2">
+              <div *ngIf="bloqueadaEjecutarSod(sel)" class="alert alert-warning py-2" role="alert">
+                Separación de funciones: quien creó o autorizó no puede ejecutar la transferencia.
+              </div>
+              <button *ngIf="confirmandoAccion !== 'ejecutar'" type="button" class="btn btn-sm btn-success w-100" [disabled]="bloqueadaEjecutarSod(sel) || procesando" (click)="confirmandoAccion = 'ejecutar'">
+                Ejecutar transferencia
+              </button>
+              <div *ngIf="confirmandoAccion === 'ejecutar'" class="alert alert-warning p-2 mb-0">
+                <p class="mb-2">¿Ejecutar cargos y abonos de {{ sel.codigo }}?</p>
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoAccion = null">Cancelar</button>
+                  <button type="button" class="btn btn-sm btn-success" (click)="ejecutarTransferencia()" [disabled]="procesando">Confirmar ejecución</button>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <div class="pt-2 border-top" *ngIf="puedeContabilizar() && sel.estado === 'Ejecutada'">
+            <a
+              class="btn btn-sm btn-outline-primary"
+              [routerLink]="['/contabilidad/contable/operaciones-tesoreria']"
+              [queryParams]="{ tipo: 'TRANSFERENCIA_BANCARIA', id: sel.transferenciaBancariaId, asientoId: sel.asientoContableId }"
+            >
+              {{ sel.asientoContableId ? 'Ver asiento #' + sel.asientoContableId : 'Contabilizar transferencia' }}
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
