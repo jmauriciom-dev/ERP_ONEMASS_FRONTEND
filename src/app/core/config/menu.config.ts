@@ -559,6 +559,18 @@ export const MENU: AppMenu[] = [
             'GERENCIA',
           ],
         },
+        {
+          nombre: 'Conciliación bancaria',
+          ruta: '/contabilidad/bancos/conciliacion',
+          proceso: 'PA.03.F4A',
+          roles: [
+            'CONTADOR',
+            'CONTADOR_GENERAL',
+            'EJECUTOR_TESORERIA',
+            'AUDITOR',
+            'GERENCIA',
+          ],
+        },
       ],
     },
     {

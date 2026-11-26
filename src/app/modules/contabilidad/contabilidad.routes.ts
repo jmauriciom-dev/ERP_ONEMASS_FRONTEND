@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { MATRIZ_ACCESO_FASE4A } from '../../core/config/acceso.config';
 import { roleGuard } from '../../core/guards/role.guard';
 
 const cargarPantallaBase = () =>
@@ -453,6 +454,28 @@ export const CONTABILIDAD_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/fase3/comisiones-bancarias/comisiones-bancarias').then(
         m => m.ComisionesBancarias,
+      ),
+  },
+  {
+    path: 'bancos/conciliacion',
+    canActivate: [roleGuard],
+    data: {
+      roles: [...MATRIZ_ACCESO_FASE4A.CONCILIACION_LECTURA],
+    },
+    loadComponent: () =>
+      import('./pages/fase4/conciliacion-bancaria/conciliacion-bancaria-lista/conciliacion-bancaria-lista').then(
+        m => m.ConciliacionBancariaLista,
+      ),
+  },
+  {
+    path: 'bancos/conciliacion/:id',
+    canActivate: [roleGuard],
+    data: {
+      roles: [...MATRIZ_ACCESO_FASE4A.CONCILIACION_LECTURA],
+    },
+    loadComponent: () =>
+      import('./pages/fase4/conciliacion-bancaria/conciliacion-bancaria-detalle/conciliacion-bancaria-detalle').then(
+        m => m.ConciliacionBancariaDetalle,
       ),
   },
 

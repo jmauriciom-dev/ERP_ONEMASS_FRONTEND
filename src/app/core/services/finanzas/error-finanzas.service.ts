@@ -154,7 +154,9 @@ export class ErrorFinanzasService {
           textoCompleto.includes('versión') ||
           textoCompleto.includes('version') ||
           textoCompleto.includes('modificado por otro') ||
-          textoCompleto.includes('modificada concurrentemente');
+          textoCompleto.includes('modificada por otro') ||
+          textoCompleto.includes('modificada concurrentemente') ||
+          textoCompleto.includes('actualice antes de');
 
         const esReferencia =
           textoCompleto.includes('referencia') ||
