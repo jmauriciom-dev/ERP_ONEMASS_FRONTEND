@@ -156,7 +156,8 @@ export class ErrorFinanzasService {
           textoCompleto.includes('modificado por otro') ||
           textoCompleto.includes('modificada por otro') ||
           textoCompleto.includes('modificada concurrentemente') ||
-          textoCompleto.includes('actualice antes de');
+          textoCompleto.includes('actualice antes de') ||
+          textoCompleto.includes('recargue');
 
         const esReferencia =
           textoCompleto.includes('referencia') ||

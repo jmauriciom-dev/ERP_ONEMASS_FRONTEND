@@ -1,0 +1,144 @@
+<div
+  *ngIf="asiento"
+  class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+  style="background: rgba(15, 23, 42, 0.55); z-index: 1055;"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="tituloReversionModal"
+>
+  <div class="card border-0 shadow-lg w-100" style="max-width: 620px;">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <div>
+        <h2 id="tituloReversionModal" class="h5 fw-bold mb-0 text-danger">
+          <i class="bi bi-arrow-counterclockwise me-2" aria-hidden="true"></i>
+          Reversar asiento contable
+        </h2>
+        <span class="text-muted small">
+          Genera un asiento espejo (REV) sin eliminar ni alterar el registro original.
+        </span>
+      </div>
+      <button
+        type="button"
+        class="btn-close"
+        aria-label="Cerrar diálogo de reversión"
+        [disabled]="procesando"
+        (click)="cerrar.emit()"
+      ></button>
+    </div>
+
+    <div class="card-body">
+      <div class="border rounded-2 bg-light p-3 mb-3 small">
+        <div class="row g-2">
+          <div class="col-sm-6">
+            <span class="text-muted d-block">Asiento original</span>
+            <strong>{{ asiento.numeroAsiento }}</strong>
+          </div>
+          <div class="col-sm-6">
+            <span class="text-muted d-block">Fecha / Total</span>
+            <strong>
+              {{ formatearFecha(asiento.fechaContable) }} ·
+              {{ asiento.totalDebe | formatoMoneda: (asiento.monedaCodigo || 'PEN') }}
+            </strong>
+          </div>
+          <div class="col-12">
+            <span class="text-muted d-block">Glosa original</span>
+            <span>{{ asiento.glosa }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="errorLocal" class="alert alert-warning py-2 small" role="alert">
+        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+        {{ errorLocal }}
+      </div>
+
+      <div *ngIf="mensajeError" class="alert alert-danger py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+        <div>
+          <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+          {{ mensajeError }}
+        </div>
+        <button
+          *ngIf="requiereRecarga"
+          type="button"
+          class="btn btn-sm btn-outline-danger fw-semibold"
+          [disabled]="procesando"
+          (click)="recargar.emit()"
+        >
+          <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+          Recargar datos
+        </button>
+      </div>
+
+      <form (ngSubmit)="enviar()" novalidate>
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-sm-6">
+            <label for="fechaReversionInput" class="form-label small fw-semibold">Fecha de reversión *</label>
+            <input
+              id="fechaReversionInput"
+              type="date"
+              class="form-control form-control-sm"
+              [(ngModel)]="fechaReversion"
+              (ngModelChange)="onCambioFechaReversion()"
+              name="fechaReversion"
+              [disabled]="procesando"
+              required
+            />
+          </div>
+
+          <div class="col-12 col-sm-6">
+            <label for="periodoReversionInput" class="form-label small fw-semibold">Período de reversión *</label>
+            <select
+              id="periodoReversionInput"
+              class="form-select form-select-sm"
+              [(ngModel)]="periodoReversionId"
+              name="periodoReversionId"
+              [disabled]="procesando"
+              required
+            >
+              <option [ngValue]="null">Selecciona un período abierto...</option>
+              <option *ngFor="let p of periodos" [ngValue]="p.periodoContableId" [disabled]="p.estado !== 'Abierto'">
+                {{ p.mes | number: '2.0-0' }}/{{ p.anio }} ({{ p.estado }})
+              </option>
+            </select>
+          </div>
+
+          <div class="col-12">
+            <label for="motivoReversionInput" class="form-label small fw-semibold">Motivo de reversión *</label>
+            <textarea
+              id="motivoReversionInput"
+              rows="3"
+              maxlength="300"
+              class="form-control form-control-sm"
+              [(ngModel)]="motivo"
+              name="motivo"
+              placeholder="Ej. Corrección de centro de costo en provisión mensual"
+              [disabled]="procesando"
+              required
+            ></textarea>
+            <div class="form-text">{{ motivo.length }}/300 caracteres</div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [disabled]="procesando"
+            (click)="cerrar.emit()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="btn btn-danger btn-sm"
+            [disabled]="procesando"
+          >
+            <span *ngIf="procesando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            <i *ngIf="!procesando" class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+            Confirmar reversión
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

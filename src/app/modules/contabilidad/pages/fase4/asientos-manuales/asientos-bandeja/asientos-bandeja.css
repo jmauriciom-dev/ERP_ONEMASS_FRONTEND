@@ -1,0 +1,25 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.asientos-shell {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.asientos-shell .card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.asientos-shell .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
