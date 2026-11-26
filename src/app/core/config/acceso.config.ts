@@ -154,6 +154,39 @@ export const MATRIZ_ACCESO_FASE4B = {
   ASIENTOS_CIERRE_CONTABILIZAR: obtenerRolesContabilizarCierreEjercicio(),
 } as const;
 
+export function obtenerRolesPeriodosLectura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesPeriodosCreacion(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesPeriodosCierre(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesPeriodosReapertura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR_GENERAL', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesCierreAnual(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export const MATRIZ_ACCESO_FASE4C = {
+  PERIODOS_LECTURA: obtenerRolesPeriodosLectura(),
+  PERIODOS_CREACION: obtenerRolesPeriodosCreacion(),
+  PERIODOS_CIERRE: obtenerRolesPeriodosCierre(),
+  PERIODOS_REAPERTURA: obtenerRolesPeriodosReapertura(),
+  CIERRE_ANUAL: obtenerRolesCierreAnual(),
+} as const;
+
 export const ROLES_MODULO: Record<string, string[]> = {
   compras: ['SOLICITANTE_AREA', 'JEFATURA_AREA', 'ANALISTA_COMPRAS', 'COMITE_COMPRAS', ROL_GENERAL_PRUEBAS],
   inventarios: ['OPERADOR_RECEPCION', 'INSPECTOR_CALIDAD', 'CONTROL_INVENTARIO', 'CONTROL_PATRIMONIAL', 'OPERADOR_TIENDA', 'COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR', ROL_GENERAL_PRUEBAS],

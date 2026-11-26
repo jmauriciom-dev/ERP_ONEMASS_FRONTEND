@@ -1,0 +1,118 @@
+<div
+  *ngIf="periodo"
+  class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+  style="background: rgba(15, 23, 42, 0.55); z-index: 1055;"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="tituloReaperturaModal"
+>
+  <div class="card border-0 shadow-lg w-100" style="max-width: 580px;">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <div>
+        <h2 id="tituloReaperturaModal" class="h5 fw-bold mb-0 text-warning-emphasis">
+          <i class="bi bi-unlock-fill me-2" aria-hidden="true"></i>
+          Reabrir período cerrado
+        </h2>
+        <span class="text-muted small">{{ nombrePeriodo }} — Solo Contador General o Gerencia</span>
+      </div>
+      <button
+        type="button"
+        class="btn-close"
+        aria-label="Cerrar diálogo"
+        [disabled]="procesando"
+        (click)="cerrar.emit()"
+      ></button>
+    </div>
+
+    <div class="card-body">
+      <div *ngIf="errorLocal" class="alert alert-warning py-2 small" role="alert">
+        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+        {{ errorLocal }}
+      </div>
+
+      <div
+        *ngIf="mensajeError"
+        class="alert alert-danger py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2"
+        role="alert"
+      >
+        <div>
+          <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+          {{ mensajeError }}
+        </div>
+        <button
+          *ngIf="requiereRecarga"
+          type="button"
+          class="btn btn-sm btn-outline-danger fw-semibold"
+          [disabled]="procesando"
+          (click)="recargarDatosServidor()"
+        >
+          <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+          Recargar datos
+        </button>
+      </div>
+
+      <form (ngSubmit)="enviar()" novalidate>
+        <div class="mb-3">
+          <label for="motivoReaperturaInput" class="form-label small fw-semibold">
+            Motivo obligatorio (mínimo {{ minLongitud }} caracteres) *
+          </label>
+          <textarea
+            id="motivoReaperturaInput"
+            rows="3"
+            [maxlength]="maxLongitud"
+            class="form-control form-control-sm"
+            [(ngModel)]="motivo"
+            name="motivoReapertura"
+            placeholder="Describe el sustento contable o de auditoría para reabrir el período cerrado"
+            [disabled]="procesando"
+            required
+          ></textarea>
+          <div class="d-flex justify-content-between form-text">
+            <span [ngClass]="validacionMotivo.valido ? 'text-success' : 'text-danger'">
+              {{
+                validacionMotivo.valido
+                  ? 'Motivo válido para auditoría.'
+                  : 'Mínimo ' + minLongitud + ' caracteres efectivos.'
+              }}
+            </span>
+            <span>{{ validacionMotivo.longitud }}/{{ maxLongitud }}</span>
+          </div>
+        </div>
+
+        <div class="form-check mb-3 small">
+          <input
+            id="confirmarReaperturaCheck"
+            type="checkbox"
+            class="form-check-input"
+            [(ngModel)]="confirmacionExplicita"
+            name="confirmacionExplicita"
+            [disabled]="procesando"
+          />
+          <label for="confirmarReaperturaCheck" class="form-check-label fw-semibold">
+            Confirmo la reapertura del período {{ nombrePeriodo }} y entiendo que quedará registrada en el historial de auditoría.
+          </label>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [disabled]="procesando"
+            (click)="cerrar.emit()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="btn btn-warning btn-sm fw-semibold"
+            [disabled]="!puedeConfirmar"
+          >
+            <span *ngIf="procesando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            <i *ngIf="!procesando" class="bi bi-unlock-fill me-1" aria-hidden="true"></i>
+            Confirmar reapertura
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

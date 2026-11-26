@@ -5,6 +5,7 @@ import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 import {
   MATRIZ_ACCESO_FASE4A,
   MATRIZ_ACCESO_FASE4B,
+  MATRIZ_ACCESO_FASE4C,
   ROLES_LECTURA_TESORERIA,
   ROL_GENERAL_PRUEBAS,
 } from '../../../../core/config/acceso.config';
@@ -50,6 +51,7 @@ export class PanelContabilidad implements OnInit {
   readonly rolesLecturaTesoreria = [...ROLES_LECTURA_TESORERIA];
   readonly rolesConciliacionLectura = [...MATRIZ_ACCESO_FASE4A.CONCILIACION_LECTURA];
   readonly rolesAsientosLectura = [...MATRIZ_ACCESO_FASE4B.ASIENTOS_LECTURA];
+  readonly rolesPeriodosLectura = [...MATRIZ_ACCESO_FASE4C.PERIODOS_LECTURA];
 
   indicadores: IndicadoresTesoreriaFase3 | null = null;
   cargandoIndicadores = false;

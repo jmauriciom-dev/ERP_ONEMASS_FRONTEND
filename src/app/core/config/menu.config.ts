@@ -586,7 +586,7 @@ export const MENU: AppMenu[] = [
           nombre: 'Periodos contables',
           ruta: '/contabilidad/contable/periodos',
           proceso: 'PA.03.03',
-          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA'],
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
         },
         {
           nombre: 'Parametrización contable',

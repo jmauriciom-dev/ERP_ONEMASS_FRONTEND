@@ -1,3 +1,5 @@
+import { AsientoContableConsultaDto } from './asiento-contable';
+
 /**
  * Modelos para Maestros Contables (Cuentas Contables, Periodos Contables, Parametrizaciones Contables)
  * según contrato API de Finanzas.
@@ -48,7 +50,84 @@ export interface PeriodoContableDto {
   anio: number;
   mes: number;
   estado: EstadoPeriodoContable;
+  fechaCierre?: string | null;
+  fechaReapertura?: string | null;
+  habilitado?: boolean;
+  cerradoPorUsuarioId?: number | null;
+  cerradoPor?: string | null;
   rowVersion: string;
+}
+
+export interface CerrarPeriodoContableDto {
+  rowVersion: string;
+  fechaCierre?: string | null;
+}
+
+export interface ReabrirPeriodoContableDto {
+  motivo: string;
+  rowVersion: string;
+}
+
+export interface PrevalidacionCierreItemDto {
+  codigo: string;
+  descripcion: string;
+  cantidad: number;
+  detalles: string[];
+}
+
+export interface BalanceResumenPrevalidacionDto {
+  totalMovimientoDebe: number;
+  totalMovimientoHaber: number;
+  totalSaldoFinalDebe: number;
+  totalSaldoFinalHaber: number;
+  cuadraMovimientos: boolean;
+  cuadraSaldos: boolean;
+}
+
+export interface PrevalidacionCierrePeriodoDto {
+  periodoContableId: number;
+  anio: number;
+  mes: number;
+  estadoActual: string;
+  asientosPropuestosPendientes: number;
+  sesionesCajaAbiertas: number;
+  conciliacionesBancariasNoCerradas: number;
+  balanceComprobacion: BalanceResumenPrevalidacionDto;
+  cuadraMovimientos: boolean;
+  cuadraSaldos: boolean;
+  bloqueos: PrevalidacionCierreItemDto[];
+  advertencias: string[];
+  puedeCerrar: boolean;
+}
+
+export interface PeriodoContableHistorialDto {
+  periodoContableHistorialId: number;
+  accion: string;
+  estadoAnterior: string;
+  estadoNuevo: string;
+  motivo?: string | null;
+  fechaEvento: string;
+  usuarioId: number;
+}
+
+export interface OperacionPeriodoContableRespuestaDto {
+  tipoResultado: 'CERRADO' | 'EXISTENTE' | 'REABIERTO' | string;
+  mensaje: string;
+  periodo: PeriodoContableDto;
+  prevalidacion?: PrevalidacionCierrePeriodoDto | null;
+  ultimoEvento?: PeriodoContableHistorialDto | null;
+}
+
+export interface AsientoCierreEjercicioRespuestaDto {
+  tipoResultado: 'CREADO' | 'EXISTENTE' | string;
+  mensaje: string;
+  anio: number;
+  totalIngresos: number;
+  totalGastos: number;
+  resultadoEjercicio: number;
+  cuentaResultadoCodigo: string;
+  cuentaAcumuladaCodigo: string;
+  asiento: AsientoContableConsultaDto;
 }
 
 export interface PeriodoContableCrearDto {

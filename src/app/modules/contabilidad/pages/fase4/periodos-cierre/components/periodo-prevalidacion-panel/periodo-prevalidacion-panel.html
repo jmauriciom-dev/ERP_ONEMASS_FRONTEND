@@ -1,0 +1,213 @@
+<section class="card border-0 shadow-sm mb-4" *ngIf="periodo || cargando">
+  <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <span class="text-muted small d-block">Prevalidación de cierre mensual</span>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+        <h2 class="h5 fw-bold mb-0">{{ nombrePeriodo }}</h2>
+        <span
+          *ngIf="prevalidacion"
+          class="badge"
+          [ngClass]="prevalidacion.puedeCerrar ? 'bg-success text-white' : 'bg-danger text-white'"
+        >
+          {{ prevalidacion.puedeCerrar ? 'PuedeCerrar: Sí (Listo para cierre)' : 'PuedeCerrar: No (Bloqueado)' }}
+        </span>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button
+        *ngIf="periodo"
+        type="button"
+        class="btn btn-outline-primary btn-sm"
+        [disabled]="cargando"
+        (click)="reevaluar.emit(periodo)"
+      >
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Re-evaluar prevalidación
+      </button>
+
+      <button
+        *ngIf="puedeVerBotonCierre && periodo"
+        type="button"
+        class="btn btn-primary btn-sm"
+        [disabled]="cargando || !botonCierreHabilitado"
+        [title]="
+          !prevalidacion?.puedeCerrar
+            ? 'No se puede cerrar mientras existan bloqueos en la prevalidación'
+            : 'Cerrar período mensual'
+        "
+        (click)="solicitarCerrar.emit(periodo)"
+      >
+        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>
+        Cerrar período
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        (click)="cerrarPanel.emit()"
+      >
+        Ocultar
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="cargando" class="card-body text-center py-4">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-muted small mt-2 mb-0">Evaluando precondiciones contables y de tesorería...</p>
+  </div>
+
+  <div class="card-body" *ngIf="prevalidacion && !cargando">
+    <!-- Checklist visual de prevalidación -->
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="border rounded-2 p-3 h-100 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small text-muted">Asientos propuestos</span>
+            <span
+              class="badge"
+              [ngClass]="prevalidacion.asientosPropuestosPendientes === 0 ? 'bg-success text-white' : 'bg-danger text-white'"
+            >
+              {{ prevalidacion.asientosPropuestosPendientes === 0 ? 'OK' : 'Bloquea' }}
+            </span>
+          </div>
+          <strong class="fs-5">{{ prevalidacion.asientosPropuestosPendientes }}</strong>
+          <span class="small text-muted d-block">Pendientes en el período</span>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="border rounded-2 p-3 h-100 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small text-muted">Sesiones de caja</span>
+            <span
+              class="badge"
+              [ngClass]="prevalidacion.sesionesCajaAbiertas === 0 ? 'bg-success text-white' : 'bg-danger text-white'"
+            >
+              {{ prevalidacion.sesionesCajaAbiertas === 0 ? 'OK' : 'Bloquea' }}
+            </span>
+          </div>
+          <strong class="fs-5">{{ prevalidacion.sesionesCajaAbiertas }}</strong>
+          <span class="small text-muted d-block">Sesiones abiertas en el período</span>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="border rounded-2 p-3 h-100 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small text-muted">Conciliaciones bancarias</span>
+            <span
+              class="badge"
+              [ngClass]="prevalidacion.conciliacionesBancariasNoCerradas === 0 ? 'bg-success text-white' : 'bg-danger text-white'"
+            >
+              {{ prevalidacion.conciliacionesBancariasNoCerradas === 0 ? 'OK' : 'Bloquea' }}
+            </span>
+          </div>
+          <strong class="fs-5">{{ prevalidacion.conciliacionesBancariasNoCerradas }}</strong>
+          <span class="small text-muted d-block">Pendientes o sin cerrar</span>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="border rounded-2 p-3 h-100 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small text-muted">Cuadre contable</span>
+            <span
+              class="badge"
+              [ngClass]="prevalidacion.cuadraMovimientos && prevalidacion.cuadraSaldos ? 'bg-success text-white' : 'bg-danger text-white'"
+            >
+              {{ prevalidacion.cuadraMovimientos && prevalidacion.cuadraSaldos ? 'Cuadrado' : 'Descuadrado' }}
+            </span>
+          </div>
+          <div class="small">
+            <div>
+              Movimientos:
+              <strong [ngClass]="prevalidacion.cuadraMovimientos ? 'text-success' : 'text-danger'">
+                {{ prevalidacion.cuadraMovimientos ? 'Cuadra' : 'Descuadra' }}
+              </strong>
+            </div>
+            <div>
+              Saldos:
+              <strong [ngClass]="prevalidacion.cuadraSaldos ? 'text-success' : 'text-danger'">
+                {{ prevalidacion.cuadraSaldos ? 'Cuadra' : 'Descuadra' }}
+              </strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Resumen de balance de comprobación -->
+    <div class="table-responsive border rounded-2 mb-3">
+      <table class="table table-sm mb-0 small align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Verificación</th>
+            <th class="text-end">Debe</th>
+            <th class="text-end">Haber</th>
+            <th class="text-center">Resultado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="fw-semibold">Cuadre de movimientos del período</td>
+            <td class="text-end text-nowrap">{{ prevalidacion.balanceComprobacion.totalMovimientoDebe | formatoMoneda: 'PEN' }}</td>
+            <td class="text-end text-nowrap">{{ prevalidacion.balanceComprobacion.totalMovimientoHaber | formatoMoneda: 'PEN' }}</td>
+            <td class="text-center">
+              <span class="badge" [ngClass]="prevalidacion.cuadraMovimientos ? 'bg-success text-white' : 'bg-danger text-white'">
+                {{ prevalidacion.cuadraMovimientos ? 'Cuadrado' : 'Descuadrado' }}
+              </span>
+            </td>
+          </tr>
+          <tr>
+            <td class="fw-semibold">Cuadre de saldos acumulados</td>
+            <td class="text-end text-nowrap">{{ prevalidacion.balanceComprobacion.totalSaldoFinalDebe | formatoMoneda: 'PEN' }}</td>
+            <td class="text-end text-nowrap">{{ prevalidacion.balanceComprobacion.totalSaldoFinalHaber | formatoMoneda: 'PEN' }}</td>
+            <td class="text-center">
+              <span class="badge" [ngClass]="prevalidacion.cuadraSaldos ? 'bg-success text-white' : 'bg-danger text-white'">
+                {{ prevalidacion.cuadraSaldos ? 'Cuadrado' : 'Descuadrado' }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Bloqueos detallados -->
+    <div *ngIf="prevalidacion.bloqueos.length > 0" class="alert alert-danger mb-3" role="alert">
+      <div class="fw-bold mb-2">
+        <i class="bi bi-x-octagon-fill me-2" aria-hidden="true"></i>
+        Bloqueos detectados ({{ prevalidacion.bloqueos.length }}) — El cierre permanece deshabilitado
+      </div>
+      <div *ngFor="let bloqueo of prevalidacion.bloqueos" class="border-top border-danger border-opacity-25 pt-2 mt-2 small">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+          <strong>[{{ bloqueo.codigo }}] {{ bloqueo.descripcion }}</strong>
+          <span class="badge bg-danger text-white">Cantidad: {{ bloqueo.cantidad }}</span>
+        </div>
+        <ul *ngIf="bloqueo.detalles.length > 0" class="mb-0 mt-1">
+          <li *ngFor="let det of bloqueo.detalles">{{ det }}</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Advertencias no bloqueantes -->
+    <div *ngIf="prevalidacion.advertencias.length > 0" class="alert alert-warning mb-0 small" role="status">
+      <div class="fw-semibold mb-1">
+        <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+        Advertencias operativas (no bloquean el cierre)
+      </div>
+      <ul class="mb-0">
+        <li *ngFor="let adv of prevalidacion.advertencias">{{ adv }}</li>
+      </ul>
+    </div>
+
+    <div
+      *ngIf="prevalidacion.puedeCerrar && prevalidacion.bloqueos.length === 0 && prevalidacion.advertencias.length === 0"
+      class="alert alert-success py-2 small mb-0"
+      role="status"
+    >
+      <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+      Todas las validaciones previas se encuentran conformes. El período puede cerrarse.
+    </div>
+  </div>
+</section>
