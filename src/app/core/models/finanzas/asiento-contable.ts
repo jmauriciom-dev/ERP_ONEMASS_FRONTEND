@@ -23,6 +23,8 @@ export interface AsientoContableConsultaDto {
   pagoProveedorId?: number | null;
   numeroAsiento: string;
   fechaContable: string;
+  tipoOperacionCodigo?: string;
+  monedaCodigo?: string;
   periodoContableId?: number | null;
   anio?: number | null;
   año?: number | null;

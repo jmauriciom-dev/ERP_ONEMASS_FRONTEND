@@ -18,3 +18,8 @@ export * from './cuentas-por-cobrar.service';
 export * from './cobranzas-cliente.service';
 export * from './contabilidad-fase2.service';
 export * from './libros-contables.service';
+export * from './ingresos-egresos-tesoreria.service';
+export * from './caja-fondo-fijo.service';
+export * from './bancos-tesoreria.service';
+export * from './contabilidad-fase3.service';
+export * from './centros-costo.service';

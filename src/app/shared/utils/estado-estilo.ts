@@ -12,11 +12,15 @@ export function obtenerClaseBadgeEstado(estado: string | null | undefined, bloqu
   switch (estado) {
     case 'Borrador':
     case 'Registrada':
+    case 'Registrado':
+    case 'Creado':
       return 'bg-secondary text-white';
 
     case 'Pendiente':
     case 'PendienteAprobacion':
+    case 'EnAprobacion':
     case 'EnAutorizacion':
+    case 'EnCierre':
     case 'Observada':
     case 'Observado':
     case 'Propuesto':
@@ -24,18 +28,31 @@ export function obtenerClaseBadgeEstado(estado: string | null | undefined, bloqu
 
     case 'Autorizada':
     case 'Aprobada':
+    case 'Aprobado':
     case 'Confirmada':
+    case 'Confirmado':
+    case 'Conforme':
     case 'Emitido':
     case 'Pagada':
     case 'Cobrada':
     case 'Aplicada':
     case 'Contabilizado':
+    case 'Contabilizada':
+    case 'Repuesta':
+    case 'Activa':
+    case 'Activo':
+    case 'Abierta':
     case 'ACTIVO':
     case 'ACTIVA':
       return 'bg-success text-white';
 
     case 'Ejecutada':
+    case 'Ejecutado':
     case 'EnEjecucion':
+    case 'Programada':
+    case 'Entregado':
+    case 'Entregada':
+    case 'Rendida':
     case 'Validado':
       return 'bg-info text-dark border border-info';
 
@@ -47,8 +64,12 @@ export function obtenerClaseBadgeEstado(estado: string | null | undefined, bloqu
     case 'Anulado':
     case 'Anulada':
     case 'Bloqueada':
+    case 'Bloqueado':
+    case 'Cerrado':
+    case 'Cerrada':
     case 'Revertida':
     case 'Revertido':
+    case 'Inactiva':
     case 'INACTIVO':
     case 'INACTIVA':
       return 'bg-danger text-white';
