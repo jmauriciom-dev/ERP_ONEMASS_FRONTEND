@@ -1,0 +1,313 @@
+<section class="periodos-shell w-100">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Contabilidad / Períodos contables y cierres</p>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 fw-bold mb-0">Períodos Contables, Cierre y Reapertura</h1>
+        <span *ngIf="!puedeCerrarAlguno && !puedeReabrirAlguno" class="badge bg-secondary text-white">
+          Consulta / Prevalidación
+        </span>
+      </div>
+      <p class="text-muted mb-0 mt-1">
+        Prevalidación contable y de tesorería, cierre mensual idempotente, reapertura auditada y asiento de cierre anual.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button
+        *appTieneRol="rolesCreacion; requiereEscritura: true"
+        type="button"
+        class="btn btn-primary btn-sm"
+        [disabled]="creandoPeriodo"
+        (click)="mostrarNuevoPeriodo = !mostrarNuevoPeriodo"
+      >
+        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+        {{ mostrarNuevoPeriodo ? 'Ocultar formulario' : 'Nuevo período' }}
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        [disabled]="cargandoListado"
+        (click)="cargarPeriodos()"
+      >
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Actualizar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeErrorGlobal" class="alert alert-danger mb-4" role="alert">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeErrorGlobal }}
+  </div>
+
+  <div *ngIf="mensajeExitoGlobal" class="alert alert-success mb-4" role="status">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExitoGlobal }}
+  </div>
+
+  <!-- Confirmación de auditoría tras cierre / reapertura -->
+  <div *ngIf="auditoriaReciente" class="alert alert-info py-3 small mb-4" role="status">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-bold">
+          <i class="bi bi-shield-check me-2" aria-hidden="true"></i>
+          Auditoría de operación ({{ auditoriaReciente.tipoResultado }}) —
+          {{ formatearPeriodo(auditoriaReciente.anio, auditoriaReciente.mes) }}
+        </div>
+        <div *ngIf="auditoriaReciente.ultimoEvento as ev" class="mt-1">
+          Acción: <strong>{{ ev.accion }}</strong> ·
+          Transición: <strong>{{ ev.estadoAnterior }}</strong> &rarr; <strong>{{ ev.estadoNuevo }}</strong> ·
+          Usuario: <strong>Usuario #{{ ev.usuarioId }}</strong> ·
+          Fecha: <strong>{{ formatearFechaHora(ev.fechaEvento) }}</strong>
+          <div *ngIf="ev.motivo" class="mt-1">Motivo registrado: <em>"{{ ev.motivo }}"</em></div>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="btn-close btn-sm"
+        aria-label="Cerrar aviso de auditoría"
+        (click)="auditoriaReciente = null"
+      ></button>
+    </div>
+  </div>
+
+  <!-- Alta de nuevo período (Abierto) -->
+  <section *ngIf="mostrarNuevoPeriodo && puedeCrear" class="card border-primary border-opacity-50 shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h6 fw-bold mb-3">Registrar nuevo período contable (Abierto)</h2>
+      <form class="row g-3 align-items-end" (ngSubmit)="crearNuevoPeriodo()">
+        <div class="col-6 col-sm-3 col-md-2">
+          <label for="nuevoPeriodoAnio" class="form-label small fw-semibold">Ejercicio *</label>
+          <input
+            id="nuevoPeriodoAnio"
+            type="number"
+            min="2000"
+            max="2100"
+            class="form-control form-control-sm"
+            [(ngModel)]="nuevoAnio"
+            name="nuevoAnio"
+            required
+          />
+        </div>
+        <div class="col-6 col-sm-4 col-md-3">
+          <label for="nuevoPeriodoMes" class="form-label small fw-semibold">Mes *</label>
+          <select
+            id="nuevoPeriodoMes"
+            class="form-select form-select-sm"
+            [(ngModel)]="nuevoMes"
+            name="nuevoMes"
+          >
+            <option *ngFor="let m of mesesCatalogo" [ngValue]="m.mes">
+              {{ m.codigo }} - {{ m.nombre }}
+            </option>
+          </select>
+        </div>
+        <div class="col-12 col-sm-5 col-md-4 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="creandoPeriodo">
+            <span *ngIf="creandoPeriodo" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            Crear período
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="mostrarNuevoPeriodo = false"
+          >
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Panel de prevalidación de cierre mensual -->
+  <app-periodo-prevalidacion-panel
+    [periodo]="periodoPrevalidado"
+    [prevalidacion]="prevalidacionActual"
+    [cargando]="cargandoPrevalidacion"
+    [rolesUsuario]="rolesUsuario"
+    (reevaluar)="prevalidarPeriodo($event, false)"
+    (solicitarCerrar)="abrirDialogoCierre($event)"
+    (cerrarPanel)="periodoPrevalidado = null; prevalidacionActual = null"
+  ></app-periodo-prevalidacion-panel>
+
+  <!-- Filtros del listado -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-sm-4 col-md-3">
+          <label for="filtroEjercicioPeriodo" class="form-label small fw-semibold">Ejercicio</label>
+          <select
+            id="filtroEjercicioPeriodo"
+            class="form-select form-select-sm"
+            [(ngModel)]="filtroEjercicio"
+            name="filtroEjercicio"
+          >
+            <option [ngValue]="null">Todos</option>
+            <option *ngFor="let anio of ejerciciosDisponibles" [ngValue]="anio">{{ anio }}</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-sm-4 col-md-3">
+          <label for="filtroMesPeriodo" class="form-label small fw-semibold">Mes</label>
+          <select
+            id="filtroMesPeriodo"
+            class="form-select form-select-sm"
+            [(ngModel)]="filtroMes"
+            name="filtroMes"
+          >
+            <option [ngValue]="null">Todos</option>
+            <option *ngFor="let m of mesesCatalogo" [ngValue]="m.mes">
+              {{ m.codigo }} - {{ m.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-6 col-sm-4 col-md-3">
+          <label for="filtroEstadoPeriodo" class="form-label small fw-semibold">Estado</label>
+          <select
+            id="filtroEstadoPeriodo"
+            class="form-select form-select-sm"
+            [(ngModel)]="filtroEstado"
+            name="filtroEstado"
+          >
+            <option value="">Todos</option>
+            <option *ngFor="let est of estadosFiltro" [value]="est">{{ est }}</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-sm-12 col-md-3 d-flex justify-content-md-end">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="limpiarFiltros()"
+          >
+            Limpiar filtros
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tabla de períodos contables -->
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0">Períodos registrados ({{ periodosFiltrados.length }})</h2>
+      <span class="small text-muted">
+        Cierre: solo CONTADOR_GENERAL · Reapertura: CONTADOR_GENERAL / GERENCIA
+      </span>
+    </div>
+
+    <div class="card-body p-0">
+      <div *ngIf="cargandoListado" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted small mt-2 mb-0">Cargando períodos contables...</p>
+      </div>
+
+      <div *ngIf="!cargandoListado" class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Período</th>
+              <th>Estado</th>
+              <th>Fecha de cierre</th>
+              <th>Usuario de cierre</th>
+              <th>Última reapertura</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let p of periodosFiltrados"
+              [class.table-active]="periodoPrevalidado?.periodoContableId === p.periodoContableId"
+            >
+              <td class="fw-semibold text-nowrap">{{ formatearPeriodo(p.anio, p.mes) }}</td>
+              <td>
+                <span class="badge" [ngClass]="badgeEstado(p.estado)">{{ p.estado }}</span>
+              </td>
+              <td class="small text-nowrap">{{ formatearFechaHora(p.fechaCierre) }}</td>
+              <td class="small">{{ usuarioCierreTexto(p) }}</td>
+              <td class="small text-nowrap">{{ formatearFechaHora(p.fechaReapertura) }}</td>
+              <td class="text-end text-nowrap">
+                <div class="d-inline-flex gap-1">
+                  <button
+                    type="button"
+                    class="btn btn-outline-info btn-sm"
+                    [disabled]="cargandoPrevalidacion"
+                    (click)="prevalidarPeriodo(p, false)"
+                  >
+                    <i class="bi bi-clipboard2-check me-1" aria-hidden="true"></i>
+                    Prevalidar
+                  </button>
+
+                  <button
+                    *ngIf="puedeCerrarAlguno && p.estado === 'Abierto'"
+                    type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    [disabled]="cargandoPrevalidacion || estaBloqueadoEnPrevalidacion(p)"
+                    (click)="iniciarCierreDesdeFila(p)"
+                  >
+                    <i class="bi bi-lock me-1" aria-hidden="true"></i>
+                    Cerrar período
+                  </button>
+
+                  <button
+                    *ngIf="puedeReabrirFila(p)"
+                    type="button"
+                    class="btn btn-outline-warning btn-sm"
+                    (click)="abrirDialogoReapertura(p)"
+                  >
+                    <i class="bi bi-unlock me-1" aria-hidden="true"></i>
+                    Reabrir
+                  </button>
+                </div>
+              </td>
+            </tr>
+            <tr *ngIf="periodosFiltrados.length === 0">
+              <td colspan="6" class="text-center text-muted py-5">
+                No existen períodos contables que coincidan con los filtros seleccionados.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Panel dedicado de cierre anual -->
+  <app-cierre-anual-panel
+    [(anioSeleccionado)]="anioCierreAnual"
+    [periodos]="periodos"
+    [rolesUsuario]="rolesUsuario"
+    [procesandoGeneracion]="procesandoCierreAnual"
+    [procesandoContabilizacion]="procesandoContabilizacionAnual"
+    [resultado]="resultadoCierreAnual"
+    [mensajeError]="mensajeErrorCierreAnual"
+    (generarCierre)="generarAsientoCierreAnual($event)"
+    (contabilizarAsientoCierre)="contabilizarAsientoCierre($event)"
+  ></app-cierre-anual-panel>
+
+  <!-- Diálogo modal de cierre mensual -->
+  <app-periodo-cierre-dialog
+    [periodo]="periodoParaCerrar"
+    [prevalidacion]="prevalidacionActual"
+    [procesando]="procesandoCierre"
+    [mensajeError]="mensajeErrorCierre"
+    [requiereRecarga]="requiereRecargaCierre"
+    (confirmar)="ejecutarCierre($event)"
+    (recargar)="recargarPeriodoParaCierre()"
+    (cerrar)="periodoParaCerrar = null; mensajeErrorCierre = null; requiereRecargaCierre = false"
+  ></app-periodo-cierre-dialog>
+
+  <!-- Diálogo modal de reapertura -->
+  <app-periodo-reapertura-dialog
+    [periodo]="periodoParaReabrir"
+    [procesando]="procesandoReapertura"
+    [mensajeError]="mensajeErrorReapertura"
+    [requiereRecarga]="requiereRecargaReapertura"
+    (confirmar)="ejecutarReapertura($event)"
+    (recargar)="recargarPeriodoParaReapertura()"
+    (cerrar)="periodoParaReabrir = null; mensajeErrorReapertura = null; requiereRecargaReapertura = false"
+  ></app-periodo-reapertura-dialog>
+</section>

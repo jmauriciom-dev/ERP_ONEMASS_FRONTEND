@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import {
   MATRIZ_ACCESO_FASE4A,
   MATRIZ_ACCESO_FASE4B,
+  MATRIZ_ACCESO_FASE4C,
 } from '../../core/config/acceso.config';
 import { roleGuard } from '../../core/guards/role.guard';
 
@@ -497,10 +498,10 @@ export const CONTABILIDAD_ROUTES: Routes = [
   {
     path: 'contable/periodos',
     canActivate: [roleGuard],
-    data: { roles: ['CONTADOR', 'CONTADOR_GENERAL', 'GESTOR_MAESTROS', 'AUDITOR', 'GERENCIA'] },
+    data: { roles: MATRIZ_ACCESO_FASE4C.PERIODOS_LECTURA },
     loadComponent: () =>
-      import('./pages/maestros-contables/maestros-contables').then(
-        m => m.MaestrosContables,
+      import('./pages/fase4/periodos-cierre/periodos-cierre-bandeja/periodos-cierre-bandeja').then(
+        m => m.PeriodosCierreBandeja,
       ),
   },
   {
