@@ -1,0 +1,134 @@
+<section class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Nueva conciliación bancaria mensual</h2>
+      <small class="text-muted">Se crea en estado Borrador (única por cuenta, año y mes).</small>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelar.emit()" [disabled]="procesando">
+      Cerrar
+    </button>
+  </div>
+
+  <div class="card-body">
+    <div *ngIf="mensajeError" class="alert alert-danger py-2 small" role="alert">
+      <i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>
+      {{ mensajeError }}
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12 col-md-4">
+        <label for="ncCuenta" class="form-label small fw-semibold">Cuenta bancaria *</label>
+        <select
+          id="ncCuenta"
+          class="form-select form-select-sm"
+          [(ngModel)]="form.cuentaBancariaId"
+          [disabled]="procesando"
+        >
+          <option [ngValue]="0">Selecciona cuenta…</option>
+          <option *ngFor="let c of cuentasActivas" [ngValue]="c.cuentaBancariaId">
+            {{ etiquetaCuenta(c) }}
+          </option>
+        </select>
+      </div>
+
+      <div class="col-6 col-md-2">
+        <label for="ncAnio" class="form-label small fw-semibold">Año *</label>
+        <input
+          id="ncAnio"
+          type="number"
+          min="2000"
+          max="2100"
+          class="form-control form-control-sm"
+          [(ngModel)]="form.anio"
+          [disabled]="procesando"
+        />
+      </div>
+
+      <div class="col-6 col-md-2">
+        <label for="ncMes" class="form-label small fw-semibold">Mes *</label>
+        <select
+          id="ncMes"
+          class="form-select form-select-sm"
+          [(ngModel)]="form.mes"
+          [disabled]="procesando"
+        >
+          <option *ngFor="let m of meses" [ngValue]="m.valor">{{ m.valor }} - {{ m.nombre }}</option>
+        </select>
+      </div>
+
+      <div class="col-6 col-md-2">
+        <label for="ncSaldoIni" class="form-label small fw-semibold">Saldo inicial banco ({{ monedaSeleccionada }})</label>
+        <input
+          id="ncSaldoIni"
+          type="number"
+          step="0.01"
+          class="form-control form-control-sm text-end"
+          [(ngModel)]="form.saldoInicialBanco"
+          [disabled]="procesando"
+        />
+      </div>
+
+      <div class="col-6 col-md-2">
+        <label for="ncSaldoFin" class="form-label small fw-semibold">Saldo final extracto ({{ monedaSeleccionada }}) *</label>
+        <input
+          id="ncSaldoFin"
+          type="number"
+          step="0.01"
+          class="form-control form-control-sm text-end"
+          [(ngModel)]="form.saldoFinalExtracto"
+          [disabled]="procesando"
+        />
+      </div>
+
+      <div class="col-12">
+        <label for="ncObs" class="form-label small fw-semibold">Observación (opcional)</label>
+        <input
+          id="ncObs"
+          type="text"
+          maxlength="500"
+          class="form-control form-control-sm"
+          [(ngModel)]="form.observacion"
+          placeholder="Conciliación bancaria mensual…"
+          [disabled]="procesando"
+        />
+      </div>
+    </div>
+
+    <div *ngIf="confirmando" class="alert alert-warning mt-3 mb-0" role="alert">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="small">
+          ¿Crear conciliación para <strong>{{ cuentaSeleccionada ? etiquetaCuenta(cuentaSeleccionada) : 'la cuenta' }}</strong>
+          ({{ form.anio }}-{{ form.mes }}) con saldo final extracto
+          <strong>{{ form.saldoFinalExtracto | formatoMoneda:monedaSeleccionada }}</strong>?
+        </span>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmando = false" [disabled]="procesando">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-sm btn-primary" (click)="confirmarCreacion()" [disabled]="procesando">
+            <span *ngIf="procesando" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+            Confirmar creación
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="!confirmando" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top">
+      <small class="text-danger" *ngIf="!formularioValido">{{ errores[0] }}</small>
+      <small class="text-success" *ngIf="formularioValido">Formulario válido para crear conciliación mensual.</small>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelar.emit()" [disabled]="procesando">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          [disabled]="!formularioValido || procesando"
+          (click)="solicitarConfirmacion()"
+        >
+          Crear conciliación
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

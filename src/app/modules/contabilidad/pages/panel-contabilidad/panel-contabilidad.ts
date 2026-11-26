@@ -3,6 +3,7 @@ import { ChangeDetectorRef, Component, effect, inject, OnInit } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 import {
+  MATRIZ_ACCESO_FASE4A,
   ROLES_LECTURA_TESORERIA,
   ROL_GENERAL_PRUEBAS,
 } from '../../../../core/config/acceso.config';
@@ -46,6 +47,7 @@ export class PanelContabilidad implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly rolesLecturaTesoreria = [...ROLES_LECTURA_TESORERIA];
+  readonly rolesConciliacionLectura = [...MATRIZ_ACCESO_FASE4A.CONCILIACION_LECTURA];
 
   indicadores: IndicadoresTesoreriaFase3 | null = null;
   cargandoIndicadores = false;

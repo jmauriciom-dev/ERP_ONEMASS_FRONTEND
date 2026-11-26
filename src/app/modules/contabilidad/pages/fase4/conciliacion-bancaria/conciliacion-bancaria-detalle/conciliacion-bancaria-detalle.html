@@ -1,0 +1,254 @@
+<section class="conciliacion-detalle-shell w-100">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">
+        <a routerLink="/contabilidad/bancos/conciliacion" class="text-decoration-none">Conciliación bancaria</a>
+        / Detalle operativo
+      </p>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 fw-bold mb-0">
+          {{ detalle ? detalle.codigo : 'Conciliación Bancaria' }}
+        </h1>
+        <span *ngIf="detalle" class="badge fs-6" [ngClass]="claseBadge(detalle.estado)">
+          {{ detalle.estado }}
+        </span>
+      </div>
+      <p *ngIf="detalle as d" class="text-muted mb-0 mt-1">
+        {{ d.entidadBancariaNombre }} · <code>{{ enmascararCuenta(d.numeroCuentaEnmascarado) }}</code> ({{ d.monedaCodigo }}) ·
+        {{ formatearPeriodo(d.anio, d.mes) }}
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-sm btn-outline-secondary" routerLink="/contabilidad/bancos/conciliacion">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+        Volver al listado
+      </a>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        (click)="cargarTodo()"
+        [disabled]="cargando || procesando"
+      >
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Recargar
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert" aria-live="polite">
+    <span>
+      <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+      {{ mensajeError }}
+    </span>
+    <button *ngIf="errorConcurrencia" type="button" class="btn btn-sm btn-outline-danger" (click)="cargarTodo()">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+      Recargar datos
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5" aria-live="polite">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Cargando detalle de conciliación</span>
+    </div>
+  </div>
+
+  <ng-container *ngIf="!cargando && detalle as d">
+    <!-- Banner de estado cerrado o solo lectura -->
+    <div *ngIf="esCerrada" class="alert alert-secondary py-2 small mb-4" role="status">
+      <i class="bi bi-lock-fill me-2" aria-hidden="true"></i>
+      <strong>Conciliación cerrada</strong>
+      <span *ngIf="d.fechaCierreUtc"> el {{ d.fechaCierreUtc | date:'dd/MM/yyyy HH:mm' }}</span>.
+      El saldo según libros y las diferencias quedaron congelados; todas las acciones de edición están bloqueadas.
+    </div>
+
+    <div *ngIf="!esCerrada && !puedeOperar" class="alert alert-info py-2 small mb-4" role="status">
+      <i class="bi bi-eye me-2" aria-hidden="true"></i>
+      Modo solo lectura: tu rol permite consultar el extracto y las partidas pendientes sin modificar ni cerrar la conciliación.
+    </div>
+
+    <!-- Tarjetas de saldos -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Saldo inicial</span>
+            <strong class="fs-6 font-monospace text-nowrap">{{ d.saldoInicialBanco | formatoMoneda:d.monedaCodigo }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Saldo extracto</span>
+            <strong class="fs-6 font-monospace text-nowrap">{{ d.saldoFinalExtracto | formatoMoneda:d.monedaCodigo }}</strong>
+            <small class="d-block text-muted text-nowrap">Calc: {{ d.saldoExtractoCalculado | formatoMoneda:d.monedaCodigo }}</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Saldo según libros</span>
+            <strong class="fs-6 font-monospace text-nowrap">{{ d.saldoSegunLibros | formatoMoneda:d.monedaCodigo }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Diferencia bruta</span>
+            <strong
+              class="fs-6 font-monospace text-nowrap"
+              [ngClass]="d.diferencia === 0 ? 'text-success' : 'text-danger'"
+            >
+              {{ d.diferencia | formatoMoneda:d.monedaCodigo }}
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Dif. conciliada</span>
+            <strong
+              class="fs-6 font-monospace text-nowrap"
+              [ngClass]="d.diferenciaConciliada === 0 ? 'text-success' : 'text-danger'"
+            >
+              {{ d.diferenciaConciliada | formatoMoneda:d.monedaCodigo }}
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Extracto (Abono / Cargo)</span>
+            <strong class="small font-monospace d-block text-nowrap">+{{ d.totalAbonosExtracto | formatoMoneda:d.monedaCodigo }}</strong>
+            <strong class="small font-monospace d-block text-nowrap">-{{ d.totalCargosExtracto | formatoMoneda:d.monedaCodigo }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cierre de conciliación -->
+    <section
+      *appTieneRol="rolesEscritura; requiereEscritura: true"
+      class="card border-0 shadow-sm mb-4"
+    >
+      <div class="card-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h2 class="h6 fw-bold mb-1">Cierre de conciliación bancaria</h2>
+          <p class="small text-muted mb-0">
+            {{ esCerrada ? 'Esta conciliación ya se encuentra cerrada.' : 'Congela saldos y bloquea nuevas cargas o emparejamientos usando el RowVersion vigente.' }}
+          </p>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2" *ngIf="!esCerrada">
+          <button
+            *ngIf="!confirmandoCierre"
+            type="button"
+            class="btn btn-sm btn-success"
+            [disabled]="!puedeCerrar"
+            (click)="confirmandoCierre = true"
+          >
+            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+            Cerrar conciliación
+          </button>
+
+          <div *ngIf="confirmandoCierre" class="d-flex flex-wrap align-items-center gap-2 bg-warning-subtle border border-warning rounded p-2">
+            <input
+              type="text"
+              maxlength="500"
+              class="form-control form-control-sm"
+              style="min-width: 240px;"
+              [(ngModel)]="observacionCierre"
+              placeholder="Observación de cierre (opcional)"
+              [disabled]="procesando"
+            />
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoCierre = false" [disabled]="procesando">
+              Cancelar
+            </button>
+            <button type="button" class="btn btn-sm btn-success" (click)="cerrarConciliacion()" [disabled]="!puedeCerrar">
+              Confirmar cierre definitivo
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pestañas de trabajo -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div class="btn-group btn-group-sm" role="tablist" aria-label="Secciones de conciliación">
+        <button
+          type="button"
+          class="btn"
+          [ngClass]="tabActiva === 'emparejamiento' ? 'btn-primary' : 'btn-outline-primary'"
+          (click)="tabActiva = 'emparejamiento'"
+        >
+          Emparejamiento ({{ d.lineas.length }})
+        </button>
+
+        <button
+          *ngIf="puedeOperar && !esCerrada"
+          type="button"
+          class="btn"
+          [ngClass]="tabActiva === 'carga' ? 'btn-primary' : 'btn-outline-primary'"
+          (click)="tabActiva = 'carga'"
+        >
+          Registrar / Importar extracto
+        </button>
+
+        <button
+          type="button"
+          class="btn"
+          [ngClass]="tabActiva === 'pendientes' ? 'btn-primary' : 'btn-outline-primary'"
+          (click)="tabActiva = 'pendientes'"
+        >
+          Partidas pendientes y en tránsito
+        </button>
+      </div>
+
+      <span *ngIf="d.observacion" class="small text-muted">
+        <strong>Obs.:</strong> {{ d.observacion }}
+      </span>
+    </div>
+
+    <app-conciliacion-emparejamiento
+      *ngIf="tabActiva === 'emparejamiento'"
+      [conciliacion]="d"
+      [movimientosDisponibles]="partidas?.movimientosLibrosEnTransito ?? []"
+      [puedeOperar]="puedeOperar"
+      [procesando]="procesando"
+      [resultadoAutomatico]="resultadoAutomatico"
+      (ejecutarAutomatico)="ejecutarEmparejamientoAutomatico($event)"
+      (emparejarManual)="ejecutarEmparejamientoManual($event)"
+      (desemparejar)="ejecutarDesemparejamiento($event)"
+    ></app-conciliacion-emparejamiento>
+
+    <app-conciliacion-importacion-lineas
+      *ngIf="tabActiva === 'carga' && puedeOperar && !esCerrada"
+      [monedaCodigo]="d.monedaCodigo"
+      [bloqueada]="esCerrada || !puedeOperar"
+      [procesando]="procesando"
+      (registrarManual)="registrarLineasManual($event)"
+      (importarArchivo)="importarCsvArchivo($event)"
+    ></app-conciliacion-importacion-lineas>
+
+    <app-conciliacion-partidas-pendientes
+      *ngIf="tabActiva === 'pendientes'"
+      [partidas]="partidas"
+      [cargando]="cargando"
+    ></app-conciliacion-partidas-pendientes>
+  </ng-container>
+</section>

@@ -36,6 +36,7 @@ export function obtenerClaseBadgeEstado(estado: string | null | undefined, bloqu
     case 'Pagada':
     case 'Cobrada':
     case 'Aplicada':
+    case 'Conciliada':
     case 'Contabilizado':
     case 'Contabilizada':
     case 'Repuesta':
@@ -49,6 +50,7 @@ export function obtenerClaseBadgeEstado(estado: string | null | undefined, bloqu
     case 'Ejecutada':
     case 'Ejecutado':
     case 'EnEjecucion':
+    case 'EnProceso':
     case 'Programada':
     case 'Entregado':
     case 'Entregada':

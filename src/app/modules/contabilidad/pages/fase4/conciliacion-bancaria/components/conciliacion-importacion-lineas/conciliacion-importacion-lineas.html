@@ -1,0 +1,283 @@
+<section class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Registrar o importar líneas del extracto bancario</h2>
+      <small class="text-muted">Formato esperado por fila: exactamente un importe positivo en Cargo o Abono.</small>
+    </div>
+
+    <div class="btn-group btn-group-sm" role="tablist" aria-label="Modo de carga de extracto">
+      <button
+        type="button"
+        class="btn"
+        [ngClass]="modo === 'manual' ? 'btn-primary' : 'btn-outline-primary'"
+        (click)="modo = 'manual'"
+      >
+        Registro manual
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [ngClass]="modo === 'csv' ? 'btn-primary' : 'btn-outline-primary'"
+        (click)="modo = 'csv'"
+      >
+        Importar CSV
+      </button>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <div *ngIf="bloqueada" class="alert alert-warning py-2 small" role="alert">
+      <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>
+      La conciliación está Cerrada o tu rol es de solo lectura. No se permiten cargas de extracto.
+    </div>
+
+    <!-- MODO 1: REGISTRO MANUAL -->
+    <div *ngIf="modo === 'manual'">
+      <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col" style="min-width: 140px;">Fecha *</th>
+              <th scope="col" style="min-width: 160px;">Referencia *</th>
+              <th scope="col" style="min-width: 240px;">Descripción *</th>
+              <th scope="col" class="text-end" style="min-width: 120px;">Cargo</th>
+              <th scope="col" class="text-end" style="min-width: 120px;">Abono</th>
+              <th scope="col" class="text-end" style="width: 70px;">Quitar</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let fila of lineasManual; let i = index">
+              <td>
+                <input
+                  type="date"
+                  class="form-control form-control-sm"
+                  [(ngModel)]="fila.fecha"
+                  [disabled]="bloqueada || procesando"
+                  aria-label="Fecha línea"
+                />
+              </td>
+              <td>
+                <input
+                  type="text"
+                  maxlength="100"
+                  class="form-control form-control-sm font-monospace text-uppercase"
+                  [(ngModel)]="fila.referencia"
+                  placeholder="OP-BCP-001"
+                  [disabled]="bloqueada || procesando"
+                  aria-label="Referencia línea"
+                />
+              </td>
+              <td>
+                <input
+                  type="text"
+                  maxlength="300"
+                  class="form-control form-control-sm"
+                  [(ngModel)]="fila.descripcion"
+                  placeholder="Concepto del movimiento bancario"
+                  [disabled]="bloqueada || procesando"
+                  aria-label="Descripción línea"
+                />
+              </td>
+              <td>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  class="form-control form-control-sm text-end font-monospace"
+                  [(ngModel)]="fila.cargo"
+                  [disabled]="bloqueada || procesando"
+                  aria-label="Cargo línea"
+                />
+              </td>
+              <td>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  class="form-control form-control-sm text-end font-monospace"
+                  [(ngModel)]="fila.abono"
+                  [disabled]="bloqueada || procesando"
+                  aria-label="Abono línea"
+                />
+              </td>
+              <td class="text-end">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger"
+                  (click)="quitarFila(i)"
+                  [disabled]="bloqueada || procesando || lineasManual.length <= 1"
+                  title="Quitar fila"
+                >
+                  ×
+                </button>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot class="table-light fw-bold small">
+            <tr>
+              <td colspan="3" class="text-end">Totales del lote ({{ lineasManual.length }} fila(s)):</td>
+              <td class="text-end font-monospace text-nowrap">{{ totalCargoManual | formatoMoneda:monedaCodigo }}</td>
+              <td class="text-end font-monospace text-nowrap">{{ totalAbonoManual | formatoMoneda:monedaCodigo }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-secondary"
+          (click)="agregarFila()"
+          [disabled]="bloqueada || procesando"
+        >
+          <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+          Agregar fila
+        </button>
+
+        <div *ngIf="!confirmandoManual" class="d-flex align-items-center gap-3">
+          <small class="text-danger" *ngIf="errorManual">{{ errorManual }}</small>
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            (click)="confirmandoManual = true"
+            [disabled]="!puedeEnviarManual"
+          >
+            Registrar líneas ({{ lineasManual.length }})
+          </button>
+        </div>
+
+        <div *ngIf="confirmandoManual" class="alert alert-warning py-2 px-3 mb-0 d-flex align-items-center gap-2">
+          <span class="small">¿Confirmar registro de {{ lineasManual.length }} línea(s)?</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoManual = false" [disabled]="procesando">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-sm btn-success" (click)="enviarManual()" [disabled]="procesando">
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODO 2: IMPORTAR CSV -->
+    <div *ngIf="modo === 'csv'">
+      <div class="row g-3 align-items-end mb-3">
+        <div class="col-12 col-md-6">
+          <label for="csvExtractoFile" class="form-label small fw-semibold">
+            Archivo CSV de extracto bancario (.csv, máx. 5 MB)
+          </label>
+          <input
+            id="csvExtractoFile"
+            type="file"
+            accept=".csv,text/csv"
+            class="form-control form-control-sm"
+            (change)="alSeleccionarArchivo($event)"
+            [disabled]="bloqueada || procesando"
+          />
+        </div>
+
+        <div class="col-12 col-md-4">
+          <div class="form-check">
+            <input
+              id="csvTieneHeader"
+              type="checkbox"
+              class="form-check-input"
+              [(ngModel)]="tieneEncabezado"
+              (ngModelChange)="revalidarContenidoCsv()"
+              [disabled]="bloqueada || procesando"
+            />
+            <label for="csvTieneHeader" class="form-check-label small">
+              El archivo incluye encabezado (<code>Fecha,Referencia,Descripcion,Cargo,Abono</code>)
+            </label>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-2 text-md-end">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="descargarPlantilla()">
+            <i class="bi bi-download me-1" aria-hidden="true"></i>
+            Plantilla CSV
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="errorArchivo" class="alert alert-danger py-2 small" role="alert">
+        {{ errorArchivo }}
+      </div>
+
+      <div *ngIf="resultadoValidacionCsv as res">
+        <div *ngIf="!res.valido" class="alert alert-danger py-2 small" role="alert">
+          <strong>Estructura CSV inválida ({{ res.errores.length }} error(es)):</strong>
+          <ul class="mb-0 mt-1 ps-3">
+            <li *ngFor="let e of res.errores.slice(0, 8)">{{ e }}</li>
+          </ul>
+        </div>
+
+        <div *ngIf="res.valido" class="border rounded p-3 bg-light mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="small fw-semibold text-success">
+              <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+              CSV válido: {{ res.totalFilas }} línea(s) detectada(s) (delimitador <code>{{ res.delimitador }}</code>).
+            </span>
+            <span class="small text-muted">Vista previa (hasta 10 filas)</span>
+          </div>
+
+          <div class="table-responsive bg-white rounded">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Referencia</th>
+                  <th scope="col">Descripción</th>
+                  <th scope="col" class="text-end">Cargo</th>
+                  <th scope="col" class="text-end">Abono</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let p of res.previewFilas">
+                  <td class="small text-nowrap">{{ p.fecha | date:'dd/MM/yyyy' }}</td>
+                  <td class="small font-monospace">{{ p.referencia }}</td>
+                  <td class="small">{{ p.descripcion }}</td>
+                  <td class="text-end font-monospace text-nowrap">{{ p.cargo | formatoMoneda:monedaCodigo }}</td>
+                  <td class="text-end font-monospace text-nowrap">{{ p.abono | formatoMoneda:monedaCodigo }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-end gap-2">
+        <button
+          *ngIf="archivoSeleccionado"
+          type="button"
+          class="btn btn-sm btn-outline-secondary"
+          (click)="limpiarCsv()"
+          [disabled]="procesando"
+        >
+          Limpiar archivo
+        </button>
+
+        <button
+          *ngIf="!confirmandoCsv"
+          type="button"
+          class="btn btn-sm btn-primary"
+          [disabled]="!puedeEnviarCsv"
+          (click)="confirmandoCsv = true"
+        >
+          <i class="bi bi-upload me-1" aria-hidden="true"></i>
+          Importar archivo CSV
+        </button>
+
+        <div *ngIf="confirmandoCsv" class="alert alert-warning py-1 px-3 mb-0 d-flex align-items-center gap-2">
+          <span class="small">¿Importar {{ resultadoValidacionCsv?.totalFilas }} línea(s) desde <strong>{{ archivoSeleccionado?.name }}</strong>?</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoCsv = false" [disabled]="procesando">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-sm btn-success" (click)="enviarCsv()" [disabled]="procesando">
+            Confirmar importación
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

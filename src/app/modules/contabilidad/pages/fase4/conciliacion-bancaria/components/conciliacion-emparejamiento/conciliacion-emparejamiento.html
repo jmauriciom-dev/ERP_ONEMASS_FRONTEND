@@ -1,0 +1,264 @@
+<!-- Barra de emparejamiento automático -->
+<section class="card border-0 shadow-sm mb-3" *ngIf="puedeOperar && !esCerrada">
+  <div class="card-body py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h2 class="h6 fw-bold mb-1">Emparejamiento automático por referencia, importe y fecha</h2>
+        <p class="small text-muted mb-0">
+          Compara líneas pendientes ({{ totalLineasPendientes }}) contra movimientos bancarios disponibles dentro de la tolerancia de días.
+        </p>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <label for="empTolerancia" class="small fw-semibold mb-0">Tolerancia días (0..30):</label>
+        <input
+          id="empTolerancia"
+          type="number"
+          min="0"
+          max="30"
+          class="form-control form-control-sm text-end"
+          style="width: 80px;"
+          [(ngModel)]="toleranciaDias"
+          [disabled]="!edicionHabilitada"
+        />
+
+        <button
+          *ngIf="!confirmandoAutomatico"
+          type="button"
+          class="btn btn-sm btn-primary"
+          [disabled]="!edicionHabilitada || !toleranciaValida || totalLineasPendientes === 0"
+          (click)="confirmandoAutomatico = true"
+        >
+          <i class="bi bi-magic me-1" aria-hidden="true"></i>
+          Emparejar automático
+        </button>
+
+        <div *ngIf="confirmandoAutomatico" class="d-flex align-items-center gap-2 bg-warning-subtle border border-warning rounded px-2 py-1">
+          <span class="small">¿Ejecutar con ±{{ toleranciaDias }} día(s)?</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="confirmandoAutomatico = false" [disabled]="procesando">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-sm btn-success" (click)="confirmarAutomatico()" [disabled]="procesando">
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="resultadoAutomatico as res" class="alert alert-info py-2 px-3 small mt-3 mb-0">
+      Emparejamiento automático (±{{ res.toleranciaDias }} d): evaluadas <strong>{{ res.lineasEvaluadas }}</strong>,
+      emparejadas <strong>{{ res.lineasEmparejadas }}</strong>, pendientes restantes <strong>{{ res.lineasPendientesRestantes }}</strong>.
+    </div>
+  </div>
+</section>
+
+<!-- Aviso contextual cuando está seleccionada una línea para emparejamiento manual -->
+<div *ngIf="lineaSeleccionada as sel" class="alert alert-primary py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <span>
+    <strong>Emparejamiento manual activo:</strong> Línea #{{ sel.numeroLinea }}
+    (<code>{{ sel.referencia }}</code> · {{ sel.fecha | date:'dd/MM/yyyy' }} ·
+    {{ sel.cargo > 0 ? 'Cargo ' + (sel.cargo | formatoMoneda:conciliacion.monedaCodigo) : 'Abono ' + (sel.abono | formatoMoneda:conciliacion.monedaCodigo) }}).
+    Selecciona un movimiento bancario compatible en la tabla derecha.
+  </span>
+  <button type="button" class="btn btn-sm btn-outline-primary" (click)="lineaActivaId = null; soloCompatibles = false">
+    Cancelar selección
+  </button>
+</div>
+
+<!-- Vista comparativa Extracto vs Movimientos disponibles -->
+<div class="row g-3">
+  <!-- LÍNEAS DEL EXTRACTO BANCARIO -->
+  <div class="col-12 col-xxl-7">
+    <section class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="h6 fw-bold mb-0">Líneas del extracto bancario ({{ lineasFiltradas.length }})</h3>
+
+        <div class="d-flex flex-wrap gap-2">
+          <select
+            class="form-select form-select-sm"
+            style="width: auto;"
+            [(ngModel)]="filtroEstadoLinea"
+            aria-label="Filtrar estado de líneas"
+          >
+            <option value="">Todos los estados</option>
+            <option value="Pendiente">Pendiente</option>
+            <option value="Conciliada">Conciliada</option>
+          </select>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            style="width: 190px;"
+            [(ngModel)]="busquedaExtracto"
+            placeholder="Buscar ref. o desc…"
+            aria-label="Buscar líneas del extracto"
+          />
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Referencia</th>
+              <th scope="col">Descripción</th>
+              <th scope="col" class="text-end">Cargo</th>
+              <th scope="col" class="text-end">Abono</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="text-end" *ngIf="puedeOperar && !esCerrada">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let l of lineasFiltradas"
+              [class.table-primary]="lineaActivaId === l.extractoBancarioLineaId"
+            >
+              <td class="font-monospace small">{{ l.numeroLinea }}</td>
+              <td class="small text-nowrap">{{ l.fecha | date:'dd/MM/yyyy' }}</td>
+              <td class="small font-monospace">{{ l.referencia }}</td>
+              <td class="small">{{ l.descripcion }}</td>
+              <td class="text-end font-monospace text-nowrap">{{ l.cargo | formatoMoneda:conciliacion.monedaCodigo }}</td>
+              <td class="text-end font-monospace text-nowrap">{{ l.abono | formatoMoneda:conciliacion.monedaCodigo }}</td>
+              <td class="text-nowrap">
+                <span class="badge me-1" [ngClass]="claseBadge(l.estado)">{{ l.estado }}</span>
+                <small *ngIf="l.movimientoBancarioId" class="text-muted font-monospace d-block">
+                  Mov #{{ l.movimientoBancarioId }} · {{ l.esEmparejamientoManual ? 'Manual' : 'Auto' }}
+                </small>
+              </td>
+              <td class="text-end text-nowrap" *ngIf="puedeOperar && !esCerrada">
+                <button
+                  *ngIf="l.estado === 'Pendiente'"
+                  type="button"
+                  class="btn btn-sm"
+                  [ngClass]="lineaActivaId === l.extractoBancarioLineaId ? 'btn-primary' : 'btn-outline-primary'"
+                  [disabled]="!edicionHabilitada"
+                  (click)="seleccionarLineaParaEmparejar(l)"
+                >
+                  {{ lineaActivaId === l.extractoBancarioLineaId ? 'Seleccionada' : 'Emparejar' }}
+                </button>
+
+                <ng-container *ngIf="l.estado === 'Conciliada'">
+                  <button
+                    *ngIf="confirmarDesemparejarLineaId !== l.extractoBancarioLineaId"
+                    type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    [disabled]="!edicionHabilitada"
+                    (click)="confirmarDesemparejarLineaId = l.extractoBancarioLineaId"
+                  >
+                    Desemparejar
+                  </button>
+                  <div *ngIf="confirmarDesemparejarLineaId === l.extractoBancarioLineaId" class="d-inline-flex gap-1">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      (click)="confirmarDesemparejarLineaId = null"
+                      [disabled]="procesando"
+                    >
+                      No
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-danger"
+                      (click)="confirmarDesemparejar(l.extractoBancarioLineaId)"
+                      [disabled]="procesando"
+                    >
+                      Sí
+                    </button>
+                  </div>
+                </ng-container>
+              </td>
+            </tr>
+            <tr *ngIf="lineasFiltradas.length === 0">
+              <td [attr.colspan]="puedeOperar && !esCerrada ? 8 : 7" class="text-center text-muted py-4">
+                No existen líneas del extracto para los filtros actuales.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- MOVIMIENTOS BANCARIOS DISPONIBLES (LIBROS) -->
+  <div class="col-12 col-xxl-5">
+    <section class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h3 class="h6 fw-bold mb-0">Movimientos bancarios disponibles ({{ movimientosFiltrados.length }})</h3>
+          <small class="text-muted">Sin conciliar hasta fin del período</small>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="form-check mb-0" *ngIf="lineaSeleccionada">
+            <input
+              id="empSoloCompatibles"
+              type="checkbox"
+              class="form-check-input"
+              [(ngModel)]="soloCompatibles"
+            />
+            <label for="empSoloCompatibles" class="form-check-label small">Solo compatibles</label>
+          </div>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            style="width: 170px;"
+            [(ngModel)]="busquedaMovimiento"
+            placeholder="Buscar mov. o ref…"
+            aria-label="Buscar movimientos bancarios disponibles"
+          />
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Código</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Referencia</th>
+              <th scope="col">Descripción</th>
+              <th scope="col" class="text-end">Cargo</th>
+              <th scope="col" class="text-end">Abono</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="text-end" *ngIf="puedeOperar && !esCerrada">Vincular</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let m of movimientosFiltrados"
+              [class.table-success]="lineaSeleccionada && esCompatible(lineaSeleccionada, m)"
+            >
+              <td class="font-monospace fw-semibold small text-nowrap">{{ m.codigo }}</td>
+              <td class="small text-nowrap">{{ m.fechaOperacion | date:'dd/MM/yyyy' }}</td>
+              <td class="small font-monospace">{{ m.referencia }}</td>
+              <td class="small">
+                <span>{{ m.descripcion }}</span>
+                <small class="d-block text-muted">{{ m.tipoMovimiento }}</small>
+              </td>
+              <td class="text-end font-monospace text-nowrap">{{ m.cargo | formatoMoneda:m.monedaCodigo }}</td>
+              <td class="text-end font-monospace text-nowrap">{{ m.abono | formatoMoneda:m.monedaCodigo }}</td>
+              <td><span class="badge bg-secondary text-white">Disponible</span></td>
+              <td class="text-end text-nowrap" *ngIf="puedeOperar && !esCerrada">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-success"
+                  [disabled]="!edicionHabilitada || !lineaSeleccionada || !esCompatible(lineaSeleccionada, m)"
+                  (click)="vincularConMovimiento(m)"
+                  [title]="!lineaSeleccionada ? 'Selecciona primero una línea pendiente del extracto' : (!esCompatible(lineaSeleccionada, m) ? 'El importe en Cargo/Abono no coincide' : 'Emparejar con línea seleccionada')"
+                >
+                  Emparejar
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="movimientosFiltrados.length === 0">
+              <td [attr.colspan]="puedeOperar && !esCerrada ? 8 : 7" class="text-center text-muted py-4">
+                No existen movimientos bancarios disponibles para vincular.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>

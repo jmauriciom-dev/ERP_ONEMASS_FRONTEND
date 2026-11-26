@@ -1,3 +1,5 @@
+import { isDevMode } from '@angular/core';
+
 export const ROL_GENERAL_PRUEBAS = 'ACCESO_GENERAL_PRUEBAS';
 
 export const ROLES_FINANZAS = {
@@ -114,6 +116,21 @@ export const MATRIZ_ACCESO_FASE3 = {
   COMISIONES_LECTURA: ROLES_LECTURA_TESORERIA,
   COMISIONES_REGISTRAR: ['EJECUTOR_TESORERIA'],
   ASIENTOS_FASE3_CONTABILIZAR: ['CONTADOR', 'CONTADOR_GENERAL'],
+} as const;
+
+export function obtenerRolesConciliacionLectura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesConciliacionEscritura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'EJECUTOR_TESORERIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export const MATRIZ_ACCESO_FASE4A = {
+  CONCILIACION_LECTURA: obtenerRolesConciliacionLectura(),
+  CONCILIACION_ESCRITURA: obtenerRolesConciliacionEscritura(),
 } as const;
 
 export const ROLES_MODULO: Record<string, string[]> = {
