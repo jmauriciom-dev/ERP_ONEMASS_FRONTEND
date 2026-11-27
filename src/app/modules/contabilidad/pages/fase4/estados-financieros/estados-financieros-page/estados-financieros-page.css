@@ -1,0 +1,26 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.estados-financieros-shell {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.estados-financieros-shell .card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.estados-financieros-shell .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}

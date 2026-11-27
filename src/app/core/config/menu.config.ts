@@ -613,6 +613,24 @@ export const MENU: AppMenu[] = [
           roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
         },
         {
+          nombre: 'Estado de Situación Financiera',
+          ruta: '/contabilidad/contable/estado-situacion-financiera',
+          proceso: 'PA.03.F4D',
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Estado de Resultados',
+          ruta: '/contabilidad/contable/estado-resultados',
+          proceso: 'PA.03.F4D',
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Flujo de Efectivo',
+          ruta: '/contabilidad/contable/flujo-efectivo',
+          proceso: 'PA.03.F4D',
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
+        },
+        {
           nombre: 'Libro Diario',
           ruta: '/contabilidad/contable/libro-diario',
           proceso: 'PA.03.F2',

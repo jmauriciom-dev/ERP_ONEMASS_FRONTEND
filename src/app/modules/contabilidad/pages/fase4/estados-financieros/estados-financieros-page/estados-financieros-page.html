@@ -1,0 +1,76 @@
+<section class="estados-financieros-shell w-100">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+    <div>
+      <p class="text-muted small mb-1">Contabilidad y Finanzas / Contabilidad / Estados financieros oficiales</p>
+      <h1 class="h3 fw-bold mb-0">Estados Financieros Oficiales</h1>
+      <p class="text-muted mb-0 mt-1">
+        Reportes oficiales basados exclusivamente en asientos contabilizados, con exportación CSV verificable.
+      </p>
+    </div>
+
+    <span class="badge bg-light text-dark border">
+      Solo asientos contabilizados · Exportación CSV oficial
+    </span>
+  </header>
+
+  <!-- Selector de estado financiero -->
+  <ul class="nav nav-pills gap-2 mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="reporteActivo === 'situacion-financiera'"
+        [attr.aria-selected]="reporteActivo === 'situacion-financiera'"
+        role="tab"
+        (click)="seleccionarReporte('situacion-financiera')"
+      >
+        <i class="bi bi-building-check me-1" aria-hidden="true"></i>
+        Estado de Situación Financiera
+      </button>
+    </li>
+
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="reporteActivo === 'estado-resultados'"
+        [attr.aria-selected]="reporteActivo === 'estado-resultados'"
+        role="tab"
+        (click)="seleccionarReporte('estado-resultados')"
+      >
+        <i class="bi bi-graph-up-arrow me-1" aria-hidden="true"></i>
+        Estado de Resultados
+      </button>
+    </li>
+
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="reporteActivo === 'flujo-efectivo'"
+        [attr.aria-selected]="reporteActivo === 'flujo-efectivo'"
+        role="tab"
+        (click)="seleccionarReporte('flujo-efectivo')"
+      >
+        <i class="bi bi-cash-coin me-1" aria-hidden="true"></i>
+        Flujo de Efectivo
+      </button>
+    </li>
+  </ul>
+
+  <app-estado-situacion-panel
+    *ngIf="reporteActivo === 'situacion-financiera'"
+    [sucursales]="sucursales"
+  ></app-estado-situacion-panel>
+
+  <app-estado-resultados-panel
+    *ngIf="reporteActivo === 'estado-resultados'"
+    [sucursales]="sucursales"
+    [centrosCosto]="centrosCosto"
+  ></app-estado-resultados-panel>
+
+  <app-flujo-efectivo-panel
+    *ngIf="reporteActivo === 'flujo-efectivo'"
+    [sucursales]="sucursales"
+  ></app-flujo-efectivo-panel>
+</section>

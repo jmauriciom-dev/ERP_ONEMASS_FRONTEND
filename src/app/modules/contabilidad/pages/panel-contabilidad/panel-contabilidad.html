@@ -567,6 +567,54 @@
             </div>
           </article>
         </div>
+
+        <!-- Estados financieros (Fase 4D) -->
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="rolesEstadosFinancieros"
+        >
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-bar-chart-line"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Estados financieros</h3>
+
+                <p>
+                  Consulta reportes oficiales contabilizados y descarga exportaciones CSV:
+                  Situación Financiera, Resultados y Flujo de Efectivo.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a routerLink="/contabilidad/contable/estado-situacion-financiera">
+                    <i class="bi bi-building-check"></i>
+                    Situación financiera
+                  </a>
+
+                  <a routerLink="/contabilidad/contable/estado-resultados">
+                    <i class="bi bi-graph-up-arrow"></i>
+                    Estado de resultados
+                  </a>
+
+                  <a routerLink="/contabilidad/contable/flujo-efectivo">
+                    <i class="bi bi-cash-coin"></i>
+                    Flujo de efectivo
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/contable/estados-financieros"
+                aria-label="Abrir estados financieros"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
 

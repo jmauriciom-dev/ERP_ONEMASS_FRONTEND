@@ -24,3 +24,4 @@ export * from './bancos-tesoreria.service';
 export * from './contabilidad-fase3.service';
 export * from './centros-costo.service';
 export * from './conciliacion-bancaria.service';
+export * from './estados-financieros.service';

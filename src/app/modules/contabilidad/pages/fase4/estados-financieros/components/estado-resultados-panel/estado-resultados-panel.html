@@ -1,0 +1,313 @@
+<section>
+  <!-- Filtros -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="erEjercicio" class="form-label small fw-semibold">Ejercicio</label>
+          <input
+            id="erEjercicio"
+            type="number"
+            min="2000"
+            max="2100"
+            class="form-control form-control-sm"
+            [(ngModel)]="ejercicio"
+            name="erEjercicio"
+          />
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="erPeriodo" class="form-label small fw-semibold">Período (YYYY-MM)</label>
+          <input
+            id="erPeriodo"
+            type="month"
+            class="form-control form-control-sm"
+            [(ngModel)]="periodo"
+            name="erPeriodo"
+          />
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="erFechaDesde" class="form-label small fw-semibold">Desde</label>
+          <input
+            id="erFechaDesde"
+            type="date"
+            class="form-control form-control-sm"
+            [(ngModel)]="fechaDesde"
+            name="erFechaDesde"
+          />
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="erFechaHasta" class="form-label small fw-semibold">Hasta</label>
+          <input
+            id="erFechaHasta"
+            type="date"
+            class="form-control form-control-sm"
+            [(ngModel)]="fechaHasta"
+            name="erFechaHasta"
+          />
+        </div>
+
+        <div class="col-12 col-sm-4 col-lg-2">
+          <label for="erSucursal" class="form-label small fw-semibold">Sucursal</label>
+          <select
+            id="erSucursal"
+            class="form-select form-select-sm"
+            [(ngModel)]="sucursalId"
+            name="erSucursal"
+          >
+            <option [ngValue]="null">Todas</option>
+            <option *ngFor="let s of sucursales" [ngValue]="s.id">
+              {{ s.codigo }} — {{ s.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-4 col-lg-2">
+          <label for="erCentroCosto" class="form-label small fw-semibold">Centro de costo</label>
+          <select
+            id="erCentroCosto"
+            class="form-select form-select-sm"
+            [(ngModel)]="centroCostoId"
+            name="erCentroCosto"
+          >
+            <option [ngValue]="null">Todos</option>
+            <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">
+              {{ cc.codigo }} — {{ cc.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-6 col-sm-4 col-lg-2">
+          <label for="erMoneda" class="form-label small fw-semibold">Moneda</label>
+          <select
+            id="erMoneda"
+            class="form-select form-select-sm"
+            [(ngModel)]="monedaCodigo"
+            name="erMoneda"
+          >
+            <option *ngFor="let m of monedas" [value]="m">{{ m }}</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-sm-8 col-lg-10 d-flex flex-wrap gap-2 justify-content-lg-end">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            [disabled]="cargando"
+            (click)="consultar()"
+          >
+            <i class="bi bi-search me-1" aria-hidden="true"></i>
+            Consultar
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [disabled]="cargando"
+            (click)="limpiarFiltros()"
+          >
+            Limpiar
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-outline-success btn-sm"
+            [disabled]="cargando || exportando"
+            (click)="exportarCsv()"
+          >
+            <span *ngIf="exportando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            <i *ngIf="!exportando" class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+            Exportar CSV
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="mensajeError" class="alert alert-danger mb-4" role="alert">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success mb-4" role="status">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-muted small mt-2 mb-0">Consultando Estado de Resultados...</p>
+  </div>
+
+  <ng-container *ngIf="reporte && !cargando">
+    <!-- Resumen principal con diferenciación explícita utilidad / pérdida -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <span class="text-muted small d-block">
+            Excluye asientos CIERRE_EJERCICIO · Moneda: <strong>{{ monedaReporte }}</strong>
+          </span>
+          <h2 class="h5 fw-bold mb-0">Estado de Resultados Integral</h2>
+        </div>
+
+        <span
+          class="badge fs-6 px-3 py-2"
+          [ngClass]="clasificar(reporte.resultadoNeto).claseBadge"
+        >
+          <i class="bi me-1" [ngClass]="clasificar(reporte.resultadoNeto).icono" aria-hidden="true"></i>
+          Resultado neto: {{ clasificar(reporte.resultadoNeto).etiqueta }} ·
+          {{ reporte.resultadoNeto | formatoMoneda: monedaReporte }}
+        </span>
+      </div>
+
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <tbody>
+              <tr>
+                <td class="ps-3 fw-semibold">Ingresos operacionales</td>
+                <td class="text-end pe-3 fw-semibold text-nowrap">
+                  {{ reporte.ingresosOperacionales | formatoMoneda: monedaReporte }}
+                </td>
+              </tr>
+              <tr>
+                <td class="ps-3">(-) Costo de ventas</td>
+                <td class="text-end pe-3 text-nowrap">
+                  {{ reporte.costoVentas | formatoMoneda: monedaReporte }}
+                </td>
+              </tr>
+              <tr class="table-light">
+                <td class="ps-3 fw-bold">Utilidad bruta</td>
+                <td class="text-end pe-3 fw-bold text-nowrap">
+                  <span class="badge me-2" [ngClass]="clasificar(reporte.utilidadBruta).claseBadge">
+                    <i class="bi me-1" [ngClass]="clasificar(reporte.utilidadBruta).icono" aria-hidden="true"></i>
+                    {{ clasificar(reporte.utilidadBruta).etiqueta }}
+                  </span>
+                  {{ reporte.utilidadBruta | formatoMoneda: monedaReporte }}
+                </td>
+              </tr>
+              <tr>
+                <td class="ps-3">(-) Gastos de ventas</td>
+                <td class="text-end pe-3 text-nowrap">{{ reporte.gastosVentas | formatoMoneda: monedaReporte }}</td>
+              </tr>
+              <tr>
+                <td class="ps-3">(-) Gastos administrativos</td>
+                <td class="text-end pe-3 text-nowrap">{{ reporte.gastosAdministrativos | formatoMoneda: monedaReporte }}</td>
+              </tr>
+              <tr>
+                <td class="ps-3">
+                  (+) Otros ingresos
+                  <span class="text-muted small d-block" *ngIf="reporte.otrosIngresosOperativos || reporte.ingresosFinancieros">
+                    Operativos: {{ reporte.otrosIngresosOperativos | formatoMoneda: monedaReporte }} ·
+                    Financieros: {{ reporte.ingresosFinancieros | formatoMoneda: monedaReporte }}
+                  </span>
+                </td>
+                <td class="text-end pe-3 text-nowrap">{{ reporte.otrosIngresos | formatoMoneda: monedaReporte }}</td>
+              </tr>
+              <tr>
+                <td class="ps-3">
+                  (-) Otros gastos
+                  <span class="text-muted small d-block" *ngIf="reporte.otrosGastosOperativos || reporte.gastosFinancieros">
+                    Operativos: {{ reporte.otrosGastosOperativos | formatoMoneda: monedaReporte }} ·
+                    Financieros: {{ reporte.gastosFinancieros | formatoMoneda: monedaReporte }}
+                  </span>
+                </td>
+                <td class="text-end pe-3 text-nowrap">{{ reporte.otrosGastos | formatoMoneda: monedaReporte }}</td>
+              </tr>
+              <tr class="table-light">
+                <td class="ps-3 fw-bold">Resultado operativo</td>
+                <td class="text-end pe-3 fw-bold text-nowrap">
+                  <span class="badge me-2" [ngClass]="clasificar(reporte.resultadoOperativo).claseBadge">
+                    <i class="bi me-1" [ngClass]="clasificar(reporte.resultadoOperativo).icono" aria-hidden="true"></i>
+                    {{ clasificar(reporte.resultadoOperativo).etiqueta }}
+                  </span>
+                  {{ reporte.resultadoOperativo | formatoMoneda: monedaReporte }}
+                </td>
+              </tr>
+              <tr>
+                <td class="ps-3 fw-semibold">Resultado antes de impuestos</td>
+                <td class="text-end pe-3 fw-semibold text-nowrap">
+                  {{ reporte.resultadoAntesImpuestos | formatoMoneda: monedaReporte }}
+                </td>
+              </tr>
+              <tr>
+                <td class="ps-3">(-) Impuesto a la renta</td>
+                <td class="text-end pe-3 text-nowrap">{{ reporte.impuestoRenta | formatoMoneda: monedaReporte }}</td>
+              </tr>
+              <tr class="table-light">
+                <td class="ps-3 fw-bold fs-6">Resultado neto del ejercicio</td>
+                <td class="text-end pe-3 fw-bold fs-6 text-nowrap">
+                  <span class="badge me-2" [ngClass]="clasificar(reporte.resultadoNeto).claseBadge">
+                    <i class="bi me-1" [ngClass]="clasificar(reporte.resultadoNeto).icono" aria-hidden="true"></i>
+                    {{ clasificar(reporte.resultadoNeto).etiqueta }}
+                  </span>
+                  <span [ngClass]="clasificar(reporte.resultadoNeto).claseTexto">
+                    {{ reporte.resultadoNeto | formatoMoneda: monedaReporte }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detalle de cuentas por sección -->
+    <div
+      *ngIf="!reporte.secciones || reporte.secciones.length === 0"
+      class="alert alert-light border text-muted small"
+      role="status"
+    >
+      No se encontraron cuentas de ingresos o gastos contabilizadas para los filtros seleccionados.
+    </div>
+
+    <div class="d-flex flex-column gap-3" *ngIf="reporte.secciones && reporte.secciones.length > 0">
+      <div class="card border-0 shadow-sm" *ngFor="let sec of reporte.secciones">
+        <button
+          type="button"
+          class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-0 text-start w-100"
+          [attr.aria-expanded]="estaExpandida(sec.codigo)"
+          (click)="toggleSeccion(sec.codigo)"
+        >
+          <div class="d-flex align-items-center gap-2">
+            <i
+              class="bi"
+              [ngClass]="estaExpandida(sec.codigo) ? 'bi-chevron-down' : 'bi-chevron-right'"
+              aria-hidden="true"
+            ></i>
+            <span class="fw-bold">{{ sec.nombre }}</span>
+            <span class="badge bg-light text-dark border">{{ sec.lineas.length }} cuentas</span>
+          </div>
+          <strong class="text-nowrap">{{ sec.subtotal | formatoMoneda: monedaReporte }}</strong>
+        </button>
+
+        <div class="card-body p-0 border-top" *ngIf="estaExpandida(sec.codigo)">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Código</th>
+                  <th>Cuenta contable</th>
+                  <th>Subgrupo</th>
+                  <th class="text-end">Importe</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let lin of sec.lineas">
+                  <td class="fw-semibold text-nowrap">{{ lin.codigo }}</td>
+                  <td>{{ lin.nombre }}</td>
+                  <td class="small text-muted">{{ lin.subgrupo }}</td>
+                  <td class="text-end fw-semibold text-nowrap">
+                    {{ lin.importe | formatoMoneda: monedaReporte }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</section>
