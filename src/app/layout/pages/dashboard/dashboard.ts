@@ -104,14 +104,14 @@ export class Dashboard {
       titulo: 'Maestros',
       grupos: 2,
       ruta: '/maestros/sucursales',
-      imagen: '/imagenes/inventario.png'
+      imagen: '/imagenes/maestros.png'
     },
     {
       id: 'seguridad',
       titulo: 'Seguridad y usuarios',
       grupos: 1,
       ruta: '/seguridad/usuarios',
-      imagen: '/imagenes/reporte.png'
+      imagen: '/imagenes/proteger.png'
     }
   ];
 
