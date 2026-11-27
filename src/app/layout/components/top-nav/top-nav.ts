@@ -1,9 +1,16 @@
-import { Component, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  inject,
+  isDevMode,
+  signal,
+} from '@angular/core';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
-import { MENU, AppMenu } from '../../../core/config/menu.config';
-import { AuthService } from '../../../core/services/auth';
 import { ROL_GENERAL_PRUEBAS } from '../../../core/config/acceso.config';
+import { AppMenu, MENU } from '../../../core/config/menu.config';
+import { AuthService } from '../../../core/services/auth';
 
 @Component({
   imports: [RouterLink],
@@ -13,27 +20,78 @@ import { ROL_GENERAL_PRUEBAS } from '../../../core/config/acceso.config';
   templateUrl: './top-nav.html',
 })
 export class TopNav {
-  private router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly hostRef = inject(ElementRef<HTMLElement>);
   readonly auth = inject(AuthService);
   readonly general = ROL_GENERAL_PRUEBAS;
 
-  opcionesVisibles(opciones: AppMenu['grupos'][number]['opciones']) {
-    return opciones.filter(op => !op.roles || this.auth.tieneRol(this.general, ...op.roles));
-  }
-
-  // La app actual (Ventas, etc.). Es null si estás en el lanzador.
-  appActual = signal<AppMenu | null>(null);
+  readonly appActual = signal<AppMenu | null>(null);
+  readonly grupoAbierto = signal<string | null>(null);
+  private ultimoBotonDisparador: HTMLButtonElement | null = null;
 
   constructor() {
     this.detectarApp(this.router.url);
 
-    // Cada vez que cambia la URL, volvemos a detectar la app
+    // Cada vez que cambia la URL, volvemos a detectar la app y cerramos desplegables abiertos
     this.router.events
       .pipe(filter((e) => e instanceof NavigationEnd))
-      .subscribe((e) => this.detectarApp((e as NavigationEnd).urlAfterRedirects));
+      .subscribe((e) => {
+        this.detectarApp((e as NavigationEnd).urlAfterRedirects);
+        this.cerrarGrupos(false);
+      });
   }
 
-  private detectarApp(url: string) {
+  opcionesVisibles(
+    opciones: AppMenu['grupos'][number]['opciones'],
+    modoDesarrollo = isDevMode(),
+  ) {
+    const userRoles = (this.auth.usuario()?.roles ?? []).filter(
+      (rol) => modoDesarrollo || rol !== this.general,
+    );
+
+    return opciones.filter((op) => {
+      if (!op.roles) return true;
+      const rolesPermitidos = modoDesarrollo ? [...op.roles, this.general] : op.roles;
+      return userRoles.some((rol) => {
+        if (rol === 'ADMIN_ERP' && !op.roles!.includes('ADMIN_ERP')) {
+          return false;
+        }
+        return rolesPermitidos.includes(rol);
+      });
+    });
+  }
+
+  toggleGrupo(nombre: string, event: Event): void {
+    event.stopPropagation();
+    this.ultimoBotonDisparador =
+      event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
+    this.grupoAbierto.update((actual) => (actual === nombre ? null : nombre));
+  }
+
+  cerrarGrupos(restaurarFoco = false): void {
+    if (!this.grupoAbierto()) return;
+    this.grupoAbierto.set(null);
+    if (restaurarFoco && this.ultimoBotonDisparador) {
+      this.ultimoBotonDisparador.focus();
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.grupoAbierto()) {
+      this.cerrarGrupos(true);
+    }
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event): void {
+    const target = event.target as Node | null;
+    if (target && !this.hostRef.nativeElement.contains(target)) {
+      this.cerrarGrupos(false);
+    }
+  }
+
+  private detectarApp(url: string): void {
     const app = MENU.find((a) => url.startsWith(a.ruta)) ?? null;
     this.appActual.set(app);
   }

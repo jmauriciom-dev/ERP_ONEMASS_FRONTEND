@@ -1,7 +1,10 @@
 <section class="conciliacion-shell w-100">
   <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
     <div>
-      <p class="text-muted small mb-1">Contabilidad y Finanzas / Bancos / Conciliación bancaria</p>
+      <nav aria-label="Ruta de navegación" class="text-muted small mb-1">
+        <a routerLink="/contabilidad" class="text-decoration-none">Contabilidad y Finanzas</a>
+        <span aria-hidden="true"> / Bancos / Conciliación bancaria</span>
+      </nav>
       <div class="d-flex flex-wrap align-items-center gap-2">
         <h1 class="h3 fw-bold mb-0">Conciliación Bancaria</h1>
         <span *ngIf="!puedeOperar" class="badge bg-secondary text-white">Solo lectura</span>
@@ -12,6 +15,11 @@
     </div>
 
     <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary btn-sm" routerLink="/contabilidad">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+        Volver al panel
+      </a>
+
       <button
         *appTieneRol="rolesEscritura; requiereEscritura: true"
         type="button"

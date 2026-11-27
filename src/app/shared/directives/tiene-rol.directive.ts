@@ -3,10 +3,14 @@ import {
   effect,
   inject,
   Input,
+  isDevMode,
   TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
-import { ROLES_SOLO_LECTURA_FINANZAS } from '../../core/config/acceso.config';
+import {
+  ROL_GENERAL_PRUEBAS,
+  ROLES_SOLO_LECTURA_FINANZAS,
+} from '../../core/config/acceso.config';
 import { AuthService } from '../../core/services/auth';
 
 @Directive({
@@ -47,7 +51,10 @@ export class TieneRolDirective {
       return;
     }
 
-    const userRoles = usuario.roles ?? [];
+    const modoDesarrollo = isDevMode();
+    const userRoles = (usuario.roles ?? []).filter(
+      rol => modoDesarrollo || rol !== ROL_GENERAL_PRUEBAS,
+    );
 
     // Regla 1: AUDITOR y GERENCIA no tienen permisos de escritura
     if (this.requiereEscritura) {

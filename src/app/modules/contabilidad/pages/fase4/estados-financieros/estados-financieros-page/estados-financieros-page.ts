@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { SucursalCatalogo } from '../../../../../../core/models/compras/catalogos';
 import {
@@ -18,6 +18,7 @@ import { FlujoEfectivoPanel } from '../components/flujo-efectivo-panel/flujo-efe
   standalone: true,
   imports: [
     CommonModule,
+    RouterLink,
     EstadoSituacionPanel,
     EstadoResultadosPanel,
     FlujoEfectivoPanel,

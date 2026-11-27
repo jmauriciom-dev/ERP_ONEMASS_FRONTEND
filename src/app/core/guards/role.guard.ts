@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, isDevMode } from '@angular/core';
 import {
   ActivatedRouteSnapshot,
   CanActivate,
@@ -8,12 +8,16 @@ import {
   UrlTree,
 } from '@angular/router';
 import { map, Observable } from 'rxjs';
-import { ROLES_SOLO_LECTURA_FINANZAS } from '../config/acceso.config';
+import {
+  ROL_GENERAL_PRUEBAS,
+  ROLES_SOLO_LECTURA_FINANZAS,
+} from '../config/acceso.config';
 import { AuthService } from '../services/auth';
 
 export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  const modoDesarrollo = isDevMode();
 
   return auth.verificar().pipe(
     map(usuario => {
@@ -29,7 +33,10 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
         return true;
       }
 
-      const userRoles = usuario.roles ?? [];
+      // Defensa en profundidad: ACCESO_GENERAL_PRUEBAS nunca habilita rutas fuera de Development/Testing.
+      const userRoles = (usuario.roles ?? []).filter(
+        rol => modoDesarrollo || rol !== ROL_GENERAL_PRUEBAS,
+      );
 
       // Regla: AUDITOR y GERENCIA no tienen permisos de escritura bajo ninguna circunstancia
       if (requiereEscritura) {

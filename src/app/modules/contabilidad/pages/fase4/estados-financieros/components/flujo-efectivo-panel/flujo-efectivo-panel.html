@@ -111,12 +111,12 @@
     </div>
   </div>
 
-  <div *ngIf="mensajeError" class="alert alert-danger mb-4" role="alert">
+  <div *ngIf="mensajeError" class="alert alert-danger mb-4" role="alert" aria-live="polite">
     <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
     {{ mensajeError }}
   </div>
 
-  <div *ngIf="mensajeExito" class="alert alert-success mb-4" role="status">
+  <div *ngIf="mensajeExito" class="alert alert-success mb-4" role="status" aria-live="polite">
     <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
     {{ mensajeExito }}
   </div>

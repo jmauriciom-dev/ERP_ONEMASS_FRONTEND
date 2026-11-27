@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { MATRIZ_ACCESO_FASE4C } from '../../../../../../core/config/acceso.config';
 import {
@@ -52,6 +53,7 @@ export interface AuditoriaOperacionPeriodoUi {
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     TieneRolDirective,
     PeriodoPrevalidacionPanel,
     PeriodoCierreDialog,

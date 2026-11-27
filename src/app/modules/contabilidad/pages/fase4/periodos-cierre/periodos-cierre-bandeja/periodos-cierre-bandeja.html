@@ -1,7 +1,10 @@
 <section class="periodos-shell w-100">
   <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
     <div>
-      <p class="text-muted small mb-1">Contabilidad y Finanzas / Contabilidad / Períodos contables y cierres</p>
+      <nav aria-label="Ruta de navegación" class="text-muted small mb-1">
+        <a routerLink="/contabilidad" class="text-decoration-none">Contabilidad y Finanzas</a>
+        <span aria-hidden="true"> / Contabilidad / Períodos contables y cierres</span>
+      </nav>
       <div class="d-flex flex-wrap align-items-center gap-2">
         <h1 class="h3 fw-bold mb-0">Períodos Contables, Cierre y Reapertura</h1>
         <span *ngIf="!puedeCerrarAlguno && !puedeReabrirAlguno" class="badge bg-secondary text-white">
@@ -14,6 +17,11 @@
     </div>
 
     <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary btn-sm" routerLink="/contabilidad">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+        Volver al panel
+      </a>
+
       <button
         *appTieneRol="rolesCreacion; requiereEscritura: true"
         type="button"
@@ -37,12 +45,12 @@
     </div>
   </header>
 
-  <div *ngIf="mensajeErrorGlobal" class="alert alert-danger mb-4" role="alert">
+  <div *ngIf="mensajeErrorGlobal" class="alert alert-danger mb-4" role="alert" aria-live="polite">
     <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
     {{ mensajeErrorGlobal }}
   </div>
 
-  <div *ngIf="mensajeExitoGlobal" class="alert alert-success mb-4" role="status">
+  <div *ngIf="mensajeExitoGlobal" class="alert alert-success mb-4" role="status" aria-live="polite">
     <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
     {{ mensajeExitoGlobal }}
   </div>

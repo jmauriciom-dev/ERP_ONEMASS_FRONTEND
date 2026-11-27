@@ -1,11 +1,15 @@
 import { CommonModule } from '@angular/common';
 import {
   Component,
+  ElementRef,
   EventEmitter,
+  HostListener,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
+  ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -27,7 +31,7 @@ import { fechaHoyIso } from '../../../../../../../shared/utils/finanzas-fase3.ut
   imports: [CommonModule, FormsModule, FormatoMonedaPipe],
   templateUrl: './asiento-reversion-dialog.html',
 })
-export class AsientoReversionDialog implements OnChanges {
+export class AsientoReversionDialog implements OnChanges, OnDestroy {
   @Input() asiento: AsientoContableConsultaDto | null = null;
   @Input() periodos: PeriodoContableDto[] = [];
   @Input() procesando = false;
@@ -38,12 +42,15 @@ export class AsientoReversionDialog implements OnChanges {
   @Output() recargar = new EventEmitter<void>();
   @Output() cerrar = new EventEmitter<void>();
 
+  @ViewChild('dialogCard') dialogCard?: ElementRef<HTMLElement>;
+
   fechaReversion = fechaHoyIso();
   periodoReversionId: number | null = null;
   motivo = '';
   errorLocal: string | null = null;
 
   private ultimoId = 0;
+  private elementoPrevio: HTMLElement | null = null;
 
   readonly formatearFecha = formatearFechaPeru;
 
@@ -58,14 +65,37 @@ export class AsientoReversionDialog implements OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['asiento'] && this.asiento && this.asiento.asientoContableId !== this.ultimoId) {
-      this.ultimoId = this.asiento.asientoContableId;
-      this.fechaReversion = fechaHoyIso() || aFechaInputIso(this.asiento.fechaContable);
-      this.motivo = '';
-      this.errorLocal = null;
-      this.sincronizarPeriodoPorFecha();
+    if (changes['asiento']) {
+      if (this.asiento) {
+        if (!changes['asiento'].previousValue && typeof document !== 'undefined') {
+          this.elementoPrevio =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setTimeout(() => this.dialogCard?.nativeElement.focus());
+        }
+        if (this.asiento.asientoContableId !== this.ultimoId) {
+          this.ultimoId = this.asiento.asientoContableId;
+          this.fechaReversion = fechaHoyIso() || aFechaInputIso(this.asiento.fechaContable);
+          this.motivo = '';
+          this.errorLocal = null;
+          this.sincronizarPeriodoPorFecha();
+        }
+      } else {
+        this.ultimoId = 0;
+        this.restaurarFocoPrevio();
+      }
     } else if (changes['periodos'] && !this.periodoReversionId) {
       this.sincronizarPeriodoPorFecha();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.restaurarFocoPrevio();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.asiento && !this.procesando) {
+      this.cerrar.emit();
     }
   }
 
@@ -125,5 +155,13 @@ export class AsientoReversionDialog implements OnChanges {
     }
     const abierto = this.periodosAbiertos[0];
     this.periodoReversionId = abierto ? abierto.periodoContableId : null;
+  }
+
+  private restaurarFocoPrevio(): void {
+    if (this.elementoPrevio && typeof this.elementoPrevio.focus === 'function') {
+      const target = this.elementoPrevio;
+      this.elementoPrevio = null;
+      setTimeout(() => target.focus());
+    }
   }
 }
