@@ -2,15 +2,18 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
   OnInit,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../../core/services/sucursal-context.service';
 import { MATRIZ_ACCESO_FASE5B } from '../../../../../../core/config/acceso.config';
 import { Proveedor } from '../../../../../../core/models/compras/proveedor';
 import {
@@ -90,7 +93,11 @@ export class NotasCreditoDebitoPage implements OnInit {
   private readonly periodosService = inject(PeriodosContablesService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<number | null>();
+  private readonly consultarNotas$ = new Subject<number>();
 
   readonly rolesOperacion = [...MATRIZ_ACCESO_FASE5B.NOTAS_OPERACION];
   readonly badgeEstado = badgeEstadoFase5;
@@ -261,84 +268,118 @@ export class NotasCreditoDebitoPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.cargarCatalogosYListado();
+    this.sucursalContext.registrarProtectorCambios(
+      () => this.mostrarFormulario && !this.procesandoAccion,
+      this.destroyRef,
+    );
+
+    this.consultarNotas$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.requiereRecarga = false;
+          this.items = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap((pagina) => {
+          const filtroActual: NotaCreditoDebitoFiltroDto = {
+            ...this.filtro,
+            pagina,
+            comprobanteVentaOrigenId:
+              this.filtro.ambito === 'VENTA' && Number(this.filtroComprobanteOriginal) > 0
+                ? Number(this.filtroComprobanteOriginal)
+                : null,
+            comprobanteProveedorOrigenId:
+              this.filtro.ambito === 'COMPRA' && Number(this.filtroComprobanteOriginal) > 0
+                ? Number(this.filtroComprobanteOriginal)
+                : null,
+          };
+          return this.notasService.listar(filtroActual).pipe(
+            catchError((err) => {
+              this.manejarError(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((pag) => {
+        this.items = pag.items;
+        this.totalRegistros = pag.totalRegistros;
+        this.totalPaginas = pag.totalPaginas || 1;
+        this.paginaActual = pag.pagina || 1;
+        this.cdr.detectChanges();
+      });
+
+    this.recargar$
+      .pipe(
+        tap((sucursalId) => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.requiereRecarga = false;
+          this.items = [];
+          this.notaSeleccionada = null;
+          this.aplicacionesNota = [];
+          this.mostrarFormulario = false;
+          this.documentoOrigenSeleccionado = null;
+          this.filtro.sucursalId = sucursalId;
+          this.paginaActual = 1;
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
+            clientes: this.clientesService.listar().pipe(catchError(() => of([]))),
+            proveedores: this.proveedorService.getProveedores().pipe(catchError(() => of([]))),
+            compVenta: this.comprobantesVentaService.listar(sucursalId).pipe(catchError(() => of([]))),
+            compProv: this.comprobantesProveedorService.listar().pipe(catchError(() => of([]))),
+            cxc: this.cxcService.listar({ sucursalId }).pipe(catchError(() => of([]))),
+            cxp: this.cxpService.listar().pipe(catchError(() => of([]))),
+            periodos: this.periodosService.listar().pipe(catchError(() => of([]))),
+          }).pipe(
+            catchError((err) => {
+              this.manejarError(err);
+              this.cargando = false;
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        this.cuentasMovimiento = res.cuentas.filter((c) => c.habilitado && c.permiteMovimiento);
+        this.clientes = res.clientes;
+        this.proveedores = res.proveedores;
+        this.comprobantesVenta = res.compVenta;
+        this.comprobantesProveedor = res.compProv;
+        this.cuentasCobrar = res.cxc;
+        this.cuentasPagar = res.cxp;
+        this.periodosAbiertos = res.periodos.filter((p) => p.estado === 'Abierto');
+        if (!this.revertirPeriodoId && this.periodosAbiertos.length > 0) {
+          this.revertirPeriodoId = this.periodosAbiertos[0].periodoContableId;
+        }
+        this.cargando = false;
+        this.consultarListado(1);
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
   }
 
   cargarCatalogosYListado(): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    this.requiereRecarga = false;
-
-    forkJoin({
-      cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
-      clientes: this.clientesService.listar().pipe(catchError(() => of([]))),
-      proveedores: this.proveedorService.getProveedores().pipe(catchError(() => of([]))),
-      compVenta: this.comprobantesVentaService.listar().pipe(catchError(() => of([]))),
-      compProv: this.comprobantesProveedorService.listar().pipe(catchError(() => of([]))),
-      cxc: this.cxcService.listar().pipe(catchError(() => of([]))),
-      cxp: this.cxpService.listar().pipe(catchError(() => of([]))),
-      periodos: this.periodosService.listar().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.consultarListado(1);
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.cuentasMovimiento = res.cuentas.filter((c) => c.habilitado && c.permiteMovimiento);
-          this.clientes = res.clientes;
-          this.proveedores = res.proveedores;
-          this.comprobantesVenta = res.compVenta;
-          this.comprobantesProveedor = res.compProv;
-          this.cuentasCobrar = res.cxc;
-          this.cuentasPagar = res.cxp;
-          this.periodosAbiertos = res.periodos.filter((p) => p.estado === 'Abierto');
-          if (!this.revertirPeriodoId && this.periodosAbiertos.length > 0) {
-            this.revertirPeriodoId = this.periodosAbiertos[0].periodoContableId;
-          }
-        },
-        error: (err) => this.manejarError(err),
-      });
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   consultarListado(pagina = 1): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    this.requiereRecarga = false;
-
-    const filtroActual: NotaCreditoDebitoFiltroDto = {
-      ...this.filtro,
-      pagina,
-      comprobanteVentaOrigenId:
-        this.filtro.ambito === 'VENTA' && Number(this.filtroComprobanteOriginal) > 0
-          ? Number(this.filtroComprobanteOriginal)
-          : null,
-      comprobanteProveedorOrigenId:
-        this.filtro.ambito === 'COMPRA' && Number(this.filtroComprobanteOriginal) > 0
-          ? Number(this.filtroComprobanteOriginal)
-          : null,
-    };
-
-    this.notasService
-      .listar(filtroActual)
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (pag) => {
-          this.items = pag.items;
-          this.totalRegistros = pag.totalRegistros;
-          this.totalPaginas = pag.totalPaginas || 1;
-          this.paginaActual = pag.pagina || pagina;
-        },
-        error: (err) => this.manejarError(err),
-      });
+    this.consultarNotas$.next(pagina);
   }
 
   limpiarFiltros(): void {
@@ -352,6 +393,7 @@ export class NotasCreditoDebitoPage implements OnInit {
       fechaHasta: '',
       serieNumero: '',
       monedaCodigo: '',
+      sucursalId: this.sucursalContext.sucursalConsultaEfectivaId(),
       pagina: 1,
       tamanoPagina: 20,
     };

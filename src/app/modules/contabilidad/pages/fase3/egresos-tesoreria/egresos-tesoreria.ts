@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../core/services/sucursal-context.service';
 import { MATRIZ_ACCESO_FASE3 } from '../../../../../core/config/acceso.config';
 import { SucursalCatalogo } from '../../../../../core/models/compras/catalogos';
 import {
@@ -44,7 +46,10 @@ export class EgresosTesoreria implements OnInit {
   private readonly catalogosService = inject(CatalogosService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly mediosPago = MEDIOS_PAGO_TESORERIA;
@@ -79,7 +84,64 @@ export class EgresosTesoreria implements OnInit {
   };
 
   ngOnInit(): void {
-    this.cargarDatos();
+    this.sucursalContext.registrarProtectorCambios(
+      () =>
+        (Boolean(this.form.solicitudEgresoId) || Boolean(this.form.referencia.trim())) &&
+        !this.procesando,
+      this.destroyRef,
+    );
+
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.errorConcurrencia = false;
+          this.egresos = [];
+          this.solicitudes = [];
+          this.cajas = [];
+          this.seleccionado = null;
+          this.confirmandoRegistro = false;
+          this.confirmandoEjecucion = false;
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            egresos: this.tesoreriaService.listarEgresos(sucursalId).pipe(catchError(() => of([]))),
+            solicitudes: this.tesoreriaService
+              .listarSolicitudesEgreso(sucursalId)
+              .pipe(catchError(() => of([]))),
+            cajas: this.cajaService.listarCajas(sucursalId).pipe(catchError(() => of([]))),
+            cuentasBancarias: this.cuentasBancariasService.listar().pipe(catchError(() => of([]))),
+            sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
+          }).pipe(
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => {
+          this.egresos = res.egresos;
+          this.solicitudes = res.solicitudes;
+          this.cajas = res.cajas;
+          this.cuentasBancarias = res.cuentasBancarias;
+          this.sucursales = res.sucursales;
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
   }
 
   get usuarioActualId(): number | null {
@@ -149,44 +211,7 @@ export class EgresosTesoreria implements OnInit {
   }
 
   cargarDatos(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-    this.errorConcurrencia = false;
-
-    forkJoin({
-      egresos: this.tesoreriaService.listarEgresos().pipe(catchError(() => of([]))),
-      solicitudes: this.tesoreriaService.listarSolicitudesEgreso().pipe(catchError(() => of([]))),
-      cajas: this.cajaService.listarCajas().pipe(catchError(() => of([]))),
-      cuentasBancarias: this.cuentasBancariasService.listar().pipe(catchError(() => of([]))),
-      sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.egresos = res.egresos;
-          this.solicitudes = res.solicitudes;
-          this.cajas = res.cajas;
-          this.cuentasBancarias = res.cuentasBancarias;
-          this.sucursales = res.sucursales;
-
-          if (this.seleccionado) {
-            this.seleccionado =
-              this.egresos.find(
-                (e) => e.egresoTesoreriaId === this.seleccionado?.egresoTesoreriaId,
-              ) ?? null;
-          }
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   alCambiarMedio(): void {

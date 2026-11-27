@@ -11,6 +11,19 @@ export function mensajeDeError(err: unknown, defecto: string): string {
       return 'No se pudo conectar con el servidor.';
     }
 
+    if (err.status === 403) {
+      const cuerpo403 = err.error as
+        | { mensaje?: string; message?: string; detail?: string }
+        | null
+        | undefined;
+      return (
+        cuerpo403?.mensaje ||
+        cuerpo403?.detail ||
+        cuerpo403?.message ||
+        'Alcance territorial insuficiente: no tienes autorización para consultar u operar en esta sucursal.'
+      );
+    }
+
     const cuerpo = err.error as
       | { mensaje?: string; errors?: Record<string, string[]> }
       | null

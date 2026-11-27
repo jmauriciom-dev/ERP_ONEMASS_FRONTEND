@@ -2,13 +2,16 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   OnInit,
   ViewChild,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../../core/services/sucursal-context.service';
 import { MATRIZ_ACCESO_FASE4B } from '../../../../../../core/config/acceso.config';
 import { SucursalCatalogo } from '../../../../../../core/models/compras/catalogos';
 import {
@@ -73,10 +76,13 @@ export class AsientosBandeja implements OnInit {
   private readonly centrosCostoService = inject(CentrosCostoService);
   private readonly catalogosService = inject(CatalogosService);
   private readonly contextoSucursal = inject(ContextoSucursalFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly errorFinanzas = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly consultar$ = new Subject<number>();
 
   @ViewChild(AsientoManualForm) formComponent?: AsientoManualForm;
 
@@ -150,13 +156,96 @@ export class AsientosBandeja implements OnInit {
     return this.contextoSucursal.tieneAlcanceGlobalOperacion();
   }
 
+  get puedeVerConsolidado(): boolean {
+    return this.sucursalContext.puedeUsarModoConsolidado();
+  }
+
+  get sucursalesFiltro(): SucursalCatalogo[] {
+    if (this.puedeVerConsolidado) {
+      return this.sucursales;
+    }
+    const permitidas = new Set(this.contextoSucursal.sucursales().map((s) => s.sucursalId));
+    if (permitidas.size === 0) return this.sucursales;
+    return this.sucursales.filter((s) => permitidas.has(s.id));
+  }
+
   get sucursalActivaId(): number | null {
     return this.contextoSucursal.sucursalActivaId();
   }
 
   ngOnInit(): void {
+    this.sucursalContext.registrarProtectorCambios(
+      () =>
+        this.mostrarFormulario &&
+        !this.guardandoFormulario &&
+        (Boolean(this.asientoEnEdicion) || Boolean(this.formComponent?.glosa?.trim())),
+      this.destroyRef,
+    );
+
+    this.consultar$
+      .pipe(
+        tap((pagina) => {
+          this.paginaActual = pagina;
+          this.cargandoListado = true;
+          this.mensajeErrorGlobal = null;
+          this.requiereRecargaGlobal = false;
+          this.items = [];
+          this.cdr.markForCheck();
+        }),
+        switchMap(() => {
+          const filtro: AsientoContableFiltroDto = {
+            ejercicio: this.filtroEjercicio || null,
+            periodo: this.filtroPeriodo.trim() || null,
+            fechaDesde: this.filtroFechaDesde || null,
+            fechaHasta: this.filtroFechaHasta || null,
+            estado: this.filtroEstado || null,
+            tipoOperacion: this.filtroTipoOperacion || null,
+            numeroAsiento: this.filtroNumeroAsiento.trim() || null,
+            sucursalId: this.filtroSucursalId || null,
+            pagina: this.paginaActual,
+            tamanoPagina: this.tamanoPagina,
+          };
+          return this.asientosService.listar(filtro).pipe(
+            catchError((err) => {
+              const info = this.errorFinanzas.procesarError(err);
+              this.mensajeErrorGlobal = info.mensaje;
+              this.items = [];
+              this.totalRegistros = 0;
+              this.totalPaginas = 1;
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargandoListado = false;
+              this.cdr.markForCheck();
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((resp) => {
+        this.items = resp.items ?? [];
+        this.paginaActual = resp.pagina || 1;
+        this.tamanoPagina = resp.tamanoPagina || this.tamanoPagina;
+        this.totalRegistros = resp.totalRegistros ?? this.items.length;
+        this.totalPaginas = Math.max(resp.totalPaginas || 1, 1);
+        this.totalDebeConsulta = resp.totalDebeConsulta ?? 0;
+        this.totalHaberConsulta = resp.totalHaberConsulta ?? 0;
+        this.cdr.markForCheck();
+      });
+
     this.cargarCatalogos();
-    this.consultarListado(1);
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => {
+        this.filtroSucursalId = ctx.sucursalId;
+        this.asientoSeleccionado = null;
+        this.mostrarFormulario = false;
+        this.asientoEnEdicion = null;
+        this.asientoParaReversar = null;
+        this.resultadoReversion = null;
+        this.consultarListado(1);
+      });
 
     const idParam = this.route.snapshot.paramMap.get('id');
     const idQuery = this.route.snapshot.queryParamMap.get('asientoId');
@@ -207,50 +296,7 @@ export class AsientosBandeja implements OnInit {
   }
 
   consultarListado(pagina = 1): void {
-    this.paginaActual = pagina;
-    this.cargandoListado = true;
-    this.mensajeErrorGlobal = null;
-    this.requiereRecargaGlobal = false;
-
-    const filtro: AsientoContableFiltroDto = {
-      ejercicio: this.filtroEjercicio || null,
-      periodo: this.filtroPeriodo.trim() || null,
-      fechaDesde: this.filtroFechaDesde || null,
-      fechaHasta: this.filtroFechaHasta || null,
-      estado: this.filtroEstado || null,
-      tipoOperacion: this.filtroTipoOperacion || null,
-      numeroAsiento: this.filtroNumeroAsiento.trim() || null,
-      sucursalId: this.filtroSucursalId || null,
-      pagina: this.paginaActual,
-      tamanoPagina: this.tamanoPagina,
-    };
-
-    this.asientosService
-      .listar(filtro)
-      .pipe(
-        finalize(() => {
-          this.cargandoListado = false;
-          this.cdr.markForCheck();
-        }),
-      )
-      .subscribe({
-        next: (resp) => {
-          this.items = resp.items ?? [];
-          this.paginaActual = resp.pagina || 1;
-          this.tamanoPagina = resp.tamanoPagina || this.tamanoPagina;
-          this.totalRegistros = resp.totalRegistros ?? this.items.length;
-          this.totalPaginas = Math.max(resp.totalPaginas || 1, 1);
-          this.totalDebeConsulta = resp.totalDebeConsulta ?? 0;
-          this.totalHaberConsulta = resp.totalHaberConsulta ?? 0;
-        },
-        error: (err) => {
-          const info = this.errorFinanzas.procesarError(err);
-          this.mensajeErrorGlobal = info.mensaje;
-          this.items = [];
-          this.totalRegistros = 0;
-          this.totalPaginas = 1;
-        },
-      });
+    this.consultar$.next(pagina);
   }
 
   limpiarFiltros(): void {
@@ -261,7 +307,7 @@ export class AsientosBandeja implements OnInit {
     this.filtroEstado = '';
     this.filtroTipoOperacion = '';
     this.filtroNumeroAsiento = '';
-    this.filtroSucursalId = null;
+    this.filtroSucursalId = this.sucursalContext.sucursalConsultaEfectivaId();
     this.consultarListado(1);
   }
 

@@ -15,7 +15,10 @@ describe('IngresoUbicacion', () => {
     const http = TestBed.inject(HttpTestingController);
     const component = fixture.componentInstance;
     fixture.detectChanges();
-    http.expectOne(`${API_CONFIG.baseUrl}/inventario/ordenes-pendientes`).flush([{
+    http.expectOne(`${API_CONFIG.baseUrl}/almacenes?soloActivos=true`).flush([
+      { id: 4, codigo: 'CEDI-01', nombre: 'CEDI Central', sucursalId: 1, tipo: 'SECO', activo: true },
+    ]);
+    http.expectOne(`${API_CONFIG.baseUrl}/inventario/ordenes-pendientes?almacenId=4`).flush([{
       ordenIngresoId: 2, numeroOrdenIngreso: 'OI-2026-000002',
       numeroOrdenCompra: 'OC-2026-0002', proveedor: 'ALICORP S.A.A.',
       almacenId: 4, almacen: 'CEDI Central', lineas: [
@@ -40,7 +43,10 @@ describe('IngresoUbicacion', () => {
       ],
     });
     req.flush({ mensaje: 'Ingreso registrado.' });
-    http.expectOne(`${API_CONFIG.baseUrl}/inventario/ordenes-pendientes`).flush([]);
+    http.expectOne(`${API_CONFIG.baseUrl}/almacenes?soloActivos=true`).flush([
+      { id: 4, codigo: 'CEDI-01', nombre: 'CEDI Central', sucursalId: 1, tipo: 'SECO', activo: true },
+    ]);
+    http.expectOne(`${API_CONFIG.baseUrl}/inventario/ordenes-pendientes?almacenId=4`).flush([]);
     expect(component.exito()).toBe('Ingreso registrado.');
     http.verify();
   });

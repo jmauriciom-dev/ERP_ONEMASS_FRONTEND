@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
 import { MATRIZ_ACCESO_FASE3 } from '../../../../../core/config/acceso.config';
 import { SucursalCatalogo } from '../../../../../core/models/compras/catalogos';
 import {
@@ -63,6 +64,8 @@ export class FondosFijos implements OnInit {
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly etiquetaCuenta = etiquetaCuentaBancaria;
@@ -146,9 +149,88 @@ export class FondosFijos implements OnInit {
   ngOnInit(): void {
     const tab = this.route.snapshot.data['tab'] as 'fondos' | 'rendiciones' | 'reposiciones' | undefined;
     if (tab) this.tabActiva = tab;
-    const suc = this.contextoSucursal.sucursalActivaId();
-    if (suc && suc > 0) this.nuevoFondo.sucursalId = suc;
-    this.cargarTodo();
+
+    this.contextoSucursal.registrarProtectorCambios?.(
+      () =>
+        (this.mostrarCrearFondo && Boolean(this.nuevoFondo.codigo.trim() || this.nuevoFondo.nombre.trim())) ||
+        this.confirmandoEntrega ||
+        this.confirmandoRendicion ||
+        this.confirmandoDecision ||
+        this.confirmandoReposicion,
+      this.destroyRef,
+    );
+
+    this.recargar$
+      .pipe(
+        tap((sucursalId) => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.errorConcurrencia = false;
+          this.fondos = [];
+          this.rendiciones = [];
+          this.cajas = [];
+          this.fondoSeleccionado = null;
+          this.rendicionSeleccionada = null;
+          this.mostrarCrearFondo = false;
+          if (sucursalId && sucursalId > 0) {
+            this.nuevoFondo.sucursalId = sucursalId;
+          }
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            fondos: this.fondoService.listarFondosFijos(sucursalId).pipe(catchError(() => of([]))),
+            rendiciones: this.fondoService.listarRendiciones().pipe(catchError(() => of([]))),
+            cajas: this.fondoService.listarCajas(sucursalId).pipe(catchError(() => of([]))),
+            cuentasBancarias: this.cuentasBancariasService.listar().pipe(catchError(() => of([]))),
+            categoriasEgreso: this.tesoreriaService.listarCategoriasEgreso().pipe(catchError(() => of([]))),
+            centrosCosto: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
+            sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
+            sucursalId: of(sucursalId),
+          }).pipe(
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => {
+          this.fondos = res.fondos;
+          const fondosIds = new Set(res.fondos.map((f) => f.fondoFijoId));
+          this.rendiciones =
+            res.sucursalId != null
+              ? res.rendiciones.filter((r) => fondosIds.has(r.fondoFijoId))
+              : res.rendiciones;
+          this.cajas = res.cajas;
+          this.cuentasBancarias = res.cuentasBancarias;
+          this.categoriasEgreso = res.categoriasEgreso.filter((c) => c.habilitado);
+          this.centrosCosto = res.centrosCosto;
+          this.sucursales = res.sucursales;
+
+          if (!this.nuevoFondo.sucursalId && this.sucursalesOperables.length > 0) {
+            this.nuevoFondo.sucursalId = this.sucursalesOperables[0].sucursalId;
+          }
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+
+    if (typeof this.contextoSucursal.alcanceConsulta$ === 'function') {
+      this.contextoSucursal
+        .alcanceConsulta$('POR_SUCURSAL')
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((ctx) => {
+          this.recargar$.next(ctx.sucursalId);
+        });
+    } else {
+      this.recargar$.next(this.contextoSucursal.sucursalActivaId());
+    }
   }
 
   get usuarioActualId(): number | null {
@@ -263,56 +345,7 @@ export class FondosFijos implements OnInit {
   }
 
   cargarTodo(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-    this.errorConcurrencia = false;
-
-    forkJoin({
-      fondos: this.fondoService.listarFondosFijos().pipe(catchError(() => of([]))),
-      rendiciones: this.fondoService.listarRendiciones().pipe(catchError(() => of([]))),
-      cajas: this.fondoService.listarCajas().pipe(catchError(() => of([]))),
-      cuentasBancarias: this.cuentasBancariasService.listar().pipe(catchError(() => of([]))),
-      categoriasEgreso: this.tesoreriaService.listarCategoriasEgreso().pipe(catchError(() => of([]))),
-      centrosCosto: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
-      sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.fondos = res.fondos;
-          this.rendiciones = res.rendiciones;
-          this.cajas = res.cajas;
-          this.cuentasBancarias = res.cuentasBancarias;
-          this.categoriasEgreso = res.categoriasEgreso.filter((c) => c.habilitado);
-          this.centrosCosto = res.centrosCosto;
-          this.sucursales = res.sucursales;
-
-          if (!this.nuevoFondo.sucursalId && this.sucursalesOperables.length > 0) {
-            this.nuevoFondo.sucursalId = this.sucursalesOperables[0].sucursalId;
-          }
-          if (this.fondoSeleccionado) {
-            this.fondoSeleccionado =
-              this.fondos.find((f) => f.fondoFijoId === this.fondoSeleccionado?.fondoFijoId) ??
-              null;
-          }
-          if (this.rendicionSeleccionada) {
-            this.rendicionSeleccionada =
-              this.rendiciones.find(
-                (r) => r.rendicionFondoFijoId === this.rendicionSeleccionada?.rendicionFondoFijoId,
-              ) ?? null;
-          }
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    this.recargar$.next(this.contextoSucursal.sucursalActivaId());
   }
 
   toggleCrearFondo(): void {

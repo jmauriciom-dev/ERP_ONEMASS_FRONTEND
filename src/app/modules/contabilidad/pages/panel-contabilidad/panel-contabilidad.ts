@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, effect, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, effect, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
 import {
   MATRIZ_ACCESO_FASE4A,
   MATRIZ_ACCESO_FASE4B,
@@ -16,6 +17,7 @@ import {
   ROL_GENERAL_PRUEBAS,
 } from '../../../../core/config/acceso.config';
 import { AuthService } from '../../../../core/services/auth';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 import {
   BancosTesoreriaService,
   CajaFondoFijoService,
@@ -49,10 +51,14 @@ export interface IndicadoresTesoreriaFase3 {
 })
 export class PanelContabilidad implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly ingresosEgresosService = inject(IngresosEgresosTesoreriaService);
   private readonly cajaFondoService = inject(CajaFondoFijoService);
   private readonly bancosService = inject(BancosTesoreriaService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly disparoUsuario$ = new Subject<number | null>();
+  private iniciado = false;
 
   readonly rolesLecturaTesoreria = [...ROLES_LECTURA_TESORERIA];
   readonly rolesConciliacionLectura = [...MATRIZ_ACCESO_FASE4A.CONCILIACION_LECTURA];
@@ -83,7 +89,11 @@ export class PanelContabilidad implements OnInit {
       const id = usr?.usuarioId ?? null;
       if (this.puedeVerIndicadoresTesoreria() && id !== this.ultimoUsuarioCargadoId) {
         this.ultimoUsuarioCargadoId = id;
-        this.cargarIndicadoresReales();
+        if (this.iniciado) {
+          this.disparoUsuario$.next(this.sucursalContext.sucursalConsultaEfectivaId());
+        } else {
+          this.cargarIndicadoresReales(this.sucursalContext.sucursalConsultaEfectivaId());
+        }
       } else if (!this.puedeVerIndicadoresTesoreria()) {
         this.ultimoUsuarioCargadoId = null;
         this.indicadores = null;
@@ -92,9 +102,37 @@ export class PanelContabilidad implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.puedeVerIndicadoresTesoreria() && !this.indicadores && !this.cargandoIndicadores) {
-      this.cargarIndicadoresReales();
-    }
+    this.iniciado = true;
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(
+        tap(() => {
+          this.indicadores = null;
+        }),
+        switchMap((ctx) => {
+          if (!this.puedeVerIndicadoresTesoreria()) {
+            return of(null);
+          }
+          return this.consultarIndicadoresObservable(ctx.sucursalId);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        if (res) {
+          this.aplicarIndicadores(res.datos, res.sesionesPorCaja, res.sucursalId);
+        }
+      });
+
+    this.disparoUsuario$
+      .pipe(
+        switchMap((sucursalId) => this.consultarIndicadoresObservable(sucursalId)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        if (res) {
+          this.aplicarIndicadores(res.datos, res.sesionesPorCaja, res.sucursalId);
+        }
+      });
   }
 
   puedeVerIndicadoresTesoreria(): boolean {
@@ -105,87 +143,130 @@ export class PanelContabilidad implements OnInit {
     return roles.some((r) => r !== 'ADMIN_ERP' && ROLES_LECTURA_TESORERIA.includes(r));
   }
 
-  cargarIndicadoresReales(): void {
+  cargarIndicadoresReales(sucursalId: number | null = this.sucursalContext.sucursalConsultaEfectivaId()): void {
     if (this.cargandoIndicadores) return;
+    this.indicadores = null;
+    this.consultarIndicadoresObservable(sucursalId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        if (res) {
+          this.aplicarIndicadores(res.datos, res.sesionesPorCaja, res.sucursalId);
+        }
+      });
+  }
+
+  private consultarIndicadoresObservable(sucursalId: number | null) {
     this.cargandoIndicadores = true;
 
-    const ahora = new Date();
-    const prefijoPeriodo = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`;
-
     // No existe endpoint agregado de KPIs en Fase 3: se consultan los listados GET reales
-    // y las sesiones de las cajas visibles (costo 1 + N consultas de sesiones).
-    forkJoin({
-      ingresos: this.ingresosEgresosService.listarIngresos().pipe(catchError(() => of([]))),
-      egresos: this.ingresosEgresosService.listarEgresos().pipe(catchError(() => of([]))),
+    // enviando sucursalId únicamente a los endpoints que lo soportan.
+    return forkJoin({
+      ingresos: this.ingresosEgresosService.listarIngresos(sucursalId).pipe(catchError(() => of([]))),
+      egresos: this.ingresosEgresosService.listarEgresos(sucursalId).pipe(catchError(() => of([]))),
       solicitudes: this.ingresosEgresosService
-        .listarSolicitudesEgreso()
+        .listarSolicitudesEgreso(sucursalId)
         .pipe(catchError(() => of([]))),
-      cajas: this.cajaFondoService.listarCajas().pipe(catchError(() => of([]))),
-      fondos: this.cajaFondoService.listarFondosFijos().pipe(catchError(() => of([]))),
+      cajas: this.cajaFondoService.listarCajas(sucursalId).pipe(catchError(() => of([]))),
+      fondos: this.cajaFondoService.listarFondosFijos(sucursalId).pipe(catchError(() => of([]))),
       rendiciones: this.cajaFondoService.listarRendiciones().pipe(catchError(() => of([]))),
       transferencias: this.bancosService.listarTransferencias().pipe(catchError(() => of([]))),
       comisiones: this.bancosService.listarComisiones().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        switchMap((datos) => {
-          const sesionesObs =
-            datos.cajas.length > 0
-              ? forkJoin(
-                  datos.cajas.map((c) =>
-                    this.cajaFondoService.listarSesionesCaja(c.cajaId).pipe(catchError(() => of([]))),
-                  ),
-                )
-              : of([]);
-          return sesionesObs.pipe(
-            switchMap((sesionesPorCaja) => of({ datos, sesionesPorCaja })),
-          );
-        }),
-        finalize(() => {
-          this.cargandoIndicadores = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe(({ datos, sesionesPorCaja }) => {
-        const ingresosPeriodo = datos.ingresos.filter((i) =>
-          (i.fechaIngreso || '').startsWith(prefijoPeriodo),
+    }).pipe(
+      switchMap((datos) => {
+        const sesionesObs =
+          datos.cajas.length > 0
+            ? forkJoin(
+                datos.cajas.map((c) =>
+                  this.cajaFondoService.listarSesionesCaja(c.cajaId).pipe(catchError(() => of([]))),
+                ),
+              )
+            : of([]);
+        return sesionesObs.pipe(
+          switchMap((sesionesPorCaja) => of({ datos, sesionesPorCaja, sucursalId })),
         );
-        const egresosPeriodo = datos.egresos.filter((e) =>
-          (e.fechaEgreso || '').startsWith(prefijoPeriodo),
-        );
-        const comisionesPeriodo = datos.comisiones.filter((c) =>
-          (c.fecha || '').startsWith(prefijoPeriodo),
-        );
-
-        const cajasConDiferencia = sesionesPorCaja.filter((sesiones) =>
-          sesiones.some((s) => (s.diferencia !== null && s.diferencia !== undefined && s.diferencia !== 0) ||
-            (s.arqueos ?? []).some((a) => a.diferencia !== 0)),
-        ).length;
-
-        this.indicadores = {
-          ingresosPeriodoTotal: ingresosPeriodo.reduce((acc, x) => acc + x.importe, 0),
-          ingresosPeriodoCantidad: ingresosPeriodo.length,
-          egresosPeriodoTotal: egresosPeriodo.reduce((acc, x) => acc + x.importe, 0),
-          egresosPeriodoCantidad: egresosPeriodo.length,
-          cajasAbiertas: datos.cajas.filter((c) => Boolean(c.sesionAbiertaId)).length,
-          cajasConDiferencia,
-          solicitudesPendientes: datos.solicitudes.filter((s) => s.estado === 'EnAprobacion').length,
-          rendicionesPendientes: datos.rendiciones.filter(
-            (r) => r.estado === 'Registrada' || r.estado === 'Observada',
-          ).length,
-          saldoDisponibleFondosFijos: datos.fondos.reduce(
-            (acc, f) => acc + (f.saldoDisponible || 0),
-            0,
-          ),
-          transferenciasPendAutorizacion: datos.transferencias.filter(
-            (t) => t.estado === 'Registrada',
-          ).length,
-          transferenciasPendEjecucion: datos.transferencias.filter(
-            (t) => t.estado === 'Autorizada',
-          ).length,
-          comisionesPeriodoTotal: comisionesPeriodo.reduce((acc, c) => acc + c.importe, 0),
-          comisionesPeriodoCantidad: comisionesPeriodo.length,
-        };
+      }),
+      finalize(() => {
+        this.cargandoIndicadores = false;
         this.cdr.detectChanges();
-      });
+      }),
+    );
+  }
+
+  private aplicarIndicadores(
+    datos: {
+      ingresos: any[];
+      egresos: any[];
+      solicitudes: any[];
+      cajas: any[];
+      fondos: any[];
+      rendiciones: any[];
+      transferencias: any[];
+      comisiones: any[];
+    },
+    sesionesPorCaja: any[][],
+    sucursalId: number | null,
+  ): void {
+    const ahora = new Date();
+    const prefijoPeriodo = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`;
+
+    const fondosIds = new Set(datos.fondos.map((f) => f.fondoFijoId));
+    const rendicionesFiltradas =
+      sucursalId != null
+        ? datos.rendiciones.filter((r) => fondosIds.has(r.fondoFijoId))
+        : datos.rendiciones;
+    const transferenciasFiltradas =
+      sucursalId != null
+        ? datos.transferencias.filter(
+            (t) => t.sucursalOrigenId === sucursalId || t.sucursalDestinoId === sucursalId,
+          )
+        : datos.transferencias;
+    const comisionesFiltradas =
+      sucursalId != null
+        ? datos.comisiones.filter((c) => c.sucursalId == null || c.sucursalId === sucursalId)
+        : datos.comisiones;
+
+    const ingresosPeriodo = datos.ingresos.filter((i) =>
+      (i.fechaIngreso || '').startsWith(prefijoPeriodo),
+    );
+    const egresosPeriodo = datos.egresos.filter((e) =>
+      (e.fechaEgreso || '').startsWith(prefijoPeriodo),
+    );
+    const comisionesPeriodo = comisionesFiltradas.filter((c) =>
+      (c.fecha || '').startsWith(prefijoPeriodo),
+    );
+
+    const cajasConDiferencia = sesionesPorCaja.filter((sesiones) =>
+      sesiones.some(
+        (s) =>
+          (s.diferencia !== null && s.diferencia !== undefined && s.diferencia !== 0) ||
+          (s.arqueos ?? []).some((a: any) => a.diferencia !== 0),
+      ),
+    ).length;
+
+    this.indicadores = {
+      ingresosPeriodoTotal: ingresosPeriodo.reduce((acc, x) => acc + x.importe, 0),
+      ingresosPeriodoCantidad: ingresosPeriodo.length,
+      egresosPeriodoTotal: egresosPeriodo.reduce((acc, x) => acc + x.importe, 0),
+      egresosPeriodoCantidad: egresosPeriodo.length,
+      cajasAbiertas: datos.cajas.filter((c) => Boolean(c.sesionAbiertaId)).length,
+      cajasConDiferencia,
+      solicitudesPendientes: datos.solicitudes.filter((s) => s.estado === 'EnAprobacion').length,
+      rendicionesPendientes: rendicionesFiltradas.filter(
+        (r) => r.estado === 'Registrada' || r.estado === 'Observada',
+      ).length,
+      saldoDisponibleFondosFijos: datos.fondos.reduce(
+        (acc, f) => acc + (f.saldoDisponible || 0),
+        0,
+      ),
+      transferenciasPendAutorizacion: transferenciasFiltradas.filter(
+        (t) => t.estado === 'Registrada',
+      ).length,
+      transferenciasPendEjecucion: transferenciasFiltradas.filter(
+        (t) => t.estado === 'Autorizada',
+      ).length,
+      comisionesPeriodoTotal: comisionesPeriodo.reduce((acc, c) => acc + c.importe, 0),
+      comisionesPeriodoCantidad: comisionesPeriodo.length,
+    };
+    this.cdr.detectChanges();
   }
 }

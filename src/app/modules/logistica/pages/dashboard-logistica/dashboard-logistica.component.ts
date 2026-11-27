@@ -1,6 +1,9 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { catchError, EMPTY, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 import { LogisticaDashboardService, DashboardKpisDto } from '../../services/logistica-dashboard.service';
 
 @Component({
@@ -11,6 +14,10 @@ import { LogisticaDashboardService, DashboardKpisDto } from '../../services/logi
   styleUrls: ['./dashboard-logistica.component.css']
 })
 export class DashboardLogisticaComponent implements OnInit {
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<void>();
+
   kpis: DashboardKpisDto | null = null;
   cargando: boolean = true;
   errorMensaje: string = '';
@@ -21,29 +28,46 @@ export class DashboardLogisticaComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.cargarDatosDashboard();
-  }
-
-  cargarDatosDashboard(): void {
-    this.cargando = true;
-    this.dashboardService.obtenerKpis().subscribe({
-      next: (data) => {
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.kpis = null;
+          this.errorMensaje = '';
+          this.cdr.markForCheck();
+        }),
+        switchMap(() =>
+          this.dashboardService.obtenerKpis().pipe(
+            catchError((err) => {
+              console.error('Error al cargar KPIs del CEDI:', err);
+              this.errorMensaje = err.status === 403
+                ? 'Alcance territorial insuficiente: tu rol o sucursal no tiene permiso para consultar estos indicadores.'
+                : err.status === 0
+                  ? 'No se pudo conectar con el servidor para obtener los indicadores.'
+                  : 'No se pudieron cargar los indicadores. Inténtalo de nuevo más tarde.';
+              this.cargando = false;
+              this.cdr.markForCheck();
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((data) => {
         this.kpis = data;
         this.errorMensaje = '';
         this.cargando = false;
         this.cdr.markForCheck();
-      },
-      error: (err) => {
-        console.error('Error al cargar KPIs del CEDI:', err);
-        this.errorMensaje = err.status === 403
-          ? 'Tu rol no tiene permiso para consultar estos indicadores.'
-          : err.status === 0
-            ? 'No se pudo conectar con el servidor para obtener los indicadores.'
-            : 'No se pudieron cargar los indicadores. Inténtalo de nuevo más tarde.';
-        this.cargando = false;
-        this.cdr.markForCheck();
-      }
-    });
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.recargar$.next());
+  }
+
+  cargarDatosDashboard(): void {
+    this.recargar$.next();
   }
 
   // ===== Escala dinámica del gráfico =====

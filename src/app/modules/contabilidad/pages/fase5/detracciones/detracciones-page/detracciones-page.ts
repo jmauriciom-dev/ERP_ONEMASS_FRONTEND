@@ -2,15 +2,18 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
   OnInit,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../../core/services/sucursal-context.service';
 import { MATRIZ_ACCESO_FASE5D } from '../../../../../../core/config/acceso.config';
 import { Proveedor } from '../../../../../../core/models/compras/proveedor';
 import {
@@ -70,9 +73,13 @@ export class DetraccionesPage implements OnInit {
   private readonly cxcService = inject(CuentasPorCobrarService);
   private readonly cxpService = inject(CuentasPorPagarService);
   private readonly contextoSucursal = inject(ContextoSucursalFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargarTodo$ = new Subject<number | null>();
+  private readonly consultarBandeja$ = new Subject<void>();
 
   readonly rolesContabilidad = [...MATRIZ_ACCESO_FASE5D.DETRACCIONES_CONTABILIDAD];
   readonly rolesTesoreria = [...MATRIZ_ACCESO_FASE5D.DETRACCIONES_TESORERIA];
@@ -176,67 +183,103 @@ export class DetraccionesPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.cargarCatalogosYListado();
+    this.sucursalContext.registrarProtectorCambios(
+      () => (this.mostrarFormParam || this.modalModo !== null) && !this.procesandoAccion,
+      this.destroyRef,
+    );
+
+    this.consultarBandeja$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.items = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap(() => {
+          const obs$ =
+            this.modoListado === 'pendientes'
+              ? this.detraccionesService.listarPendientes(this.filtro)
+              : this.detraccionesService.listarHistorial(this.filtro);
+          return obs$.pipe(
+            catchError((err) => {
+              this.manejarError(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((lista) => {
+        this.items = lista;
+        this.cdr.detectChanges();
+      });
+
+    this.recargarTodo$
+      .pipe(
+        tap((sucursalId) => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.requiereRecarga = false;
+          this.items = [];
+          this.detraccionSeleccionada = null;
+          this.operacionesSujetas = [];
+          this.simulacionResultado = null;
+          this.masivaResultado = null;
+          this.filtro.sucursalId = sucursalId;
+          this.sujetasFiltro.sucursalId = sucursalId;
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
+            bancos: this.cuentasBancariasService.listar().pipe(catchError(() => of([]))),
+            entidades: this.entidadesBancariasService.listar().pipe(catchError(() => of([]))),
+            clientes: this.clientesService.listar().pipe(catchError(() => of([]))),
+            proveedores: this.proveedorService.getProveedores().pipe(catchError(() => of([]))),
+            cxc: this.cxcService.listar({ sucursalId }).pipe(catchError(() => of([]))),
+            cxp: this.cxpService.listar().pipe(catchError(() => of([]))),
+            params: this.detraccionesService.listarParametrizaciones().pipe(catchError(() => of([]))),
+          }).pipe(
+            catchError((err) => {
+              this.manejarError(err);
+              this.cargando = false;
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        this.cuentasMovimiento = res.cuentas.filter((c) => c.habilitado && c.permiteMovimiento);
+        this.cuentasBancarias = res.bancos.filter((b) => b.habilitado);
+        this.entidadesBancarias = res.entidades.filter((e) => e.habilitado);
+        this.clientes = res.clientes;
+        this.proveedores = res.proveedores;
+        this.cuentasCobrar = res.cxc;
+        this.cuentasPagar = res.cxp;
+        this.parametrizaciones = res.params;
+        this.cargando = false;
+        this.consultarBandeja();
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargarTodo$.next(ctx.sucursalId));
   }
 
   cargarCatalogosYListado(): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    this.requiereRecarga = false;
-
-    forkJoin({
-      cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
-      bancos: this.cuentasBancariasService.listar().pipe(catchError(() => of([]))),
-      entidades: this.entidadesBancariasService.listar().pipe(catchError(() => of([]))),
-      clientes: this.clientesService.listar().pipe(catchError(() => of([]))),
-      proveedores: this.proveedorService.getProveedores().pipe(catchError(() => of([]))),
-      cxc: this.cxcService.listar().pipe(catchError(() => of([]))),
-      cxp: this.cxpService.listar().pipe(catchError(() => of([]))),
-      params: this.detraccionesService.listarParametrizaciones().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.consultarBandeja();
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.cuentasMovimiento = res.cuentas.filter((c) => c.habilitado && c.permiteMovimiento);
-          this.cuentasBancarias = res.bancos.filter((b) => b.habilitado);
-          this.entidadesBancarias = res.entidades.filter((e) => e.habilitado);
-          this.clientes = res.clientes;
-          this.proveedores = res.proveedores;
-          this.cuentasCobrar = res.cxc;
-          this.cuentasPagar = res.cxp;
-          this.parametrizaciones = res.params;
-        },
-        error: (err) => this.manejarError(err),
-      });
+    this.recargarTodo$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   consultarBandeja(): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    const obs$ =
-      this.modoListado === 'pendientes'
-        ? this.detraccionesService.listarPendientes(this.filtro)
-        : this.detraccionesService.listarHistorial(this.filtro);
-
-    obs$
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (lista) => {
-          this.items = lista;
-        },
-        error: (err) => this.manejarError(err),
-      });
+    this.consultarBandeja$.next();
   }
 
   exportarCsv(): void {

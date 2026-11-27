@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { catchError, EMPTY, Observable, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 import { AlmacenCatalogo, ConductorCatalogo, ProductoCatalogo, RutaCatalogo, VehiculoCatalogo } from '../../../../core/models/compras/catalogos';
 import { EmpaquePedido, GuiaRemision, HojaPicking, PedidoReposicion, PedidoReposicionLista, RecepcionTienda, TransportePedido, ValidacionStock } from '../../../../core/models/distribucion/distribucion';
 import { CatalogosService } from '../../../../core/services/compras/catalogos.service';
@@ -25,6 +27,9 @@ export class FlujoDistribucion implements OnInit {
   private readonly router = inject(Router);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargarLista$ = new Subject<void>();
   puede(rol: string): boolean { return this.auth.tieneRol(rol, ROL_GENERAL_PRUEBAS); }
 
   pedidos: PedidoReposicionLista[] = [];
@@ -167,21 +172,53 @@ export class FlujoDistribucion implements OnInit {
   }
 
   ngOnInit(): void {
+    this.sucursalContext.registrarProtectorCambios(
+      () => this.nuevoAbierto && this.lineas.length > 0 && !this.ocupado,
+      this.destroyRef,
+    );
+
     this.nuevoAbierto = this.etapa === 'pedidos/nuevo';
     this.catalogos.almacenes().subscribe({ next: v => { this.almacenes = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los almacenes.') });
     this.catalogos.productos('MATERIAL').subscribe({ next: v => { this.productos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los productos.') });
     this.catalogos.vehiculos().subscribe({ next: v => { this.vehiculos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargó la flota.') });
     this.catalogos.conductores().subscribe({ next: v => { this.conductores = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los conductores.') });
     this.catalogos.rutas().subscribe({ next: v => { this.rutas = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron las rutas.') });
-    this.refrescarLista();
-    this.route.queryParamMap.subscribe(params => {
+
+    this.recargarLista$
+      .pipe(
+        tap(() => {
+          this.pedidos = [];
+          this.error = '';
+          this.cd.markForCheck();
+        }),
+        switchMap(() =>
+          this.api.listar().pipe(
+            catchError((e) => {
+              this.fallar(e, 'No se cargaron los pedidos.');
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((v) => {
+        this.pedidos = v;
+        this.cd.markForCheck();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refrescarLista());
+
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = Number(params.get('id'));
       if (Number.isSafeInteger(id) && id > 0) this.cargar(id);
       else { this.pedido = null; this.cd.markForCheck(); }
     });
   }
   refrescarLista(): void {
-    this.api.listar().subscribe({ next: v => { this.pedidos = v; this.cd.markForCheck(); }, error: e => this.fallar(e, 'No se cargaron los pedidos.') });
+    this.recargarLista$.next();
   }
   seleccionar(id: number): void {
     const estado = this.pedidos.find(p => p.id === id)?.estado ?? '';

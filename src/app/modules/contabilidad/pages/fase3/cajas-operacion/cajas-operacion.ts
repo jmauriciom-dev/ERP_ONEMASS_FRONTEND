@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
 import { MATRIZ_ACCESO_FASE3 } from '../../../../../core/config/acceso.config';
 import { SucursalCatalogo } from '../../../../../core/models/compras/catalogos';
 import {
@@ -47,6 +48,9 @@ export class CajasOperacion implements OnInit {
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<{ sucursalId: number | null; seleccionarId?: number }>();
+  private paramIdInicial?: number;
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly calcularSubtotal = calcularSubtotalDenominacion;
@@ -109,10 +113,91 @@ export class CajasOperacion implements OnInit {
   confirmandoCierre = false;
 
   ngOnInit(): void {
-    const suc = this.contextoSucursal.sucursalActivaId();
-    if (suc && suc > 0) this.nuevaCaja.sucursalId = suc;
+    this.contextoSucursal.registrarProtectorCambios?.(
+      () =>
+        (this.mostrarCrearCaja && Boolean(this.nuevaCaja.codigo.trim() || this.nuevaCaja.nombre.trim())) ||
+        this.confirmandoApertura ||
+        this.confirmandoMovimiento ||
+        this.confirmandoArqueo ||
+        this.confirmandoCierre,
+      this.destroyRef,
+    );
+
     const paramId = Number(this.route.snapshot.paramMap.get('id'));
-    this.cargarCajas(paramId > 0 ? paramId : undefined);
+    this.paramIdInicial = paramId > 0 ? paramId : undefined;
+
+    this.recargar$
+      .pipe(
+        tap(({ sucursalId }) => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.errorConcurrencia = false;
+          this.cajas = [];
+          this.sesiones = [];
+          this.cajaSeleccionada = null;
+          this.sesionSeleccionada = null;
+          this.mostrarCrearCaja = false;
+          this.confirmandoApertura = false;
+          this.confirmandoMovimiento = false;
+          this.confirmandoArqueo = false;
+          this.confirmandoCierre = false;
+          if (sucursalId && sucursalId > 0) {
+            this.nuevaCaja.sucursalId = sucursalId;
+          }
+          this.cdr.detectChanges();
+        }),
+        switchMap(({ sucursalId, seleccionarId }) =>
+          forkJoin({
+            cajas: this.cajaService.listarCajas(sucursalId).pipe(catchError(() => of([]))),
+            sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
+            seleccionarId: of(seleccionarId),
+          }).pipe(
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => {
+          this.cajas = res.cajas;
+          this.sucursales = res.sucursales;
+
+          if (!this.nuevaCaja.sucursalId && this.sucursalesOperables.length > 0) {
+            this.nuevaCaja.sucursalId = this.sucursalesOperables[0].sucursalId;
+          }
+
+          const idObjetivo = res.seleccionarId;
+          if (idObjetivo) {
+            const encontrada = this.cajas.find((c) => c.cajaId === idObjetivo);
+            if (encontrada) {
+              this.seleccionarCaja(encontrada);
+            }
+          }
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+
+    if (typeof this.contextoSucursal.alcanceConsulta$ === 'function') {
+      this.contextoSucursal
+        .alcanceConsulta$('POR_SUCURSAL')
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((ctx) => {
+          const sel = this.paramIdInicial;
+          this.paramIdInicial = undefined;
+          this.recargar$.next({ sucursalId: ctx.sucursalId, seleccionarId: sel });
+        });
+    } else {
+      const sel = this.paramIdInicial;
+      this.paramIdInicial = undefined;
+      this.recargar$.next({ sucursalId: this.contextoSucursal.sucursalActivaId(), seleccionarId: sel });
+    }
   }
 
   get sesionAbierta(): CajaSesionDto | null {
@@ -181,43 +266,11 @@ export class CajasOperacion implements OnInit {
   }
 
   cargarCajas(seleccionarId?: number): void {
-    this.cargando = true;
-    this.mensajeError = '';
-    this.errorConcurrencia = false;
-
-    forkJoin({
-      cajas: this.cajaService.listarCajas().pipe(catchError(() => of([]))),
-      sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.cajas = res.cajas;
-          this.sucursales = res.sucursales;
-
-          if (!this.nuevaCaja.sucursalId && this.sucursalesOperables.length > 0) {
-            this.nuevaCaja.sucursalId = this.sucursalesOperables[0].sucursalId;
-          }
-
-          const idObjetivo = seleccionarId ?? this.cajaSeleccionada?.cajaId;
-          if (idObjetivo) {
-            const encontrada = this.cajas.find((c) => c.cajaId === idObjetivo);
-            if (encontrada) {
-              this.seleccionarCaja(encontrada);
-            }
-          }
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    const sucursalId = this.contextoSucursal.sucursalActivaId();
+    this.recargar$.next({
+      sucursalId,
+      seleccionarId: seleccionarId ?? this.cajaSeleccionada?.cajaId,
+    });
   }
 
   seleccionarCaja(caja: CajaDto): void {

@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../core/services/sucursal-context.service';
 import { SucursalCatalogo } from '../../../../../core/models/compras/catalogos';
 import { CuentaBancariaDto, MovimientoBancarioDto } from '../../../../../core/models/finanzas';
 import { CatalogosService } from '../../../../../core/services/compras/catalogos.service';
@@ -29,7 +31,10 @@ export class MovimientosBancarios implements OnInit {
   private readonly cuentasService = inject(CuentasBancariasService);
   private readonly catalogosService = inject(CatalogosService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<void>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly etiquetaCuenta = etiquetaCuentaBancaria;
@@ -53,7 +58,50 @@ export class MovimientosBancarios implements OnInit {
   readonly tamanoPagina = 15;
 
   ngOnInit(): void {
-    this.cargarTodo();
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.movimientos = [];
+          this.seleccionado = null;
+          this.pagina = 1;
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          forkJoin({
+            movimientos: this.bancosService.listarMovimientosBancarios({
+              cuentaBancariaId: this.filtros.cuentaBancariaId,
+              desde: this.filtros.desde || null,
+              hasta: this.filtros.hasta || null,
+            }),
+            cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
+            sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
+          }).pipe(
+            catchError((err) => {
+              this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        this.movimientos = res.movimientos;
+        this.cuentasBancarias = res.cuentas;
+        this.sucursales = res.sucursales;
+        this.pagina = 1;
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.recargar$.next());
   }
 
   get movimientosFiltrados(): MovimientoBancarioDto[] {
@@ -97,37 +145,7 @@ export class MovimientosBancarios implements OnInit {
   }
 
   cargarTodo(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-
-    forkJoin({
-      movimientos: this.bancosService.listarMovimientosBancarios({
-        cuentaBancariaId: this.filtros.cuentaBancariaId,
-        desde: this.filtros.desde || null,
-        hasta: this.filtros.hasta || null,
-      }),
-      cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
-      sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.movimientos = res.movimientos;
-          this.cuentasBancarias = res.cuentas;
-          this.sucursales = res.sucursales;
-          this.pagina = 1;
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    this.recargar$.next();
   }
 
   consultarMovimientos(): void {

@@ -2,15 +2,18 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
   OnInit,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../../core/services/sucursal-context.service';
 import { MATRIZ_ACCESO_FASE5C } from '../../../../../../core/config/acceso.config';
 import {
   CuentaContableDto,
@@ -52,9 +55,13 @@ export class LiquidacionIgvPage implements OnInit {
   private readonly cuentasService = inject(CuentasContablesService);
   private readonly asientosService = inject(AsientosContablesService);
   private readonly contextoSucursal = inject(ContextoSucursalFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargarTodo$ = new Subject<void>();
+  private readonly consultarLiqs$ = new Subject<void>();
 
   readonly rolesOperacion = [...MATRIZ_ACCESO_FASE5C.IGV_OPERACION];
   readonly rolesParametrizacion = [...MATRIZ_ACCESO_FASE5C.IGV_PARAMETRIZACION];
@@ -99,6 +106,10 @@ export class LiquidacionIgvPage implements OnInit {
     return this.contextoSucursal.sucursales();
   }
 
+  get puedeVerConsolidado(): boolean {
+    return this.sucursalContext.puedeUsarModoConsolidado();
+  }
+
   get puedeOperar(): boolean {
     return usuarioTienePermisoFase5(this.auth.usuario()?.roles, this.rolesOperacion);
   }
@@ -116,62 +127,104 @@ export class LiquidacionIgvPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.cargarTodo();
+    this.sucursalContext.registrarProtectorCambios(
+      () => (this.mostrarFormParam || this.modalModo !== null) && !this.procesandoAccion,
+      this.destroyRef,
+    );
+
+    this.consultarLiqs$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.liquidaciones = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          this.igvService
+            .listarLiquidaciones({
+              anio: this.anioConsulta,
+              sucursalId: this.sucursalFiltroId,
+              estado: this.estadoFiltro || null,
+            })
+            .pipe(
+              catchError((err) => {
+                this.manejarError(err);
+                return EMPTY;
+              }),
+              finalize(() => {
+                this.cargando = false;
+                this.cdr.detectChanges();
+              }),
+            ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((list) => {
+        this.liquidaciones = list;
+        this.cdr.detectChanges();
+      });
+
+    this.recargarTodo$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.requiereRecarga = false;
+          this.liquidaciones = [];
+          this.prevalidacion = null;
+          this.simulacion = null;
+          this.liquidacionSeleccionada = null;
+          this.docsIncluidos = [];
+          this.docsObservados = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          forkJoin({
+            cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
+            params: this.igvService.listarParametrizaciones().pipe(catchError(() => of([]))),
+            liqs: this.igvService
+              .listarLiquidaciones({
+                anio: this.anioConsulta,
+                sucursalId: this.sucursalFiltroId,
+                estado: this.estadoFiltro || null,
+              })
+              .pipe(catchError(() => of([]))),
+          }).pipe(
+            catchError((err) => {
+              this.manejarError(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        this.cuentasMovimiento = res.cuentas.filter((c) => c.habilitado && c.permiteMovimiento);
+        this.parametrizaciones = res.params;
+        this.liquidaciones = res.liqs;
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => {
+        this.sucursalFiltroId = ctx.sucursalId;
+        this.recargarTodo$.next();
+      });
   }
 
   cargarTodo(): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    this.requiereRecarga = false;
-
-    forkJoin({
-      cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
-      params: this.igvService.listarParametrizaciones().pipe(catchError(() => of([]))),
-      liqs: this.igvService
-        .listarLiquidaciones({
-          anio: this.anioConsulta,
-          sucursalId: this.sucursalFiltroId,
-          estado: this.estadoFiltro || null,
-        })
-        .pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.cuentasMovimiento = res.cuentas.filter((c) => c.habilitado && c.permiteMovimiento);
-          this.parametrizaciones = res.params;
-          this.liquidaciones = res.liqs;
-        },
-        error: (err) => this.manejarError(err),
-      });
+    this.recargarTodo$.next();
   }
 
   consultarLiquidaciones(): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    this.igvService
-      .listarLiquidaciones({
-        anio: this.anioConsulta,
-        sucursalId: this.sucursalFiltroId,
-        estado: this.estadoFiltro || null,
-      })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (list) => {
-          this.liquidaciones = list;
-        },
-        error: (err) => this.manejarError(err),
-      });
+    this.consultarLiqs$.next();
   }
 
   ejecutarPrevalidacion(): void {

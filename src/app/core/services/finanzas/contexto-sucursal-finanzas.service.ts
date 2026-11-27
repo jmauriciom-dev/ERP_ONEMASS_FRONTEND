@@ -1,6 +1,13 @@
-import { computed, inject, Injectable } from '@angular/core';
-import { AuthService } from '../auth';
+import { computed, DestroyRef, inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import {
+  CambioSucursalEvento,
+  ContextoConsultaSucursal,
+  ProtectorCambioSucursal,
+  TipoAlcancePantalla,
+} from '../../models/seguridad/alcance-pantalla';
 import { SucursalAutorizadaDto } from '../../models/seguridad/sucursal-contexto';
+import { SucursalContextService } from '../sucursal-context.service';
 
 export interface ValidacionSucursalProgramacion {
   valida: boolean;
@@ -12,42 +19,76 @@ export interface ValidacionSucursalProgramacion {
   providedIn: 'root',
 })
 export class ContextoSucursalFinanzasService {
-  private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
 
-  readonly sucursalActiva = computed<SucursalAutorizadaDto | null>(() => this.auth.sucursalActiva());
-  readonly sucursalActivaId = computed<number | null>(() => this.auth.sucursalActivaId());
-  readonly sucursales = computed<SucursalAutorizadaDto[]>(() => this.auth.sucursales());
+  readonly sucursalActiva = computed<SucursalAutorizadaDto | null>(() =>
+    this.sucursalContext.sucursalActiva(),
+  );
+  readonly sucursalActivaId = computed<number | null>(() =>
+    this.sucursalContext.sucursalActivaId(),
+  );
+  readonly sucursales = computed<SucursalAutorizadaDto[]>(() =>
+    this.sucursalContext.sucursales(),
+  );
+  readonly usuarioSinSucursal = computed<boolean>(() =>
+    this.sucursalContext.usuarioSinSucursal(),
+  );
+  readonly tieneAlcanceGlobalConsulta = computed<boolean>(() =>
+    this.sucursalContext.tieneAlcanceGlobalConsulta(),
+  );
+  readonly tieneAlcanceGlobalOperacion = computed<boolean>(() =>
+    this.sucursalContext.tieneAlcanceGlobalOperacion(),
+  );
+  readonly modoConsolidado = this.sucursalContext.modoConsolidado;
+  readonly sucursalConsultaEfectivaId = this.sucursalContext.sucursalConsultaEfectivaId;
 
-  readonly usuarioSinSucursal = computed<boolean>(() => {
-    return this.auth.sucursales().length === 0;
-  });
+  readonly contexto$ = this.sucursalContext.contexto$;
+  readonly cambioSucursal$: Observable<CambioSucursalEvento> =
+    this.sucursalContext.cambioSucursal$;
 
-  readonly tieneAlcanceGlobalConsulta = computed<boolean>(() => {
-    return this.auth.alcanceSucursales()?.alcanceGlobalConsulta ?? false;
-  });
+  alcanceConsulta$(tipo: TipoAlcancePantalla): Observable<ContextoConsultaSucursal> {
+    return this.sucursalContext.alcanceConsulta$(tipo);
+  }
 
-  readonly tieneAlcanceGlobalOperacion = computed<boolean>(() => {
-    return this.auth.alcanceSucursales()?.alcanceGlobalOperacion ?? false;
-  });
+  registrarProtectorCambios(
+    protector: ProtectorCambioSucursal,
+    destroyRef?: DestroyRef,
+  ): () => void {
+    return this.sucursalContext.registrarProtectorCambios(protector, destroyRef);
+  }
+
+  solicitarCambioSucursal(
+    nuevaSucursalId: number,
+    confirmarFn?: (mensaje: string) => boolean,
+  ): boolean {
+    return this.sucursalContext.solicitarCambioSucursal(nuevaSucursalId, confirmarFn);
+  }
+
+  establecerModoConsolidado(
+    consolidado: boolean,
+    confirmarFn?: (mensaje: string) => boolean,
+  ): boolean {
+    return this.sucursalContext.establecerModoConsolidado(consolidado, confirmarFn);
+  }
 
   puedeConsultarSucursal(sucursalId: number | null | undefined): boolean {
-    if (this.tieneAlcanceGlobalConsulta()) return true;
-    if (!sucursalId) return false;
-    return this.sucursales().some(s => s.sucursalId === sucursalId && s.puedeConsultar);
+    return this.sucursalContext.puedeConsultarSucursal(sucursalId);
   }
 
   puedeOperarSucursal(sucursalId: number | null | undefined): boolean {
-    if (this.tieneAlcanceGlobalOperacion()) return true;
-    if (!sucursalId) return false;
-    return this.sucursales().some(s => s.sucursalId === sucursalId && s.puedeOperar);
+    return this.sucursalContext.puedeOperarSucursal(sucursalId);
   }
 
-  validarProgramacionSucursalUnica(sucursalIdsPorCuota: (number | null | undefined)[]): ValidacionSucursalProgramacion {
+  validarProgramacionSucursalUnica(
+    sucursalIdsPorCuota: (number | null | undefined)[],
+  ): ValidacionSucursalProgramacion {
     if (!sucursalIdsPorCuota || sucursalIdsPorCuota.length === 0) {
       return { valida: false, error: 'Debe seleccionar al menos una cuota para la programación.' };
     }
 
-    const unicos = Array.from(new Set(sucursalIdsPorCuota.filter((id): id is number => typeof id === 'number' && id > 0)));
+    const unicos = Array.from(
+      new Set(sucursalIdsPorCuota.filter((id): id is number => typeof id === 'number' && id > 0)),
+    );
 
     if (unicos.length === 0) {
       return { valida: false, error: 'Las cuotas seleccionadas no poseen una sucursal válida.' };
@@ -56,7 +97,8 @@ export class ContextoSucursalFinanzasService {
     if (unicos.length > 1) {
       return {
         valida: false,
-        error: 'Todas las cuotas deben pertenecer a una única sucursal operable. Se rechazan programaciones multisucursal.',
+        error:
+          'Todas las cuotas deben pertenecer a una única sucursal operable. Se rechazan programaciones multisucursal.',
       };
     }
 
@@ -73,9 +115,6 @@ export class ContextoSucursalFinanzasService {
   }
 
   interpretarErrorTerritorial(error: unknown): string | null {
-    if (typeof error === 'object' && error !== null && 'status' in error && (error as { status: number }).status === 403) {
-      return 'Acceso denegado: el registro u operación pertenece a una sucursal fuera de su alcance territorial asignado.';
-    }
-    return null;
+    return this.sucursalContext.interpretarErrorTerritorial(error);
   }
 }

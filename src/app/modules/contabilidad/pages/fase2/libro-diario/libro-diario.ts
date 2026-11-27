@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../core/services/sucursal-context.service';
 import {
   LibroDiarioConsultaDto,
   LibroDiarioPaginadoDto,
@@ -25,7 +27,10 @@ export class LibroDiario implements OnInit {
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly librosService = inject(LibrosContablesService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly consultar$ = new Subject<number>();
 
   readonly tiposOperacionDisponibles = [
     'RECONOCIMIENTO_FACTURA_PROVEEDOR',
@@ -76,32 +81,47 @@ export class LibroDiario implements OnInit {
     const tipoOp = qp?.get('tipoOperacion')?.trim();
     if (numAsiento) this.filtros.numeroAsiento = numAsiento;
     if (tipoOp) this.filtros.tipoOperacion = tipoOp;
-    this.consultar(1);
+
+    this.consultar$
+      .pipe(
+        tap((pagina) => {
+          this.filtros.pagina = pagina;
+          this.cargando = true;
+          this.mensajeError = '';
+          this.resultado = null;
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          this.librosService.consultarLibroDiario(this.filtros).pipe(
+            catchError((err) => {
+              this.resultado = null;
+              this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((resp) => {
+        this.resultado = resp;
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => {
+        this.filtros.sucursalId = ctx.sucursalId;
+        this.consultar(1);
+      });
   }
 
   consultar(pagina = 1): void {
-    this.filtros.pagina = pagina;
-    this.cargando = true;
-    this.mensajeError = '';
-
-    this.librosService
-      .consultarLibroDiario(this.filtros)
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (resp) => {
-          this.resultado = resp;
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    this.consultar$.next(pagina);
   }
 
   exportarCsv(): void {
@@ -134,7 +154,7 @@ export class LibroDiario implements OnInit {
       periodo: null,
       fechaDesde: null,
       fechaHasta: null,
-      sucursalId: null,
+      sucursalId: this.sucursalContext.sucursalConsultaEfectivaId(),
       cuentaCodigo: null,
       tipoOperacion: null,
       numeroAsiento: null,

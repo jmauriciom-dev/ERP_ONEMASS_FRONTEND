@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormArray,
   FormBuilder,
@@ -8,7 +9,8 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../core/services/sucursal-context.service';
 import {
   ClienteListaDto,
   CrearVentaDto,
@@ -39,9 +41,13 @@ export class VentasFase2 implements OnInit {
   private readonly almacenService = inject(AlmacenService);
   private readonly catalogosService = inject(CatalogosService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cancelarVentas$ = new Subject<void>();
+  private readonly cancelarAlmacenes$ = new Subject<void>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
 
@@ -111,16 +117,82 @@ export class VentasFase2 implements OnInit {
   }
 
   ngOnInit(): void {
-    this.cargarVentas();
-    this.cargarCatalogos();
+    this.sucursalContext.registrarProtectorCambios(
+      () => this.mostrarFormulario && this.formulario.dirty,
+      this.destroyRef,
+    );
+    this.cargarCatalogosCorporativos();
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(
+        tap(() => {
+          this.ventas = [];
+          this.almacenes = [];
+          this.almacenesCargados = false;
+          this.almacenesError403 = false;
+          this.errorCatalogoAlmacenes = '';
+          this.mostrarFormulario = false;
+          this.confirmandoRegistro = false;
+          this.mensajeError = '';
+          this.cargando = true;
+          this.cdr.markForCheck();
+        }),
+        switchMap((ctx) =>
+          forkJoin({
+            ventas: this.ventasService.listar(ctx.sucursalId).pipe(
+              catchError((err) => {
+                this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+                return of([] as VentaListaDto[]);
+              }),
+            ),
+            almacenes: this.almacenService
+              .listar({ sucursalId: ctx.sucursalId ?? undefined, soloActivos: true })
+              .pipe(
+                catchError((err) => {
+                  this.almacenesCargados = true;
+                  if (err?.status === 403) {
+                    this.almacenesError403 = true;
+                    this.errorCatalogoAlmacenes =
+                      'Sin permiso (403) para consultar el catálogo de almacenes. Solicite autorización o revise su alcance territorial.';
+                  } else {
+                    this.almacenesError403 = false;
+                    this.errorCatalogoAlmacenes = this.errorService.obtenerMensajeUsuario(err);
+                  }
+                  return of(null as AlmacenDto[] | null);
+                }),
+              ),
+          }).pipe(
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ ventas, almacenes }) => {
+        this.ventas = Array.isArray(ventas) ? ventas : [];
+        if (almacenes !== null) {
+          this.almacenes = Array.isArray(almacenes) ? almacenes : [];
+          this.almacenesCargados = true;
+          this.almacenesError403 = false;
+          this.errorCatalogoAlmacenes = '';
+        }
+        this.cdr.detectChanges();
+      });
   }
 
   cargarVentas(): void {
+    this.cancelarVentas$.next();
     this.cargando = true;
     this.mensajeError = '';
+    this.ventas = [];
+    const sucursalId = this.sucursalContext.sucursalConsultaEfectivaId();
     this.ventasService
-      .listar()
+      .listar(sucursalId)
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.cargando = false;
           this.cdr.detectChanges();
@@ -138,7 +210,7 @@ export class VentasFase2 implements OnInit {
       });
   }
 
-  private cargarCatalogos(): void {
+  private cargarCatalogosCorporativos(): void {
     this.clientesService.listar().subscribe({
       next: (c) => {
         this.clientes = Array.isArray(c) ? c : [];
@@ -149,28 +221,6 @@ export class VentasFase2 implements OnInit {
           this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
           this.cdr.detectChanges();
         }
-      },
-    });
-    this.almacenService.listar({ soloActivos: true }).subscribe({
-      next: (a) => {
-        this.almacenes = Array.isArray(a) ? a : [];
-        this.almacenesCargados = true;
-        this.almacenesError403 = false;
-        this.errorCatalogoAlmacenes = '';
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        this.almacenesCargados = true;
-        this.almacenes = [];
-        if (err?.status === 403) {
-          this.almacenesError403 = true;
-          this.errorCatalogoAlmacenes =
-            'Sin permiso (403) para consultar el catálogo de almacenes. Solicite autorización o revise su alcance territorial.';
-        } else {
-          this.almacenesError403 = false;
-          this.errorCatalogoAlmacenes = this.errorService.obtenerMensajeUsuario(err);
-        }
-        this.cdr.detectChanges();
       },
     });
     this.catalogosService.productos().subscribe({

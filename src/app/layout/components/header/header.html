@@ -19,7 +19,7 @@
             class="app-header__branch-select"
             aria-label="Sucursal activa"
             [value]="sucursalActivaId() ?? ''"
-            (change)="cambiarSucursal($any($event.target).value)">
+            (change)="cambiarSucursal($any($event.target).value, $any($event.target))">
             @for (sucursal of sucursales(); track sucursal.sucursalId) {
               <option
                 [value]="sucursal.sucursalId"

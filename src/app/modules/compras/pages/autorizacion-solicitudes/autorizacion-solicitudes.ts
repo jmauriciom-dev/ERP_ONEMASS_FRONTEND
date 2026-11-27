@@ -1,8 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, EMPTY, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 import {
@@ -26,7 +29,10 @@ export class AutorizacionSolicitudes implements OnInit {
   private readonly servicio = inject(SolicitudPedidoService);
   private readonly ruta = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly recargar$ = new Subject<number | null>();
   private seleccionInicialPendiente = true;
 
   pendientes = signal<SolicitudPedidoLista[]>([]);
@@ -75,27 +81,54 @@ export class AutorizacionSolicitudes implements OnInit {
   );
 
   ngOnInit(): void {
-    this.cargarPendientes();
-  }
+    this.sucursalContext.registrarProtectorCambios(
+      () => this.motivo().trim().length > 0 && !this.procesando(),
+      this.destroyRef,
+    );
 
-  cargarPendientes(): void {
-    this.cargando.set(true);
-
-    this.servicio.listar('PENDIENTE_AUTORIZACION').subscribe({
-      next: (datos) => {
-        this.pendientes.set(datos);
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando.set(true);
+          this.pendientes.set([]);
+          this.seleccionadaId.set(null);
+          this.detalle.set(null);
+          this.resultado.set(null);
+          this.motivo.set('');
+          this.error.set(null);
+        }),
+        switchMap(() =>
+          this.servicio.listar('PENDIENTE_AUTORIZACION').pipe(
+            catchError((err) => {
+              this.manejarError(err, 'No se pudieron cargar las solicitudes pendientes.');
+              this.cargando.set(false);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((datos) => {
+        const sucId = this.sucursalContext.sucursalConsultaEfectivaId();
+        const filtradas =
+          sucId != null ? datos.filter((s) => s.sucursalId === null || s.sucursalId === sucId) : datos;
+        this.pendientes.set(filtradas);
         this.cargando.set(false);
         if (this.seleccionInicialPendiente) {
           this.seleccionInicialPendiente = false;
           const id = Number(this.ruta.snapshot.queryParamMap.get('id'));
-          if (datos.some(s => s.id === id)) this.seleccionar(id);
+          if (filtradas.some((s) => s.id === id)) this.seleccionar(id);
         }
-      },
-      error: (err) => {
-        this.manejarError(err, 'No se pudieron cargar las solicitudes pendientes.');
-        this.cargando.set(false);
-      },
-    });
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
+  }
+
+  cargarPendientes(): void {
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   seleccionar(id: number): void {

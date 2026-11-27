@@ -2,12 +2,15 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   inject,
   OnInit,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 import { ProgramacionPagoListaDto } from '../../../../core/models/finanzas/programacion-pago';
 import { ProgramacionesPagoService } from '../../../../core/services/finanzas/programaciones-pago.service';
@@ -26,7 +29,10 @@ import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo'
 export class ProgramacionesPagoLista implements OnInit {
   private readonly service = inject(ProgramacionesPagoService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<void>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
 
@@ -37,35 +43,43 @@ export class ProgramacionesPagoLista implements OnInit {
   mensajeError = '';
 
   ngOnInit(): void {
-    this.listar();
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.programaciones = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          this.service.listar().pipe(
+            catchError((error) => {
+              this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((respuesta) => {
+        this.programaciones = Array.isArray(respuesta) ? respuesta : [];
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.recargar$.next();
+      });
   }
 
   listar(): void {
-    if (this.cargando) {
-      return;
-    }
-
-    this.cargando = true;
-    this.mensajeError = '';
-
-    this.service
-      .listar()
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: respuesta => {
-          this.programaciones = Array.isArray(respuesta) ? respuesta : [];
-          this.cdr.detectChanges();
-        },
-        error: error => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
-          this.cdr.detectChanges();
-        },
-      });
+    this.recargar$.next();
   }
 
   get estados(): string[] {

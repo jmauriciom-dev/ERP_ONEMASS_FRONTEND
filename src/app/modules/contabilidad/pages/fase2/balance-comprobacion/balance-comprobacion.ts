@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../core/services/sucursal-context.service';
 import {
   BalanceComprobacionConsultaDto,
   BalanceComprobacionDto,
@@ -22,7 +24,10 @@ import { descargarBlobCsv } from '../../../../../shared/utils/finanzas-fase2.uti
 export class BalanceComprobacion implements OnInit {
   private readonly librosService = inject(LibrosContablesService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly consultar$ = new Subject<void>();
 
   filtros: BalanceComprobacionConsultaDto = {
     ejercicio: new Date().getFullYear(),
@@ -65,31 +70,45 @@ export class BalanceComprobacion implements OnInit {
   }
 
   ngOnInit(): void {
-    this.consultar();
+    this.consultar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.balance = null;
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          this.librosService.consultarBalanceComprobacion(this.filtros).pipe(
+            catchError((err) => {
+              this.balance = null;
+              this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((resp) => {
+        this.balance = resp;
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => {
+        this.filtros.sucursalId = ctx.sucursalId;
+        this.consultar();
+      });
   }
 
   consultar(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-
-    this.librosService
-      .consultarBalanceComprobacion(this.filtros)
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (resp) => {
-          this.balance = resp;
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    this.consultar$.next();
   }
 
   exportarCsv(): void {
@@ -123,7 +142,7 @@ export class BalanceComprobacion implements OnInit {
       fechaDesde: null,
       fechaHasta: null,
       nivel: null,
-      sucursalId: null,
+      sucursalId: this.sucursalContext.sucursalConsultaEfectivaId(),
       centroCostoId: null,
       monedaCodigo: 'PEN',
       soloConMovimiento: true,

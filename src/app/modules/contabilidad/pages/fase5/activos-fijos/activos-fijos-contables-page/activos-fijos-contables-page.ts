@@ -2,15 +2,18 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
   OnInit,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../../core/services/sucursal-context.service';
 import { MATRIZ_ACCESO_FASE5A } from '../../../../../../core/config/acceso.config';
 import {
   ActivoPendienteCapitalizacionDto,
@@ -72,7 +75,11 @@ export class ActivosFijosContablesPage implements OnInit {
   private readonly contextoSucursal = inject(ContextoSucursalFinanzasService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargarTodo$ = new Subject<number | null>();
+  private readonly cargarPendientes$ = new Subject<number | null>();
 
   readonly rolesOperacion = [...MATRIZ_ACCESO_FASE5A.ACTIVOS_OPERACION];
   readonly rolesParametrizacion = [...MATRIZ_ACCESO_FASE5A.ACTIVOS_PARAMETRIZACION];
@@ -188,6 +195,10 @@ export class ActivosFijosContablesPage implements OnInit {
     return this.contextoSucursal.sucursales();
   }
 
+  get puedeVerConsolidado(): boolean {
+    return this.sucursalContext.puedeUsarModoConsolidado();
+  }
+
   get puedeOperar(): boolean {
     return usuarioTienePermisoFase5(this.auth.usuario()?.roles, this.rolesOperacion);
   }
@@ -279,7 +290,117 @@ export class ActivosFijosContablesPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.cargarTodoInicial();
+    this.sucursalContext.registrarProtectorCambios(
+      () =>
+        (this.mostrarFormParam ||
+          this.activoCapitalizar !== null ||
+          this.cuotaParaReversar !== null) &&
+        !this.procesandoAccion,
+      this.destroyRef,
+    );
+
+    this.cargarPendientes$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.pendientes = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          this.activosContablesService
+            .listarPendientesCapitalizacion(this.filtroClasePendienteId)
+            .pipe(
+              catchError((err) => {
+                this.manejarErrorHttp(err);
+                return EMPTY;
+              }),
+              finalize(() => {
+                this.cargando = false;
+                this.cdr.detectChanges();
+              }),
+            ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((lista) => {
+        const sucId = this.sucursalContext.sucursalConsultaEfectivaId();
+        this.pendientes =
+          sucId != null
+            ? lista.filter((p) => p.sucursalId == null || p.sucursalId === sucId)
+            : lista;
+        this.actualizarActivosSeleccionables();
+        this.cdr.detectChanges();
+      });
+
+    this.recargarTodo$
+      .pipe(
+        tap((sucursalId) => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.requiereRecarga = false;
+          this.pendientes = [];
+          this.activosInventario = [];
+          this.activosSeleccionablesLista = [];
+          this.activoCapitalizar = null;
+          this.activoSeleccionadoId = null;
+          this.cronogramaActivo = null;
+          this.historialActivo = null;
+          this.simulacionResultado = null;
+          this.masivaResultado = null;
+          this.depreciacionIndividualResultado = null;
+          this.depSucursalFiltroId = sucursalId;
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
+            centrosCosto: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
+            parametrizaciones: this.activosContablesService
+              .listarParametrizaciones(this.filtroClaseParamId, this.soloActivasParam)
+              .pipe(catchError(() => of([]))),
+            pendientes: this.activosContablesService
+              .listarPendientesCapitalizacion(this.filtroClasePendienteId)
+              .pipe(catchError(() => of([]))),
+            activos: this.auth.tieneRol('CONTROL_PATRIMONIAL', 'ACCESO_GENERAL_PRUEBAS')
+              ? this.activoInventarioService.listar().pipe(catchError(() => of([])))
+              : of([]),
+            sucursalId: of(sucursalId),
+          }).pipe(
+            catchError((err) => {
+              this.manejarErrorHttp(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        this.cuentasMovimiento = res.cuentas.filter((c) => c.habilitado && c.permiteMovimiento);
+        this.centrosCosto = res.centrosCosto;
+        this.parametrizaciones = res.parametrizaciones;
+        this.pendientes =
+          res.sucursalId != null
+            ? res.pendientes.filter((p) => p.sucursalId == null || p.sucursalId === res.sucursalId)
+            : res.pendientes;
+        this.activosInventario = res.activos;
+        this.actualizarActivosSeleccionables();
+
+        if (!this.activoSeleccionadoId && this.activosSeleccionablesLista.length > 0) {
+          this.activoSeleccionadoId = this.activosSeleccionablesLista[0].id;
+          this.cargarCronogramaYHistorial(this.activoSeleccionadoId);
+        }
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargarTodo$.next(ctx.sucursalId));
   }
 
   seleccionarTab(tab: TabActivosFijosFase5): void {
@@ -290,65 +411,11 @@ export class ActivosFijosContablesPage implements OnInit {
   }
 
   cargarTodoInicial(): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    this.requiereRecarga = false;
-
-    forkJoin({
-      cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
-      centrosCosto: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
-      parametrizaciones: this.activosContablesService
-        .listarParametrizaciones(this.filtroClaseParamId, this.soloActivasParam)
-        .pipe(catchError(() => of([]))),
-      pendientes: this.activosContablesService
-        .listarPendientesCapitalizacion(this.filtroClasePendienteId)
-        .pipe(catchError(() => of([]))),
-      activos: this.auth.tieneRol('CONTROL_PATRIMONIAL', 'ACCESO_GENERAL_PRUEBAS')
-        ? this.activoInventarioService.listar().pipe(catchError(() => of([])))
-        : of([]),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.cuentasMovimiento = res.cuentas.filter((c) => c.habilitado && c.permiteMovimiento);
-          this.centrosCosto = res.centrosCosto;
-          this.parametrizaciones = res.parametrizaciones;
-          this.pendientes = res.pendientes;
-          this.activosInventario = res.activos;
-          this.actualizarActivosSeleccionables();
-
-          if (!this.activoSeleccionadoId && this.activosSeleccionablesLista.length > 0) {
-            this.activoSeleccionadoId = this.activosSeleccionablesLista[0].id;
-            this.cargarCronogramaYHistorial(this.activoSeleccionadoId);
-          }
-        },
-        error: (err) => this.manejarErrorHttp(err),
-      });
+    this.recargarTodo$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   cargarPendientes(): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    this.activosContablesService
-      .listarPendientesCapitalizacion(this.filtroClasePendienteId)
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (lista) => {
-          this.pendientes = lista;
-          this.actualizarActivosSeleccionables();
-        },
-        error: (err) => this.manejarErrorHttp(err),
-      });
+    this.cargarPendientes$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   cargarParametrizaciones(): void {

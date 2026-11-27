@@ -1,8 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { catchError, EMPTY, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 import {
   claseEstado,
@@ -31,7 +34,10 @@ export class BandejaSolicitudes implements OnInit {
   readonly rutaNueva = this.personal ? '/solicitudes-compra/nueva' : '/compras/solicitudes/nueva';
   private readonly servicio = inject(SolicitudPedidoService);
   readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly recargar$ = new Subject<number | null>();
   readonly puedeSolicitar = () => this.auth.tieneRol('SOLICITANTE_AREA', ROL_GENERAL_PRUEBAS);
   readonly puedeAutorizar = () => this.auth.tieneRol('JEFATURA_AREA', ROL_GENERAL_PRUEBAS);
   readonly puedeCotizar = () => this.auth.tieneRol('ANALISTA_COMPRAS', ROL_GENERAL_PRUEBAS);
@@ -78,23 +84,48 @@ export class BandejaSolicitudes implements OnInit {
   }
 
   ngOnInit(): void {
-    this.cargar();
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando.set(true);
+          this.error.set(null);
+          this.solicitudes.set([]);
+          this.pagina.set(1);
+        }),
+        switchMap((sucursalId) =>
+          this.servicio.listar().pipe(
+            catchError((err) => {
+              this.manejarError(err, 'No se pudieron cargar las solicitudes.');
+              this.cargando.set(false);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((datos) => {
+        const sucId = this.personal
+          ? this.sucursalContext.sucursalActivaId()
+          : this.sucursalContext.sucursalConsultaEfectivaId();
+        const filtradas =
+          sucId != null
+            ? datos.filter((s) => s.sucursalId === null || s.sucursalId === sucId)
+            : datos;
+        this.solicitudes.set(filtradas);
+        this.cargando.set(false);
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$(this.personal ? 'POR_SUCURSAL' : 'LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
   }
 
   cargar(): void {
-    this.cargando.set(true);
-    this.error.set(null);
-
-    this.servicio.listar().subscribe({
-      next: (datos) => {
-        this.solicitudes.set(datos);
-        this.cargando.set(false);
-      },
-      error: (err) => {
-        this.manejarError(err, 'No se pudieron cargar las solicitudes.');
-        this.cargando.set(false);
-      },
-    });
+    const sucId = this.personal
+      ? this.sucursalContext.sucursalActivaId()
+      : this.sucursalContext.sucursalConsultaEfectivaId();
+    this.recargar$.next(sucId);
   }
 
   cantidad(valor: string): number {

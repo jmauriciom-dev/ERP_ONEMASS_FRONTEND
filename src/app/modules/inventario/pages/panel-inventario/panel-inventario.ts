@@ -1,7 +1,12 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
+import { catchError, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { AlmacenDto } from '../../../../core/models/maestros/almacen';
+import { AlmacenService } from '../../../../core/services/maestros/almacen.service';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 // Modelos del módulo de inventario
 import { Producto } from '../../models/producto.model';
@@ -280,13 +285,138 @@ export class PanelInventario implements OnInit {
   }
 
   cargandoKardex: boolean = false;
+  almacenActivoFiltroId: number | null = null;
+  almacenesSucursalActiva: AlmacenDto[] = [];
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly almacenService = inject(AlmacenService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargarKardex$ = new Subject<number | null>();
+  private readonly recargarOrdenes$ = new Subject<number | null>();
+  private readonly recargarActivos$ = new Subject<void>();
 
   ngOnInit(): void {
-    this.cargarProductos();
-    this.cargarDocumentosPreviosBD();
-    this.actualizarPestana(this.router.url);
+    this.sucursalContext.registrarProtectorCambios(
+      () => this.ubicacionForm.dirty || this.activoFijoForm.dirty,
+      this.destroyRef,
+    );
 
-    this.router.events.subscribe((evento: any) => {
+    this.cargarProductos();
+    this.actualizarPestana(this.router.url, false);
+
+    this.recargarOrdenes$
+      .pipe(
+        switchMap((almacenId) =>
+          this.inventarioService.listarOrdenesYRecepcionesBD(almacenId).pipe(catchError(() => of([]))),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((ordenes: any[]) => this.procesarOrdenesBD(ordenes));
+
+    this.recargarKardex$
+      .pipe(
+        tap(() => {
+          this.cargandoKardex = true;
+          this.inventarioKardex = [];
+          this.auditoriaItems = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap((almacenId) =>
+          this.inventarioService.listarKardex(almacenId).pipe(catchError(() => of([]))),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((datos: any[]) => this.procesarDatosKardex(datos));
+
+    this.recargarActivos$
+      .pipe(
+        tap(() => {
+          this.listaActivosFijos = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap(() => this.activoFijoService.listar().pipe(catchError(() => of([])))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((datos) => {
+        this.listaActivosFijos = datos || [];
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('POR_SUCURSAL')
+      .pipe(
+        tap(() => {
+          this.inventarioKardex = [];
+          this.auditoriaItems = [];
+          this.listaActivosFijos = [];
+          this.ordenesCompraDisponibles = [];
+          this.todasLasOrdenesBD = [];
+          this.ordenesCompraCompletadas = [];
+          this.seleccionReposicion = {};
+          this.itemRecepcionSeleccionado = null;
+          this.almacenActivoFiltroId = null;
+          this.almacenesSucursalActiva = [];
+          this.paginaActualKardex = 1;
+          this.paginaActualMermas = 1;
+          this.paginaActualActivos = 1;
+          this.filtroAlmacenStock = '';
+          this.cargandoKardex = true;
+          this.cdr.detectChanges();
+        }),
+        switchMap((ctx) =>
+          this.almacenService
+            .listar({ sucursalId: ctx.sucursalId ?? undefined, soloActivos: true })
+            .pipe(catchError(() => of([] as AlmacenDto[])))
+            .pipe(
+              switchMap((almacenes) => {
+                this.almacenesSucursalActiva = almacenes;
+                if (almacenes.length > 0) {
+                  this.almacenesDisponiblesTab1 = almacenes.map((a) => ({
+                    id: a.id,
+                    nombre: `${a.codigo} - ${a.nombre}`,
+                  }));
+                  const suc = ctx.sucursal;
+                  this.sucursalesConAlmacenes = [
+                    {
+                      id: suc?.codigo || `SUC-${ctx.sucursalId ?? 1}`,
+                      nombre: suc?.nombre || 'Sucursal activa',
+                      almacenes: this.almacenesDisponiblesTab1,
+                    },
+                  ];
+                  this.ubicacionForm.patchValue(
+                    {
+                      sucursalId: this.sucursalesConAlmacenes[0].id,
+                      almacenDestinoId: almacenes[0].id,
+                    },
+                    { emitEvent: false },
+                  );
+                }
+                const almacenId = almacenes.length === 1 ? almacenes[0].id : null;
+                this.almacenActivoFiltroId = almacenId;
+                return forkJoin({
+                  ordenes: this.inventarioService
+                    .listarOrdenesYRecepcionesBD(almacenId)
+                    .pipe(catchError(() => of([]))),
+                  kardex: this.inventarioService.listarKardex(almacenId).pipe(catchError(() => of([]))),
+                  activos:
+                    this.tabActivo === 4
+                      ? this.activoFijoService.listar().pipe(catchError(() => of([])))
+                      : of(null as ActivoFijo[] | null),
+                });
+              }),
+            ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ ordenes, kardex, activos }) => {
+        this.procesarOrdenesBD(ordenes);
+        this.procesarDatosKardex(kardex);
+        if (activos !== null) {
+          this.listaActivosFijos = activos || [];
+        }
+        this.cdr.detectChanges();
+      });
+
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((evento: any) => {
       if (evento instanceof NavigationEnd) {
         this.actualizarPestana(evento.urlAfterRedirects || evento.url);
         this.cdr.detectChanges();
@@ -294,23 +424,23 @@ export class PanelInventario implements OnInit {
     });
   }
 
-  actualizarPestana(url: string): void {
+  actualizarPestana(url: string, cargar = true): void {
     if (url.includes('kardex')) {
       this.tabActivo = 2;
-      this.cargarKardex();
+      if (cargar) this.cargarKardex();
     } else if (url.includes('auditoria')) {
       this.tabActivo = 3;
-      this.cargarKardex();
+      if (cargar) this.cargarKardex();
     } else if (url.includes('activos')) {
       this.tabActivo = 4;
-      this.cargarActivosFijos();
+      if (cargar) this.cargarActivosFijos();
     } else if (url.includes('reposicion')) {
       this.tabActivo = 5;
-      this.cargarKardex();
+      if (cargar) this.cargarKardex();
     } else {
       this.tabActivo = 1;
-      this.cargarKardex();
-    } 
+      if (cargar) this.cargarKardex();
+    }
   }
 
   cambiarTab(tab: number): void {
@@ -340,51 +470,54 @@ export class PanelInventario implements OnInit {
   }
 
   cargarDocumentosPreviosBD(): void {
-    this.inventarioService.listarOrdenesYRecepcionesBD().subscribe({
-      next: (ordenes: any[]) => {
-        if (ordenes && ordenes.length > 0) {
-          const mapeadas: any[] = [];
-          ordenes.forEach(o => {
-            const detalles = o.lineas || o.detalles || o.items || [o];
-            const totalItems = detalles.length;
-            const nroOc = o.ocNumero || o.numeroOrdenCompra || o.ordenCompra || o.numero || `OC-${o.id || 1}`;
-            const nroGuia = o.numero || o.numeroOrdenIngreso || o.guiaRemision || o.guia || 'S/G';
+    this.recargarOrdenes$.next(this.almacenActivoFiltroId);
+  }
 
-            detalles.forEach((det: any, idx: number) => {
-              const skuProd = det.sku || det.productoSku || '';
-              const detalleId = det.id || det.ordenIngresoDetalleId || (idx + 1);
-              const condicionRaw = String(det.condicion || det.condicionAlmacenamiento || det.zona || 'seco').toLowerCase();
+  private procesarOrdenesBD(ordenes: any[]): void {
+    const almacenesIds = new Set(this.almacenesSucursalActiva.map((a) => a.id));
+    const ordenesFiltradas =
+      almacenesIds.size > 0
+        ? (ordenes || []).filter((o) => o.almacenId == null || almacenesIds.has(Number(o.almacenId)))
+        : ordenes || [];
 
-              mapeadas.push({
-                uidLinea: `${nroOc}_${skuProd}_${detalleId}_${idx}`,
-                id: o.id || o.ordenIngresoId || 1,
-                ordenIngresoId: o.id || o.ordenIngresoId || 1,
-                ordenIngresoDetalleId: detalleId,
-                ordenCompra: nroOc,
-                guia: nroGuia,
-                etiquetaItem: totalItems > 1 ? `[Ítem ${idx + 1}/${totalItems}] ` : '',
-                sku: skuProd,
-                producto: det.producto || det.productoNombre || det.descripcion || det.nombre || 'Producto BD',
-                cantidad: Number(det.cantidadAceptada ?? det.cantidad ?? det.cantidadSolicitada ?? 0),
-                costoUnitario: Number(det.costoUnitario ?? det.precioUnitario ?? det.precio ?? 0),
-                lote: det.codigoLote || det.lote || `L-${new Date().getFullYear()}`,
-                vencimiento: (det.fechaVencimiento || det.vencimiento || '2027-06-30').toString().split('T')[0],
-                zona: condicionRaw.includes('frio') || condicionRaw.includes('refrig') ? 'frio' : 'seco'
-              });
-            });
+    if (ordenesFiltradas.length > 0) {
+      const mapeadas: any[] = [];
+      ordenesFiltradas.forEach((o) => {
+        const detalles = o.lineas || o.detalles || o.items || [o];
+        const totalItems = detalles.length;
+        const nroOc = o.ocNumero || o.numeroOrdenCompra || o.ordenCompra || o.numero || `OC-${o.id || 1}`;
+        const nroGuia = o.numero || o.numeroOrdenIngreso || o.guiaRemision || o.guia || 'S/G';
+
+        detalles.forEach((det: any, idx: number) => {
+          const skuProd = det.sku || det.productoSku || '';
+          const detalleId = det.id || det.ordenIngresoDetalleId || (idx + 1);
+          const condicionRaw = String(det.condicion || det.condicionAlmacenamiento || det.zona || 'seco').toLowerCase();
+
+          mapeadas.push({
+            uidLinea: `${nroOc}_${skuProd}_${detalleId}_${idx}`,
+            id: o.id || o.ordenIngresoId || 1,
+            ordenIngresoId: o.id || o.ordenIngresoId || 1,
+            ordenIngresoDetalleId: detalleId,
+            ordenCompra: nroOc,
+            guia: nroGuia,
+            etiquetaItem: totalItems > 1 ? `[Ítem ${idx + 1}/${totalItems}] ` : '',
+            sku: skuProd,
+            producto: det.producto || det.productoNombre || det.descripcion || det.nombre || 'Producto BD',
+            cantidad: Number(det.cantidadAceptada ?? det.cantidad ?? det.cantidadSolicitada ?? 0),
+            costoUnitario: Number(det.costoUnitario ?? det.precioUnitario ?? det.precio ?? 0),
+            lote: det.codigoLote || det.lote || `L-${new Date().getFullYear()}`,
+            vencimiento: (det.fechaVencimiento || det.vencimiento || '2027-06-30').toString().split('T')[0],
+            zona: condicionRaw.includes('frio') || condicionRaw.includes('refrig') ? 'frio' : 'seco',
           });
+        });
+      });
 
-          this.todasLasOrdenesBD = mapeadas;
-          this.clasificarOrdenesPendientesYCompletadas();
-        } else {
-          this.todasLasOrdenesBD = [];
-          this.clasificarOrdenesPendientesYCompletadas();
-        }
-      },
-      error: (err) => {
-        console.error('Error al cargar órdenes de ingreso pendientes:', err);
-      }
-    });
+      this.todasLasOrdenesBD = mapeadas;
+      this.clasificarOrdenesPendientesYCompletadas();
+    } else {
+      this.todasLasOrdenesBD = [];
+      this.clasificarOrdenesPendientesYCompletadas();
+    }
   }
 
   seleccionarOrdenCompraPrevia(event: Event): void {
@@ -946,102 +1079,107 @@ private clasificarOrdenesPendientesYCompletadas(): void {
   }
 
   cargarKardex(): void {
-    this.cargandoKardex = true;
-    this.inventarioService.listarKardex().subscribe({
-      next: (datos: any[]) => {
-        this.inventarioKardex = (datos || []).map((m: any) => {
-          const entrada = Number(m.entrada ?? m.cantidadEntrada ?? 0);
-          const salida = Number(m.salida ?? m.cantidadSalida ?? 0);
-          const tipoRaw = String(m.tipo ?? m.tipoMovimiento ?? m.tipoMovimientoCodigo ?? '').toUpperCase();
+    this.recargarKardex$.next(this.almacenActivoFiltroId);
+  }
 
-          const esEntrada =
-            entrada > 0 ||
-            tipoRaw === 'INGRESO' ||
-            tipoRaw === 'ENTRADA' ||
-            tipoRaw.includes('INGRESO') ||
-            tipoRaw.includes('COMPRA');
+  private procesarDatosKardex(datos: any[]): void {
+    this.inventarioKardex = (datos || []).map((m: any) => {
+      const entrada = Number(m.entrada ?? m.cantidadEntrada ?? 0);
+      const salida = Number(m.salida ?? m.cantidadSalida ?? 0);
+      const tipoRaw = String(m.tipo ?? m.tipoMovimiento ?? m.tipoMovimientoCodigo ?? '').toUpperCase();
 
-          const cantMov = Math.abs(
-            Number(m.cantidadMovimiento ?? (esEntrada ? entrada : salida) ?? 0)
-          );
-          const costoUnit = Number(m.costoUnitario ?? m.precio ?? 0);
+      const esEntrada =
+        entrada > 0 ||
+        tipoRaw === 'INGRESO' ||
+        tipoRaw === 'ENTRADA' ||
+        tipoRaw.includes('INGRESO') ||
+        tipoRaw.includes('COMPRA');
 
-          const saldoFinCant = Math.max(0, Number(
-            m.saldoFinalCant ?? m.saldoFinalCantidad ?? m.saldoFisico ?? m.cantidadSaldo ?? 0
-          ));
-          const saldoFinVal = Math.max(0, Number(
-            m.saldoFinalSoles ?? m.saldoFinalValorizado ?? m.valorSaldo ?? +(saldoFinCant * costoUnit).toFixed(2)
-          ));
-          const costoTotal = Number(
-            m.costoTotalMovimiento ?? m.valorMovimiento ?? m.costoTotal ?? +(cantMov * costoUnit).toFixed(2)
-          );
+      const cantMov = Math.abs(
+        Number(m.cantidadMovimiento ?? (esEntrada ? entrada : salida) ?? 0),
+      );
+      const costoUnit = Number(m.costoUnitario ?? m.precio ?? 0);
 
-          const saldoIniCant = Number(
-            m.saldoInicialCant ??
-              m.saldoInicialCantidad ??
-              (esEntrada ? Math.max(0, saldoFinCant - cantMov) : saldoFinCant + cantMov)
-          );
-          const saldoIniVal = Number(
-            m.saldoInicialSoles ??
-              m.saldoInicialValorizado ??
-              (esEntrada
-                ? Math.max(0, +(saldoFinVal - costoTotal).toFixed(2))
-                : +(saldoFinVal + costoTotal).toFixed(2))
-          );
+      const saldoFinCant = Math.max(
+        0,
+        Number(m.saldoFinalCant ?? m.saldoFinalCantidad ?? m.saldoFisico ?? m.cantidadSaldo ?? 0),
+      );
+      const saldoFinVal = Math.max(
+        0,
+        Number(
+          m.saldoFinalSoles ??
+            m.saldoFinalValorizado ??
+            m.valorSaldo ??
+            +(saldoFinCant * costoUnit).toFixed(2),
+        ),
+      );
+      const costoTotal = Number(
+        m.costoTotalMovimiento ??
+          m.valorMovimiento ??
+          m.costoTotal ??
+          +(cantMov * costoUnit).toFixed(2),
+      );
 
-          const fechaRaw = m.fecha ?? m.fechaMovimiento ?? '';
-          const fechaLimpia = String(fechaRaw).includes('T')
-            ? String(fechaRaw).split('T')[0]
-            : String(fechaRaw);
+      const saldoIniCant = Number(
+        m.saldoInicialCant ??
+          m.saldoInicialCantidad ??
+          (esEntrada ? Math.max(0, saldoFinCant - cantMov) : saldoFinCant + cantMov),
+      );
+      const saldoIniVal = Number(
+        m.saldoInicialSoles ??
+          m.saldoInicialValorizado ??
+          (esEntrada
+            ? Math.max(0, +(saldoFinVal - costoTotal).toFixed(2))
+            : +(saldoFinVal + costoTotal).toFixed(2)),
+      );
 
-          const vencRaw = m.fechaVencimiento ?? m.vencimiento ?? '';
-          const vencLimpio = String(vencRaw).includes('T')
-            ? String(vencRaw).split('T')[0]
-            : String(vencRaw);
+      const fechaRaw = m.fecha ?? m.fechaMovimiento ?? '';
+      const fechaLimpia = String(fechaRaw).includes('T')
+        ? String(fechaRaw).split('T')[0]
+        : String(fechaRaw);
 
-          return {
-            id: m.id ?? m.kardexValorizadoId ?? 0,
-            fecha: fechaLimpia,
-            docRef: m.docRef || m.documento || m.documentoReferencia || '',
-            sku: m.sku || '',
-            descripcion: m.descripcion || m.producto || m.observacion || '',
-            tipo: (esEntrada ? 'INGRESO' : 'SALIDA') as any,
-            tipoMovimiento: esEntrada ? 'ENTRADA' : 'SALIDA',
-            tipoMovimientoFormal: m.tipoOperacionSunat
-              ? `${m.tipoOperacionSunat} - ${esEntrada ? 'COMPRA / INGRESO' : 'SALIDA / MERMA'}`
-              : (esEntrada ? 'INGRESO' : 'SALIDA'),
-            saldoInicialCant: saldoIniCant,
-            saldoInicialSoles: saldoIniVal,
-            saldoInicialCantidad: saldoIniCant,
-            saldoInicialValorizado: saldoIniVal,
-            cantidadMovimiento: cantMov,
-            costoUnitario: costoUnit,
-            precio: costoUnit,
-            costoTotalMovimiento: costoTotal,
-            saldoFinalCant: saldoFinCant,
-            saldoFinalSoles: saldoFinVal,
-            saldoFinalCantidad: saldoFinCant,
-            saldoFinalValorizado: saldoFinVal,
-            stockActual: saldoFinCant,
-            costoPromedioResultante: costoUnit,
-            lote: m.lote || '',
-            vencimiento: vencLimpio,
-            zona: m.zona || m.almacen || ''
-          } as any;
-        });
+      const vencRaw = m.fechaVencimiento ?? m.vencimiento ?? '';
+      const vencLimpio = String(vencRaw).includes('T')
+        ? String(vencRaw).split('T')[0]
+        : String(vencRaw);
 
-        this.clasificarOrdenesPendientesYCompletadas();
-        this.prepararAuditoria();
-        this.cargandoKardex = false;
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Error al cargar Kardex:', err);
-        this.inventarioKardex = [];
-        this.cargandoKardex = false;
-        this.cdr.detectChanges();
-      }
+      return {
+        id: m.id ?? m.kardexValorizadoId ?? 0,
+        fecha: fechaLimpia,
+        docRef: m.docRef || m.documento || m.documentoReferencia || '',
+        sku: m.sku || '',
+        descripcion: m.descripcion || m.producto || m.observacion || '',
+        tipo: (esEntrada ? 'INGRESO' : 'SALIDA') as any,
+        tipoMovimiento: esEntrada ? 'ENTRADA' : 'SALIDA',
+        tipoMovimientoFormal: m.tipoOperacionSunat
+          ? `${m.tipoOperacionSunat} - ${esEntrada ? 'COMPRA / INGRESO' : 'SALIDA / MERMA'}`
+          : esEntrada
+            ? 'INGRESO'
+            : 'SALIDA',
+        saldoInicialCant: saldoIniCant,
+        saldoInicialSoles: saldoIniVal,
+        saldoInicialCantidad: saldoIniCant,
+        saldoInicialValorizado: saldoIniVal,
+        cantidadMovimiento: cantMov,
+        costoUnitario: costoUnit,
+        precio: costoUnit,
+        costoTotalMovimiento: costoTotal,
+        saldoFinalCant: saldoFinCant,
+        saldoFinalSoles: saldoFinVal,
+        saldoFinalCantidad: saldoFinCant,
+        saldoFinalValorizado: saldoFinVal,
+        stockActual: saldoFinCant,
+        costoPromedioResultante: costoUnit,
+        lote: m.lote || '',
+        vencimiento: vencLimpio,
+        zona: m.zona || m.almacen || '',
+      } as any;
     });
+
+    this.clasificarOrdenesPendientesYCompletadas();
+    this.prepararAuditoria();
+    this.cargandoKardex = false;
+    this.cdr.detectChanges();
   }
 
   // Botón 1: Ver el detalle completo de trazabilidad del movimiento
@@ -2058,17 +2196,7 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
 
   cargarActivosFijos(): void {
     this.inicializarRecepcionesActivosFijos();
-    this.activoFijoService.listar().subscribe({
-      next: (datos) => {
-        this.listaActivosFijos = datos || [];
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Error al cargar activos fijos desde Azure:', err);
-        this.listaActivosFijos = [];
-        this.cdr.detectChanges();
-      }
-    });
+    this.recargarActivos$.next();
   }
 
   eliminarActivoFijoErroneo(af: any): void {

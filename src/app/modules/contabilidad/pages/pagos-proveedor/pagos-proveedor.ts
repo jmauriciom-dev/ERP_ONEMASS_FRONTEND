@@ -2,12 +2,15 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   inject,
   OnInit,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, skip } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 import {
   AplicacionPagoRespuestaDto,
@@ -35,7 +38,9 @@ export class PagosProveedor implements OnInit {
   private readonly pagosService = inject(PagosProveedorService);
   private readonly programacionesService = inject(ProgramacionesPagoService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly claseBadge = obtenerClaseBadgeEstado;
 
@@ -57,6 +62,19 @@ export class PagosProveedor implements OnInit {
       this.pagoIdInput = Number(idParam);
       this.cargarPago(this.pagoIdInput);
     }
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.pagoIdInput && this.pagoIdInput > 0) {
+          this.pago = null;
+          this.programacion = null;
+          this.asientoAsociado = null;
+          this.resultadoAplicacion = null;
+          this.cargarPago(this.pagoIdInput);
+        }
+      });
   }
 
   consultar(): void {

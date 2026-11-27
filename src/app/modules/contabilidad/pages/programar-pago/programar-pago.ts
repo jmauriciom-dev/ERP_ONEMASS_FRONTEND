@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   inject,
   OnInit,
 } from '@angular/core';
@@ -48,6 +49,7 @@ export class ProgramarPago implements OnInit {
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly branchService = inject(ContextoSucursalFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   cuenta: CuentaPorPagarDetalleDto | null = null;
   cuota: CuotaCuentaPorPagarDto | null = null;
@@ -66,6 +68,11 @@ export class ProgramarPago implements OnInit {
   });
 
   ngOnInit(): void {
+    this.branchService.registrarProtectorCambios?.(
+      () => this.form.dirty && !this.guardando,
+      this.destroyRef,
+    );
+
     const cuentaId = Number(
       this.route.snapshot.paramMap.get('cuentaPorPagarId'),
     );

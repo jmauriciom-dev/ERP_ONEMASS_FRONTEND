@@ -57,8 +57,8 @@
             [(ngModel)]="sucursalId"
             name="feSucursal"
           >
-            <option [ngValue]="null">Todas</option>
-            <option *ngFor="let s of sucursales" [ngValue]="s.id">
+            <option *ngIf="puedeVerConsolidado" [ngValue]="null">Todas</option>
+            <option *ngFor="let s of sucursalesDisponibles" [ngValue]="s.id">
               {{ s.codigo }} — {{ s.nombre }}
             </option>
           </select>
