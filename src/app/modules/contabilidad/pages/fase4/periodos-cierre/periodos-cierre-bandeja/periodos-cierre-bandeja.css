@@ -3,7 +3,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .periodos-shell {
@@ -12,7 +12,14 @@
   min-width: 0;
 }
 
-.periodos-shell .card {
+.periodos-shell nav[aria-label='Ruta de navegación'] {
+  position: static;
+  top: auto;
+  z-index: auto;
+}
+
+.periodos-shell .card,
+.periodos-shell .card-body {
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -23,4 +30,9 @@
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+.periodos-shell :focus-visible {
+  outline: 2px solid var(--color-identidad02);
+  outline-offset: 2px;
 }

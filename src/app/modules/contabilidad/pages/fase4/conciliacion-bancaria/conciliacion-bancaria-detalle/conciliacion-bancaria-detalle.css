@@ -1,4 +1,32 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
 .conciliacion-detalle-shell {
   width: 100%;
   max-width: 100%;
+  min-width: 0;
+}
+
+.conciliacion-detalle-shell .card,
+.conciliacion-detalle-shell .card-body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.conciliacion-detalle-shell .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.conciliacion-detalle-shell :focus-visible {
+  outline: 2px solid var(--color-identidad02);
+  outline-offset: 2px;
 }

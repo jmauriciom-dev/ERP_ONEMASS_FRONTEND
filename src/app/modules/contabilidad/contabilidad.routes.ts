@@ -3,6 +3,7 @@ import {
   MATRIZ_ACCESO_FASE4A,
   MATRIZ_ACCESO_FASE4B,
   MATRIZ_ACCESO_FASE4C,
+  MATRIZ_ACCESO_FASE4D,
 } from '../../core/config/acceso.config';
 import { roleGuard } from '../../core/guards/role.guard';
 
@@ -547,6 +548,42 @@ export const CONTABILIDAD_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/fase3/operaciones-contables-fase3/operaciones-contables-fase3').then(
         m => m.OperacionesContablesFase3,
+      ),
+  },
+  {
+    path: 'contable/estados-financieros',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE4D.ESTADOS_FINANCIEROS_LECTURA, reporte: 'situacion-financiera' },
+    loadComponent: () =>
+      import('./pages/fase4/estados-financieros/estados-financieros-page/estados-financieros-page').then(
+        m => m.EstadosFinancierosPage,
+      ),
+  },
+  {
+    path: 'contable/estado-situacion-financiera',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE4D.ESTADOS_FINANCIEROS_LECTURA, reporte: 'situacion-financiera' },
+    loadComponent: () =>
+      import('./pages/fase4/estados-financieros/estados-financieros-page/estados-financieros-page').then(
+        m => m.EstadosFinancierosPage,
+      ),
+  },
+  {
+    path: 'contable/estado-resultados',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE4D.ESTADOS_FINANCIEROS_LECTURA, reporte: 'estado-resultados' },
+    loadComponent: () =>
+      import('./pages/fase4/estados-financieros/estados-financieros-page/estados-financieros-page').then(
+        m => m.EstadosFinancierosPage,
+      ),
+  },
+  {
+    path: 'contable/flujo-efectivo',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE4D.ESTADOS_FINANCIEROS_LECTURA, reporte: 'flujo-efectivo' },
+    loadComponent: () =>
+      import('./pages/fase4/estados-financieros/estados-financieros-page/estados-financieros-page').then(
+        m => m.EstadosFinancierosPage,
       ),
   },
   {

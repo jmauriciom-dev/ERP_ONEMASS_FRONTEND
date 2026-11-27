@@ -6,6 +6,7 @@ import {
   MATRIZ_ACCESO_FASE4A,
   MATRIZ_ACCESO_FASE4B,
   MATRIZ_ACCESO_FASE4C,
+  MATRIZ_ACCESO_FASE4D,
   ROLES_LECTURA_TESORERIA,
   ROL_GENERAL_PRUEBAS,
 } from '../../../../core/config/acceso.config';
@@ -52,6 +53,7 @@ export class PanelContabilidad implements OnInit {
   readonly rolesConciliacionLectura = [...MATRIZ_ACCESO_FASE4A.CONCILIACION_LECTURA];
   readonly rolesAsientosLectura = [...MATRIZ_ACCESO_FASE4B.ASIENTOS_LECTURA];
   readonly rolesPeriodosLectura = [...MATRIZ_ACCESO_FASE4C.PERIODOS_LECTURA];
+  readonly rolesEstadosFinancieros = [...MATRIZ_ACCESO_FASE4D.ESTADOS_FINANCIEROS_LECTURA];
 
   indicadores: IndicadoresTesoreriaFase3 | null = null;
   cargandoIndicadores = false;

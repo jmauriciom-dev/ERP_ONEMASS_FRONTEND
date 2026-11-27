@@ -170,15 +170,25 @@ body {
     flex-wrap: wrap;
     gap: 10px;
     padding: 10px 16px;
+    max-width: 100%;
   }
 
   .app-header__actions {
     width: 100%;
     justify-content: flex-end;
     gap: 10px;
+    min-width: 0;
+  }
+
+  .app-header__branch {
+    max-width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
   }
 
   .app-header__branch-select {
-    max-width: 220px;
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
   }
 }

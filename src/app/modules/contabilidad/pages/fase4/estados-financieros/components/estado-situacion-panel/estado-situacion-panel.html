@@ -1,0 +1,267 @@
+<section>
+  <!-- Filtros -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-3 col-lg-2">
+          <label for="esfFechaCorte" class="form-label small fw-semibold">Fecha de corte</label>
+          <input
+            id="esfFechaCorte"
+            type="date"
+            class="form-control form-control-sm"
+            [(ngModel)]="fechaCorte"
+            name="esfFechaCorte"
+          />
+        </div>
+
+        <div class="col-6 col-md-2 col-lg-2">
+          <label for="esfEjercicio" class="form-label small fw-semibold">Ejercicio</label>
+          <input
+            id="esfEjercicio"
+            type="number"
+            min="2000"
+            max="2100"
+            class="form-control form-control-sm"
+            [(ngModel)]="ejercicio"
+            name="esfEjercicio"
+          />
+        </div>
+
+        <div class="col-12 col-md-4 col-lg-3">
+          <label for="esfSucursal" class="form-label small fw-semibold">Sucursal</label>
+          <select
+            id="esfSucursal"
+            class="form-select form-select-sm"
+            [(ngModel)]="sucursalId"
+            name="esfSucursal"
+          >
+            <option [ngValue]="null">Todas las autorizadas</option>
+            <option *ngFor="let s of sucursales" [ngValue]="s.id">
+              {{ s.codigo }} — {{ s.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label for="esfMoneda" class="form-label small fw-semibold">Moneda</label>
+          <select
+            id="esfMoneda"
+            class="form-select form-select-sm"
+            [(ngModel)]="monedaCodigo"
+            name="esfMoneda"
+          >
+            <option *ngFor="let m of monedas" [value]="m">{{ m }}</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-lg-3 d-flex flex-wrap gap-2 justify-content-lg-end">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            [disabled]="cargando"
+            (click)="consultar()"
+          >
+            <i class="bi bi-search me-1" aria-hidden="true"></i>
+            Consultar
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [disabled]="cargando"
+            (click)="limpiarFiltros()"
+          >
+            Limpiar
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-outline-success btn-sm"
+            [disabled]="cargando || exportando"
+            (click)="exportarCsv()"
+          >
+            <span *ngIf="exportando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            <i *ngIf="!exportando" class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>
+            Exportar CSV
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="mensajeError" class="alert alert-danger mb-4" role="alert" aria-live="polite">
+    <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>
+    {{ mensajeError }}
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success mb-4" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <div *ngIf="cargando" class="text-center py-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-muted small mt-2 mb-0">Consultando Estado de Situación Financiera...</p>
+  </div>
+
+  <ng-container *ngIf="reporte && !cargando">
+    <!-- Cabecera e indicador Cuadra / Descuadre -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <span class="text-muted small d-block">
+            Al {{ formatearFecha(reporte.fechaCorte) }} · Moneda: <strong>{{ monedaReporte }}</strong>
+          </span>
+          <h2 class="h5 fw-bold mb-0">Resumen de Situación Financiera</h2>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span
+            class="badge fs-6 px-3 py-2"
+            [ngClass]="reporte.cuadra ? 'bg-success text-white' : 'bg-danger text-white'"
+          >
+            <i
+              class="bi me-1"
+              [ngClass]="reporte.cuadra ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'"
+              aria-hidden="true"
+            ></i>
+            {{ reporte.cuadra ? 'Cuadra' : 'Descuadre' }}
+          </span>
+
+          <span class="badge bg-light text-dark border">
+            Diferencia: {{ reporte.diferencia | formatoMoneda: monedaReporte }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tarjetas de totales -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Activo corriente</span>
+            <strong class="fs-6">{{ reporte.activoCorriente.subtotal | formatoMoneda: monedaReporte }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Activo no corriente</span>
+            <strong class="fs-6">{{ reporte.activoNoCorriente.subtotal | formatoMoneda: monedaReporte }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-primary border-opacity-50 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Total activo</span>
+            <strong class="fs-5 text-primary">{{ reporte.totalActivo | formatoMoneda: monedaReporte }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Total pasivo</span>
+            <strong class="fs-6">{{ reporte.totalPasivo | formatoMoneda: monedaReporte }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Patrimonio (incl. resultado)</span>
+            <strong class="fs-6">{{ reporte.totalPatrimonio | formatoMoneda: monedaReporte }}</strong>
+            <span class="small text-muted d-block">
+              Resultado ejercicio: {{ reporte.resultadoEjercicio | formatoMoneda: monedaReporte }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="card border-success border-opacity-50 shadow-sm h-100">
+          <div class="card-body">
+            <span class="text-muted small d-block">Total pasivo y patrimonio</span>
+            <strong class="fs-5 text-success">{{ reporte.totalPasivoYPatrimonio | formatoMoneda: monedaReporte }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra expandir/contraer secciones -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h3 class="h6 fw-bold mb-0">Detalle por sección contable (PCGE)</h3>
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-outline-secondary" (click)="expandirTodas(true)">
+          Expandir todas
+        </button>
+        <button type="button" class="btn btn-outline-secondary" (click)="expandirTodas(false)">
+          Contraer todas
+        </button>
+      </div>
+    </div>
+
+    <div
+      *ngIf="totalLineasReporte === 0"
+      class="alert alert-light border text-muted small mb-4"
+      role="status"
+    >
+      No existen movimientos contabilizados para los filtros consultados en esta fecha de corte.
+    </div>
+
+    <!-- Secciones contables expandibles -->
+    <div class="d-flex flex-column gap-3">
+      <div class="card border-0 shadow-sm" *ngFor="let sec of seccionesPrincipales">
+        <button
+          type="button"
+          class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-0 text-start w-100"
+          [attr.aria-expanded]="estaExpandida(sec.codigo)"
+          (click)="toggleSeccion(sec.codigo)"
+        >
+          <div class="d-flex align-items-center gap-2">
+            <i
+              class="bi"
+              [ngClass]="estaExpandida(sec.codigo) ? 'bi-chevron-down' : 'bi-chevron-right'"
+              aria-hidden="true"
+            ></i>
+            <span class="fw-bold">{{ sec.nombre }}</span>
+            <span class="badge bg-light text-dark border">{{ sec.lineas.length }} cuentas</span>
+          </div>
+          <strong class="text-nowrap">{{ sec.subtotal | formatoMoneda: monedaReporte }}</strong>
+        </button>
+
+        <div class="card-body p-0 border-top" *ngIf="estaExpandida(sec.codigo)">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Código</th>
+                  <th>Cuenta contable</th>
+                  <th>Subgrupo</th>
+                  <th class="text-end">Importe</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let lin of sec.lineas">
+                  <td class="fw-semibold text-nowrap">{{ lin.codigo }}</td>
+                  <td>{{ lin.nombre }}</td>
+                  <td class="small text-muted">{{ lin.subgrupo }}</td>
+                  <td class="text-end fw-semibold text-nowrap">
+                    {{ lin.importe | formatoMoneda: monedaReporte }}
+                  </td>
+                </tr>
+                <tr *ngIf="sec.lineas.length === 0">
+                  <td colspan="4" class="text-center text-muted py-3 small">
+                    Sin cuentas con saldo en esta sección.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</section>

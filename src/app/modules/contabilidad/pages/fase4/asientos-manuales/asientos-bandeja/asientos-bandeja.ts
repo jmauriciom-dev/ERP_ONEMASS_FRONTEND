@@ -7,7 +7,7 @@ import {
   inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { MATRIZ_ACCESO_FASE4B } from '../../../../../../core/config/acceso.config';
 import { SucursalCatalogo } from '../../../../../../core/models/compras/catalogos';
@@ -56,6 +56,7 @@ import { AsientoReversionDialog } from '../components/asiento-reversion-dialog/a
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     TieneRolDirective,
     FormatoMonedaPipe,
     AsientoManualForm,

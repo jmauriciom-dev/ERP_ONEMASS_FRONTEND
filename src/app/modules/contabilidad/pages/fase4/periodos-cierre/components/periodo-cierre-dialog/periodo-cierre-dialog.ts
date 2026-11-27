@@ -1,11 +1,15 @@
 import { CommonModule } from '@angular/common';
 import {
   Component,
+  ElementRef,
   EventEmitter,
+  HostListener,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
+  ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -25,7 +29,7 @@ import {
   imports: [CommonModule, FormsModule],
   templateUrl: './periodo-cierre-dialog.html',
 })
-export class PeriodoCierreDialog implements OnChanges {
+export class PeriodoCierreDialog implements OnChanges, OnDestroy {
   @Input() periodo: PeriodoContableDto | null = null;
   @Input() prevalidacion: PrevalidacionCierrePeriodoDto | null = null;
   @Input() procesando = false;
@@ -36,11 +40,14 @@ export class PeriodoCierreDialog implements OnChanges {
   @Output() recargar = new EventEmitter<void>();
   @Output() cerrar = new EventEmitter<void>();
 
+  @ViewChild('dialogCard') dialogCard?: ElementRef<HTMLElement>;
+
   fechaCierre = '';
   confirmacionExplicita = false;
   errorLocal: string | null = null;
 
   private ultimaKeyCargada: string | null = null;
+  private elementoPrevio: HTMLElement | null = null;
 
   get nombrePeriodo(): string {
     if (!this.periodo) return '';
@@ -58,6 +65,11 @@ export class PeriodoCierreDialog implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['periodo']) {
       if (this.periodo) {
+        if (!changes['periodo'].previousValue && typeof document !== 'undefined') {
+          this.elementoPrevio =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setTimeout(() => this.dialogCard?.nativeElement.focus());
+        }
         const key = `${this.periodo.periodoContableId}|${this.periodo.rowVersion}`;
         // Evita sobrescribir la fecha seleccionada si ocurrió un 409 Conflict sin recargar.
         if (!this.requiereRecarga && this.ultimaKeyCargada !== key) {
@@ -70,7 +82,19 @@ export class PeriodoCierreDialog implements OnChanges {
         this.ultimaKeyCargada = null;
         this.confirmacionExplicita = false;
         this.errorLocal = null;
+        this.restaurarFocoPrevio();
       }
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.restaurarFocoPrevio();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.periodo && !this.procesando) {
+      this.cerrar.emit();
     }
   }
 
@@ -105,5 +129,13 @@ export class PeriodoCierreDialog implements OnChanges {
       rowVersion: this.periodo.rowVersion,
       fechaCierre: this.fechaCierre.trim() || null,
     });
+  }
+
+  private restaurarFocoPrevio(): void {
+    if (this.elementoPrevio && typeof this.elementoPrevio.focus === 'function') {
+      const target = this.elementoPrevio;
+      this.elementoPrevio = null;
+      setTimeout(() => target.focus());
+    }
   }
 }
