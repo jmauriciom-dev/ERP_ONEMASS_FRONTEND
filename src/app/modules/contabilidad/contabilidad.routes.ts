@@ -4,6 +4,11 @@ import {
   MATRIZ_ACCESO_FASE4B,
   MATRIZ_ACCESO_FASE4C,
   MATRIZ_ACCESO_FASE4D,
+  MATRIZ_ACCESO_FASE5A,
+  MATRIZ_ACCESO_FASE5B,
+  MATRIZ_ACCESO_FASE5C,
+  MATRIZ_ACCESO_FASE5D,
+  MATRIZ_ACCESO_FASE5E,
 } from '../../core/config/acceso.config';
 import { roleGuard } from '../../core/guards/role.guard';
 
@@ -584,6 +589,51 @@ export const CONTABILIDAD_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/fase4/estados-financieros/estados-financieros-page/estados-financieros-page').then(
         m => m.EstadosFinancierosPage,
+      ),
+  },
+  {
+    path: 'contable/activos-fijos',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE5A.ACTIVOS_LECTURA },
+    loadComponent: () =>
+      import('./pages/fase5/activos-fijos/activos-fijos-contables-page/activos-fijos-contables-page').then(
+        m => m.ActivosFijosContablesPage,
+      ),
+  },
+  {
+    path: 'contable/notas-credito-debito',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE5B.NOTAS_LECTURA },
+    loadComponent: () =>
+      import('./pages/fase5/notas-credito-debito/notas-credito-debito-page/notas-credito-debito-page').then(
+        m => m.NotasCreditoDebitoPage,
+      ),
+  },
+  {
+    path: 'contable/liquidacion-igv',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE5C.IGV_LECTURA },
+    loadComponent: () =>
+      import('./pages/fase5/liquidacion-igv/liquidacion-igv-page/liquidacion-igv-page').then(
+        m => m.LiquidacionIgvPage,
+      ),
+  },
+  {
+    path: 'contable/detracciones',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE5D.DETRACCIONES_LECTURA },
+    loadComponent: () =>
+      import('./pages/fase5/detracciones/detracciones-page/detracciones-page').then(
+        m => m.DetraccionesPage,
+      ),
+  },
+  {
+    path: 'contable/libros-electronicos',
+    canActivate: [roleGuard],
+    data: { roles: MATRIZ_ACCESO_FASE5E.LIBROS_ELECTRONICOS_LECTURA },
+    loadComponent: () =>
+      import('./pages/fase5/libros-electronicos/libros-electronicos-page/libros-electronicos-page').then(
+        m => m.LibrosElectronicosPage,
       ),
   },
   {

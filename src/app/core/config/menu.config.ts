@@ -631,6 +631,36 @@ export const MENU: AppMenu[] = [
           roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
         },
         {
+          nombre: 'Activos fijos contables',
+          ruta: '/contabilidad/contable/activos-fijos',
+          proceso: 'PA.03.F5A',
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Notas de crédito y débito',
+          ruta: '/contabilidad/contable/notas-credito-debito',
+          proceso: 'PA.03.F5B',
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Liquidación mensual de IGV',
+          ruta: '/contabilidad/contable/liquidacion-igv',
+          proceso: 'PA.03.F5C',
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Detracciones SPOT',
+          ruta: '/contabilidad/contable/detracciones',
+          proceso: 'PA.03.F5D',
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'],
+        },
+        {
+          nombre: 'Libros electrónicos PLE/SIRE',
+          ruta: '/contabilidad/contable/libros-electronicos',
+          proceso: 'PA.03.F5E',
+          roles: ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
+        },
+        {
           nombre: 'Libro Diario',
           ruta: '/contabilidad/contable/libro-diario',
           proceso: 'PA.03.F2',

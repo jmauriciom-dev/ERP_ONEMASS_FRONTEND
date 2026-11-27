@@ -119,6 +119,10 @@
   display: flex;
 }
 
+.grupo.cerrado-escape:hover .desplegable {
+  display: none;
+}
+
 .desplegable a {
   display: block;
   width: 100%;

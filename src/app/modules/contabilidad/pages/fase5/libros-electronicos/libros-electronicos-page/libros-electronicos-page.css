@@ -1,0 +1,44 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.libros-elec-shell {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.libros-elec-shell nav[aria-label='Ruta de navegación'] {
+  position: static;
+  top: auto;
+  z-index: auto;
+}
+
+.libros-elec-shell .card,
+.libros-elec-shell .card-body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.libros-elec-shell .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.libros-elec-shell :focus-visible {
+  outline: 2px solid var(--color-identidad02);
+  outline-offset: 2px;
+}
+
+.sha-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  word-break: break-all;
+}

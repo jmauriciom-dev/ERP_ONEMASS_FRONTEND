@@ -1,0 +1,341 @@
+<section class="libros-elec-shell w-100">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+    <div>
+      <nav aria-label="Ruta de navegación" class="text-muted small mb-1">
+        <a routerLink="/contabilidad" class="text-decoration-none">Contabilidad y Finanzas</a>
+        <span aria-hidden="true"> / Contabilidad / Libros electrónicos PLE y SIRE</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 fw-bold mb-0">Libros Electrónicos PLE y Soporte SIRE</h1>
+        <span *ngIf="!puedeGenerar" class="badge bg-secondary text-white">Solo lectura</span>
+      </div>
+      <p class="text-muted mb-0 mt-1">
+        Prevalidación SUNAT (Anexo 2 / SIRE), conciliación cruzada, generación versionada con SHA-256 y descarga TXT oficial sin credenciales SOL.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary btn-sm" routerLink="/contabilidad">Volver al panel</a>
+      <button type="button" class="btn btn-outline-primary btn-sm" (click)="cargarInicial()">Actualizar</button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert" aria-live="polite">
+    <span>{{ mensajeError }}</span>
+    <button *ngIf="requiereRecarga" type="button" class="btn btn-sm btn-outline-danger fw-semibold" (click)="recargarTrasConcurrencia()">
+      Recargar datos
+    </button>
+  </div>
+  <div *ngIf="mensajeExito" class="alert alert-success mb-3" role="status" aria-live="polite">{{ mensajeExito }}</div>
+
+  <ul class="nav nav-pills flex-wrap gap-2 mb-4" role="tablist">
+    <li class="nav-item"><button type="button" class="nav-link" [class.active]="tabActivo === 'generaciones'" (click)="tabActivo = 'generaciones'">Prevalidación, generación e historial</button></li>
+    <li class="nav-item"><button type="button" class="nav-link" [class.active]="tabActivo === 'conciliacion'" (click)="tabActivo = 'conciliacion'; consultarConciliacion()">Conciliación cruzada</button></li>
+    <li class="nav-item"><button type="button" class="nav-link" [class.active]="tabActivo === 'configuracion'" (click)="tabActivo = 'configuracion'">Configuración PLE/SIRE</button></li>
+  </ul>
+
+  <!-- TAB 1: GENERACIONES -->
+  <section *ngIf="tabActivo === 'generaciones'">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-6 col-md-2">
+            <label for="libAnio" class="form-label small fw-semibold">Ejercicio</label>
+            <input id="libAnio" type="number" class="form-control form-control-sm" [(ngModel)]="anio" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="libMes" class="form-label small fw-semibold">Período (mes)</label>
+            <input id="libMes" type="number" min="1" max="12" class="form-control form-control-sm" [(ngModel)]="mes" />
+          </div>
+          <div class="col-12 col-md-5">
+            <label for="libCodigo" class="form-label small fw-semibold">Libro oficial ({{ libroActualCatalogo.sistema }})</label>
+            <select id="libCodigo" class="form-select form-select-sm" [(ngModel)]="codigoLibroSeleccionado" (ngModelChange)="consultarHistorial()">
+              <option *ngFor="let lib of catalogoLibros" [value]="lib.codigo">
+                {{ lib.codigo }} — {{ lib.nombre }} ({{ lib.sistema }})
+              </option>
+            </select>
+          </div>
+          <div class="col-12 col-md-3 d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="procesandoAccion" (click)="prevalidarLibro()">Prevalidar</button>
+            <button *appTieneRol="rolesGeneracion; requiereEscritura: true" type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="generarLibro(false)">Generar</button>
+            <button *appTieneRol="rolesGeneracion; requiereEscritura: true" type="button" class="btn btn-outline-secondary btn-sm" [disabled]="procesandoAccion" (click)="generarLibro(true)">Regenerar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prevalidación -->
+    <div *ngIf="prevalidacion as pre" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h6 fw-bold mb-0">Prevalidación {{ pre.codigoLibro }} ({{ pre.mes }}/{{ pre.anio }})</h2>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="badge" [ngClass]="pre.puedeGenerar ? 'bg-success text-white' : 'bg-danger text-white'">
+            Generación: {{ pre.puedeGenerar ? 'Habilitada' : 'Bloqueada' }}
+          </span>
+          <span class="badge" [ngClass]="pre.puedeDeclararListo ? 'bg-primary text-white' : 'bg-warning text-dark'">
+            Listo para presentación: {{ pre.puedeDeclararListo ? 'Sí' : 'Bloqueado' }}
+          </span>
+        </div>
+      </div>
+      <div class="card-body small">
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md-3">Errores bloqueantes: <strong class="text-danger">{{ pre.errores.length }}</strong></div>
+          <div class="col-6 col-md-3">Advertencias: <strong class="text-warning">{{ pre.listadoAdvertencias.length }}</strong></div>
+          <div class="col-6 col-md-3">Registros estimados: <strong>{{ pre.totalRegistrosEstimado }}</strong></div>
+          <div class="col-6 col-md-3">Dif. conciliación: <strong>{{ pre.diferenciaConciliacion | formatoMoneda: 'PEN' }}</strong></div>
+        </div>
+        <div *ngIf="pre.errores.length > 0 || pre.listadoAdvertencias.length > 0" class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Severidad</th>
+                <th>Fila</th>
+                <th>Campo</th>
+                <th>Valor</th>
+                <th>Regla incumplida</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let ob of [...pre.errores, ...pre.listadoAdvertencias]">
+                <td>
+                  <span class="badge" [ngClass]="ob.severidad === 'ERROR_BLOQUEANTE' ? 'bg-danger text-white' : 'bg-warning text-dark'">
+                    {{ ob.severidad }}
+                  </span>
+                </td>
+                <td>{{ ob.fila ?? '—' }}</td>
+                <td><code>{{ ob.campo || '—' }}</code></td>
+                <td>{{ ob.valor || '—' }}</td>
+                <td>{{ ob.reglaIncumplida }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="ultimoHashDescargado as uh" class="alert py-2 small mb-3" [ngClass]="uh.coincide ? 'alert-success' : 'alert-warning'" aria-live="polite">
+      <strong>Verificación SHA-256 descarga ({{ uh.archivo }}):</strong>
+      <div class="sha-chip">Esperado: {{ uh.esperadoSha256 }}</div>
+      <div class="sha-chip" *ngIf="uh.headerSha256">Header X-Content-SHA256: {{ uh.headerSha256 }}</div>
+    </div>
+
+    <!-- Historial versionado -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Historial de generaciones ({{ generaciones.length }})</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Versión</th>
+                <th>Sistema / Libro</th>
+                <th>Estructura</th>
+                <th>Estado</th>
+                <th class="text-end">Registros</th>
+                <th>Fecha / Usuario</th>
+                <th>Hash SHA-256</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let g of generaciones">
+                <td class="fw-semibold">{{ g.numeroVersion }}</td>
+                <td class="small">{{ g.sistema }} · {{ g.codigoLibro }}</td>
+                <td class="small">{{ g.versionEstructura }}</td>
+                <td>
+                  <span class="badge" [ngClass]="badgeEstado(g.estado, g.tieneEvidenciaOficialSunat).claseBadge">
+                    <i class="bi me-1" [ngClass]="badgeEstado(g.estado, g.tieneEvidenciaOficialSunat).icono" aria-hidden="true"></i>
+                    {{ badgeEstado(g.estado, g.tieneEvidenciaOficialSunat).etiqueta }}
+                  </span>
+                </td>
+                <td class="text-end">{{ g.cantidadRegistros }}</td>
+                <td class="small">{{ formatearFecha(g.fechaGeneracion) }} · {{ g.usuarioGeneracion || '—' }}</td>
+                <td class="sha-chip" style="max-width: 180px">{{ g.hashSha256 }}</td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-outline-secondary btn-sm me-1" (click)="verDetalle(g.generacionLibroElectronicoId)">Detalle</button>
+                  <button type="button" class="btn btn-outline-success btn-sm" (click)="descargarTxt(g)">Descargar TXT</button>
+                </td>
+              </tr>
+              <tr *ngIf="generaciones.length === 0">
+                <td colspan="8" class="text-center text-muted py-4">No existen generaciones para el libro y período seleccionados.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detalle de generación y transición de estado -->
+    <div *ngIf="generacionSeleccionada as gen" class="card border-primary shadow-sm">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <span class="small text-muted d-block">Detalle generación {{ gen.numeroVersion }}</span>
+          <h2 class="h6 fw-bold mb-0">{{ gen.nombreArchivo }}</h2>
+        </div>
+        <div *ngIf="puedeConfigurar && gen.estado !== 'ACEPTADO_POR_SUNAT'" class="d-flex flex-wrap gap-2 align-items-center">
+          <label for="transEstadoLib" class="visually-hidden">Nuevo estado</label>
+          <select id="transEstadoLib" class="form-select form-select-sm w-auto" [(ngModel)]="estadoDestinoTransicion">
+            <option *ngFor="let t of transicionesDisponibles" [value]="t.codigo">{{ t.etiqueta }}</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="cambiarEstado(gen)">
+            Cambiar estado
+          </button>
+        </div>
+      </div>
+      <div class="card-body small">
+        <div class="mb-2">SHA-256: <span class="sha-chip">{{ gen.hashSha256 }}</span></div>
+        <div class="table-responsive" *ngIf="observacionesDetalle.length > 0">
+          <table class="table table-sm mb-0">
+            <thead class="table-light">
+              <tr><th>Severidad</th><th>Fila</th><th>Campo</th><th>Valor</th><th>Regla incumplida</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let o of observacionesDetalle">
+                <td>{{ o.severidad }}</td><td>{{ o.fila ?? '—' }}</td><td>{{ o.campo || '—' }}</td><td>{{ o.valor || '—' }}</td><td>{{ o.reglaIncumplida }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: CONCILIACIÓN -->
+  <section *ngIf="tabActivo === 'conciliacion'">
+    <div *ngIf="conciliacion as conc" class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-bold mb-0">Conciliación cruzada {{ conc.mes }}/{{ conc.anio }}</h2>
+        <span class="badge" [ngClass]="conc.conciliadoGeneral ? 'bg-success text-white' : 'bg-danger text-white'">
+          {{ conc.conciliadoGeneral ? 'Conciliado' : 'Con diferencias' }}
+        </span>
+      </div>
+      <div class="card-body small">
+        <div class="row g-3">
+          <div class="col-12 col-md-6 col-xl-3">
+            <div class="border rounded p-2">
+              <strong class="d-block">Ventas vs CxC vs 12*</strong>
+              Ventas: {{ conc.ventasTotal | formatoMoneda: 'PEN' }}<br />
+              CxC: {{ conc.cxcTotal | formatoMoneda: 'PEN' }} · Cta 12*: {{ conc.cuenta12Saldo | formatoMoneda: 'PEN' }}<br />
+              Diferencia: <strong>{{ conc.diferenciaVentas | formatoMoneda: 'PEN' }}</strong>
+            </div>
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <div class="border rounded p-2">
+              <strong class="d-block">Compras vs CxP vs 42*</strong>
+              Compras: {{ conc.comprasTotal | formatoMoneda: 'PEN' }}<br />
+              CxP: {{ conc.cxpTotal | formatoMoneda: 'PEN' }} · Cta 42*: {{ conc.cuenta42Saldo | formatoMoneda: 'PEN' }}<br />
+              Diferencia: <strong>{{ conc.diferenciaCompras | formatoMoneda: 'PEN' }}</strong>
+            </div>
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <div class="border rounded p-2">
+              <strong class="d-block">IGV Libros vs Liquidación IGV</strong>
+              Libros: {{ conc.igvNetoLibros | formatoMoneda: 'PEN' }}<br />
+              Liquidación: {{ conc.igvLiquidacionMensual | formatoMoneda: 'PEN' }}<br />
+              Diferencia: <strong>{{ conc.diferenciaIgv | formatoMoneda: 'PEN' }}</strong>
+            </div>
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <div class="border rounded p-2">
+              <strong class="d-block">Diario/Mayor vs Balance</strong>
+              Diario: {{ conc.diarioDebe | formatoMoneda: 'PEN' }} / {{ conc.diarioHaber | formatoMoneda: 'PEN' }}<br />
+              Balance: {{ conc.mayorBalanceDebe | formatoMoneda: 'PEN' }} / {{ conc.mayorBalanceHaber | formatoMoneda: 'PEN' }}<br />
+              Diferencia: <strong>{{ conc.diferenciaDiarioMayor | formatoMoneda: 'PEN' }}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CONFIGURACIÓN PLE / SIRE (SIN CREDENCIALES SOL) -->
+  <section *ngIf="tabActivo === 'configuracion'">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <span class="small text-muted">Configuración local de libros SUNAT (sin credenciales ni envío automático SOL).</span>
+      <button *appTieneRol="rolesConfiguracion; requiereEscritura: true" type="button" class="btn btn-primary btn-sm" (click)="abrirNuevaConfiguracion()">
+        Nueva configuración
+      </button>
+    </div>
+
+    <div *ngIf="mostrarFormConfig && puedeConfigurar" class="card border-primary shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-2">
+          <div class="col-12 col-md-4">
+            <label for="cfgEmp" class="form-label small fw-semibold">Empresa</label>
+            <input id="cfgEmp" type="text" class="form-control form-control-sm" [(ngModel)]="configForm.empresaNombre" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="cfgRuc" class="form-label small fw-semibold">RUC (11 dígitos)</label>
+            <input id="cfgRuc" type="text" maxlength="11" class="form-control form-control-sm" [(ngModel)]="configForm.rucEmpresa" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="cfgSis" class="form-label small fw-semibold">Sistema</label>
+            <select id="cfgSis" class="form-select form-select-sm" [(ngModel)]="configForm.sistema">
+              <option value="PLE">PLE</option>
+              <option value="SIRE">SIRE</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="cfgLib" class="form-label small fw-semibold">Libro</label>
+            <select id="cfgLib" class="form-select form-select-sm" [(ngModel)]="configForm.codigoLibro">
+              <option *ngFor="let lib of catalogoLibros" [value]="lib.codigo">{{ lib.codigo }} — {{ lib.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="cfgVer" class="form-label small fw-semibold">Versión</label>
+            <input id="cfgVer" type="text" class="form-control form-control-sm" [(ngModel)]="configForm.versionEstructura" />
+          </div>
+          <div class="col-4 col-md-2">
+            <label for="cfgOpo" class="form-label small fw-semibold">Oportunidad</label>
+            <input id="cfgOpo" type="text" maxlength="2" class="form-control form-control-sm" [(ngModel)]="configForm.codigoOportunidad" />
+          </div>
+          <div class="col-4 col-md-2">
+            <label for="cfgIndOp" class="form-label small fw-semibold">Ind. Op.</label>
+            <input id="cfgIndOp" type="text" maxlength="1" class="form-control form-control-sm" [(ngModel)]="configForm.indicadorOperaciones" />
+          </div>
+          <div class="col-4 col-md-2">
+            <label for="cfgIndCont" class="form-label small fw-semibold">Ind. Cont.</label>
+            <input id="cfgIndCont" type="text" maxlength="1" class="form-control form-control-sm" [(ngModel)]="configForm.indicadorContenido" />
+          </div>
+          <div class="col-4 col-md-2">
+            <label for="cfgIndMon" class="form-label small fw-semibold">Ind. Moneda</label>
+            <input id="cfgIndMon" type="text" maxlength="1" class="form-control form-control-sm" [(ngModel)]="configForm.indicadorMoneda" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="cfgVigIni" class="form-label small fw-semibold">Vigencia inicio</label>
+            <input id="cfgVigIni" type="date" class="form-control form-control-sm" [(ngModel)]="configForm.fechaInicioVigencia" />
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="guardarConfiguracion()">Guardar configuración</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="mostrarFormConfig = false">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>RUC</th><th>Sistema</th><th>Libro</th><th>Versión</th><th>Indicadores</th><th>Estado</th><th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let c of configuraciones">
+                <td class="fw-semibold">{{ c.rucEmpresa }}</td>
+                <td>{{ c.sistema }}</td>
+                <td>{{ c.codigoLibro }}</td>
+                <td>{{ c.versionEstructura }}</td>
+                <td class="small">Opo:{{ c.codigoOportunidad }} · Op:{{ c.indicadorOperaciones }} · Cont:{{ c.indicadorContenido }} · Mon:{{ c.indicadorMoneda }}</td>
+                <td><span class="badge" [ngClass]="c.activo ? 'bg-success text-white' : 'bg-secondary text-white'">{{ c.activo ? 'Activa' : 'Inactiva' }}</span></td>
+                <td class="text-end"><button *appTieneRol="rolesConfiguracion; requiereEscritura: true" type="button" class="btn btn-outline-primary btn-sm" (click)="editarConfiguracion(c)">Editar</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</section>
