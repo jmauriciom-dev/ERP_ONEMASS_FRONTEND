@@ -1,0 +1,394 @@
+<section class="igv-shell w-100">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+    <div>
+      <nav aria-label="Ruta de navegación" class="text-muted small mb-1">
+        <a routerLink="/contabilidad" class="text-decoration-none">Contabilidad y Finanzas</a>
+        <span aria-hidden="true"> / Contabilidad / Liquidación mensual de IGV</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 fw-bold mb-0">Liquidación Mensual de IGV</h1>
+        <span *ngIf="!puedeOperar" class="badge bg-secondary text-white">Solo lectura</span>
+      </div>
+      <p class="text-muted mb-0 mt-1">
+        Prevalidación documental, simulación de débito/crédito fiscal, saldo a favor, cierre auditado y exportación CSV oficial.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary btn-sm" routerLink="/contabilidad">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+        Volver al panel
+      </a>
+      <button type="button" class="btn btn-outline-primary btn-sm" (click)="cargarTodo()">Actualizar</button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert" aria-live="polite">
+    <span><i class="bi bi-exclamation-octagon-fill me-2" aria-hidden="true"></i>{{ mensajeError }}</span>
+    <button *ngIf="requiereRecarga" type="button" class="btn btn-sm btn-outline-danger fw-semibold" (click)="recargarTrasConcurrencia()">
+      Recargar datos
+    </button>
+  </div>
+  <div *ngIf="mensajeExito" class="alert alert-success mb-3" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>{{ mensajeExito }}
+  </div>
+
+  <ul class="nav nav-pills flex-wrap gap-2 mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button type="button" class="nav-link" [class.active]="tabActivo === 'bandeja'" role="tab" (click)="tabActivo = 'bandeja'">
+        Simulación, prevalidación y bandeja mensual
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button type="button" class="nav-link" [class.active]="tabActivo === 'parametrizacion'" role="tab" (click)="tabActivo = 'parametrizacion'">
+        Parametrización tributaria IGV
+      </button>
+    </li>
+  </ul>
+
+  <section *ngIf="tabActivo === 'bandeja'">
+    <!-- Controles de período -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label for="igvAnio" class="form-label small fw-semibold">Año</label>
+            <input id="igvAnio" type="number" min="2000" max="2100" class="form-control form-control-sm" [(ngModel)]="anioConsulta" />
+          </div>
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label for="igvMes" class="form-label small fw-semibold">Mes</label>
+            <input id="igvMes" type="number" min="1" max="12" class="form-control form-control-sm" [(ngModel)]="mesConsulta" />
+          </div>
+          <div class="col-12 col-sm-6 col-lg-4">
+            <label for="igvSucursal" class="form-label small fw-semibold">Sucursal</label>
+            <select id="igvSucursal" class="form-select form-select-sm" [(ngModel)]="sucursalFiltroId">
+              <option [ngValue]="null">Todas las autorizadas</option>
+              <option *ngFor="let s of sucursalesDisponibles" [ngValue]="s.sucursalId">{{ s.codigo }} — {{ s.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-sm-6 col-lg-4">
+            <label for="igvEstadoFiltro" class="form-label small fw-semibold">Estado bandeja</label>
+            <select id="igvEstadoFiltro" class="form-select form-select-sm" [(ngModel)]="estadoFiltro" (ngModelChange)="consultarLiquidaciones()">
+              <option value="">Todos</option>
+              <option value="GENERADA">GENERADA</option>
+              <option value="CONTABILIZADA">CONTABILIZADA</option>
+              <option value="CERRADA">CERRADA</option>
+              <option value="REVERTIDA">REVERTIDA</option>
+            </select>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="procesandoAccion" (click)="ejecutarPrevalidacion()">
+            Prevalidar período
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="procesandoAccion" (click)="ejecutarSimulacion()">
+            Simular liquidación
+          </button>
+          <button
+            *appTieneRol="rolesOperacion; requiereEscritura: true"
+            type="button"
+            class="btn btn-primary btn-sm"
+            [disabled]="procesandoAccion"
+            (click)="generarLiquidacionMensual()"
+          >
+            Generar liquidación mensual
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Checklist de prevalidación -->
+    <div *ngIf="prevalidacion as pre" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h6 fw-bold mb-0">Checklist de prevalidación IGV {{ pre.mes }}/{{ pre.anio }}</h2>
+        <div class="d-flex gap-2">
+          <span class="badge" [ngClass]="pre.puedeGenerar ? 'bg-success text-white' : 'bg-danger text-white'">
+            Generación: {{ pre.puedeGenerar ? 'Habilitada' : 'Bloqueada' }}
+          </span>
+          <span class="badge" [ngClass]="pre.puedeCerrar ? 'bg-success text-white' : 'bg-warning text-dark'">
+            Cierre: {{ pre.puedeCerrar ? 'Habilitado' : 'Pendiente' }}
+          </span>
+        </div>
+      </div>
+      <div class="card-body small">
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md-3">Comprobantes sin contabilizar: <strong>{{ pre.comprobantesSinContabilizar ?? 0 }}</strong></div>
+          <div class="col-6 col-md-3">Documentos sin config.: <strong>{{ pre.documentosSinConfiguracion ?? 0 }}</strong></div>
+          <div class="col-6 col-md-3">Tipo de cambio faltante: <strong>{{ pre.tipoCambioFaltante ?? 0 }}</strong></div>
+          <div class="col-6 col-md-3">Diferencias base/IGV: <strong>{{ pre.diferenciasBaseOIgv ?? 0 }}</strong></div>
+          <div class="col-6 col-md-3">Notas sin referencia: <strong>{{ pre.notasSinReferencia ?? 0 }}</strong></div>
+          <div class="col-6 col-md-3">Período cerrado: <strong>{{ pre.periodoCerrado ? 'Sí (bloqueo)' : 'No (abierto)' }}</strong></div>
+          <div class="col-6 col-md-3">Dif. contra cuentas: <strong>{{ (pre.diferenciaContraCuentas ?? 0) | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-3">Docs observados / incluidos: <strong>{{ pre.totalObservados ?? pre.cantidadDocumentosObservados ?? 0 }} / {{ pre.totalIncluidos ?? pre.cantidadDocumentosIncluidos ?? 0 }}</strong></div>
+          <div class="col-6 col-md-4" *ngIf="pre.totalDebitoFiscalSimulado !== undefined">Débito / Crédito sim.: <strong>{{ (pre.totalDebitoFiscalSimulado ?? 0) | formatoMoneda: 'PEN' }} / {{ (pre.totalCreditoFiscalSimulado ?? 0) | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-4" *ngIf="pre.igvContableNeto !== undefined">IGV contable neto: <strong>{{ (pre.igvContableNeto ?? 0) | formatoMoneda: 'PEN' }}</strong></div>
+        </div>
+        <div *ngFor="let b of pre.bloqueos" class="alert alert-danger py-1 mb-1">{{ b }}</div>
+        <div *ngFor="let adv of pre.advertencias" class="alert alert-warning py-1 mb-1">{{ adv }}</div>
+      </div>
+    </div>
+
+    <!-- Resultado Simulación -->
+    <div *ngIf="simulacion as sim" class="card border-info shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Simulación de IGV {{ sim.mes }}/{{ sim.anio }} (sin persistir)</div>
+      <div class="card-body">
+        <div class="row g-2 small">
+          <div class="col-6 col-md-3">Débito fiscal: <strong>{{ sim.igvDebitoFiscal | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-3">Crédito fiscal: <strong>{{ sim.igvCreditoFiscal | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-3">Ajustes notas: <strong>{{ sim.ajustesNotas | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-3">Saldo favor anterior: <strong>{{ sim.saldoFavorAnterior | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-3">Crédito utilizado: <strong>{{ sim.creditoUtilizado | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-3 text-danger">IGV por pagar: <strong>{{ sim.igvPorPagar | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-3 text-success">Saldo a favor resultante: <strong>{{ sim.saldoFavorResultante | formatoMoneda: 'PEN' }}</strong></div>
+          <div class="col-6 col-md-3">Diferencia contable: <strong>{{ sim.diferenciaContable | formatoMoneda: 'PEN' }}</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bandeja histórica -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Liquidaciones mensuales de IGV ({{ liquidaciones.length }})</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Año/Mes</th>
+                <th class="text-end">Débito fiscal</th>
+                <th class="text-end">Crédito fiscal</th>
+                <th class="text-end">Ajustes notas</th>
+                <th class="text-end">Saldo fav. ant.</th>
+                <th class="text-end">Créd. util.</th>
+                <th class="text-end">IGV por pagar</th>
+                <th class="text-end">Saldo fav. res.</th>
+                <th class="text-end">Dif. contable</th>
+                <th>Estado</th>
+                <th>Asiento</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let l of liquidaciones">
+                <td class="fw-semibold text-nowrap">{{ l.mes }}/{{ l.anio }}</td>
+                <td class="text-end">{{ l.igvDebitoFiscal | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ l.igvCreditoFiscal | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ l.ajustesNotas | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ l.saldoFavorAnterior | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ l.creditoUtilizado | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end fw-semibold">{{ l.igvPorPagar | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ l.saldoFavorResultante | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ l.diferenciaContable | formatoMoneda: 'PEN' }}</td>
+                <td>
+                  <span class="badge" [ngClass]="badgeEstado(l.estado).claseBadge">
+                    <i class="bi me-1" [ngClass]="badgeEstado(l.estado).icono" aria-hidden="true"></i>
+                    {{ badgeEstado(l.estado).etiqueta }}
+                  </span>
+                </td>
+                <td>
+                  <a *ngIf="l.asientoContableId" [routerLink]="['/contabilidad/contable/asientos', l.asientoContableId]">
+                    {{ l.numeroAsiento || ('Asiento #' + l.asientoContableId) }}
+                  </a>
+                </td>
+                <td class="text-end text-nowrap">
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="verDetalleLiquidacion(l)">Docs</button>
+                    <button type="button" class="btn btn-outline-success btn-sm" (click)="descargarCsv(l)">CSV</button>
+                    <button *ngIf="puedeOperar && !l.asientoContableId && l.estado !== 'REVERTIDA'" type="button" class="btn btn-outline-primary btn-sm" [disabled]="procesandoAccion" (click)="generarAsientoIgv(l)">Asiento</button>
+                    <button *ngIf="puedeOperar && l.asientoContableId && l.estado === 'GENERADA'" type="button" class="btn btn-success btn-sm" [disabled]="procesandoAccion" (click)="contabilizarAsientoRelacionado(l)">Contabilizar</button>
+                    <button *ngIf="puedeCerrar && (l.estado === 'GENERADA' || l.estado === 'CONTABILIZADA')" type="button" class="btn btn-dark btn-sm" [disabled]="procesandoAccion" (click)="cerrarLiquidacion(l)">Cerrar</button>
+                    <button *ngIf="puedeReabrir && l.estado === 'CERRADA'" type="button" class="btn btn-warning btn-sm text-dark" [disabled]="procesandoAccion" (click)="abrirModal('reabrir', l)">Reabrir</button>
+                    <button *ngIf="puedeOperar && l.estado !== 'CERRADA' && l.estado !== 'REVERTIDA'" type="button" class="btn btn-outline-danger btn-sm" [disabled]="procesandoAccion" (click)="abrirModal('revertir', l)">Revertir</button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="liquidaciones.length === 0">
+                <td colspan="12" class="text-center text-muted py-4">Sin liquidaciones de IGV registradas para los filtros actuales.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Documentos incluidos y observados -->
+    <div *ngIf="liquidacionSeleccionada as sel" class="row g-4">
+      <div class="col-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">Documentos incluidos {{ sel.mes }}/{{ sel.anio }} ({{ docsIncluidos.length }})</div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Tipo / Serie</th>
+                    <th>Ámbito</th>
+                    <th class="text-end">Base</th>
+                    <th class="text-end">IGV</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let d of docsIncluidos">
+                    <td class="small">{{ d.tipoDocumento }} {{ d.serieNumero }}</td>
+                    <td class="small">{{ d.ambito }}</td>
+                    <td class="text-end">{{ d.baseImponible | formatoMoneda: d.monedaCodigo }}</td>
+                    <td class="text-end fw-semibold">{{ d.igv | formatoMoneda: d.monedaCodigo }}</td>
+                  </tr>
+                  <tr *ngIf="docsIncluidos.length === 0">
+                    <td colspan="4" class="text-center text-muted py-3">Sin documentos incluidos.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-xl-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">Documentos observados / excluidos ({{ docsObservados.length }})</div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Serie</th>
+                    <th>Observación</th>
+                    <th class="text-end">IGV</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let d of docsObservados">
+                    <td class="small">{{ d.serieNumero }}</td>
+                    <td class="small text-danger">{{ d.motivoObservacion || d.observacion || 'Observado' }}</td>
+                    <td class="text-end">{{ d.igv | formatoMoneda: d.monedaCodigo }}</td>
+                  </tr>
+                  <tr *ngIf="docsObservados.length === 0">
+                    <td colspan="3" class="text-center text-muted py-3">Sin documentos observados.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PARAMETRIZACIÓN IGV -->
+  <section *ngIf="tabActivo === 'parametrizacion'">
+    <div class="d-flex justify-content-end mb-3">
+      <button *appTieneRol="rolesParametrizacion; requiereEscritura: true" type="button" class="btn btn-primary btn-sm" (click)="abrirNuevaParametrizacion()">
+        Nueva parametrización IGV
+      </button>
+    </div>
+
+    <div *ngIf="mostrarFormParam && puedeParametrizar" class="card border-primary shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-6 col-md-2">
+            <label for="igvTasa" class="form-label small fw-semibold">Tasa IGV (%)</label>
+            <input id="igvTasa" type="number" step="0.01" min="0" class="form-control form-control-sm" [(ngModel)]="paramForm.tasaIgv" />
+          </div>
+          <div class="col-12 col-md-5">
+            <label for="igvCtaDeb" class="form-label small fw-semibold">Cuenta débito fiscal</label>
+            <select id="igvCtaDeb" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaDebitoFiscalId">
+              <option [ngValue]="0">Selecciona cuenta...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-5">
+            <label for="igvCtaCre" class="form-label small fw-semibold">Cuenta crédito fiscal</label>
+            <select id="igvCtaCre" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaCreditoFiscalId">
+              <option [ngValue]="0">Selecciona cuenta...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="igvCtaPag" class="form-label small fw-semibold">Cuenta IGV por pagar</label>
+            <select id="igvCtaPag" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaIgvPorPagarId">
+              <option [ngValue]="0">Selecciona cuenta...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="igvCtaFav" class="form-label small fw-semibold">Cuenta saldo a favor</label>
+            <select id="igvCtaFav" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaSaldoFavorId">
+              <option [ngValue]="0">Selecciona cuenta...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="igvVigIni" class="form-label small fw-semibold">Vigencia inicio</label>
+            <input id="igvVigIni" type="date" class="form-control form-control-sm" [(ngModel)]="paramForm.fechaInicioVigencia" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="igvVigFin" class="form-label small fw-semibold">Vigencia fin</label>
+            <input id="igvVigFin" type="date" class="form-control form-control-sm" [(ngModel)]="paramForm.fechaFinVigencia" />
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="guardarParametrizacion()">Guardar</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="mostrarFormParam = false">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Tasa</th>
+                <th>Débito fiscal</th>
+                <th>Crédito fiscal</th>
+                <th>IGV por pagar</th>
+                <th>Saldo a favor</th>
+                <th>Vigencia</th>
+                <th>Estado</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of parametrizaciones">
+                <td class="fw-semibold">{{ p.tasaIgv }}%</td>
+                <td class="small">{{ p.cuentaDebitoFiscalCodigo || ('#' + p.cuentaDebitoFiscalId) }}</td>
+                <td class="small">{{ p.cuentaCreditoFiscalCodigo || ('#' + p.cuentaCreditoFiscalId) }}</td>
+                <td class="small">{{ p.cuentaIgvPorPagarCodigo || ('#' + p.cuentaIgvPorPagarId) }}</td>
+                <td class="small">{{ p.cuentaSaldoFavorCodigo || ('#' + p.cuentaSaldoFavorId) }}</td>
+                <td class="small">{{ formatearFecha(p.fechaInicioVigencia) }}</td>
+                <td><span class="badge" [ngClass]="p.activo ? 'bg-success text-white' : 'bg-secondary text-white'">{{ p.activo ? 'Activa' : 'Inactiva' }}</span></td>
+                <td class="text-end">
+                  <button *appTieneRol="rolesParametrizacion; requiereEscritura: true" type="button" class="btn btn-outline-primary btn-sm" (click)="editarParametrizacion(p)">Editar</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL REABRIR / REVERTIR -->
+  <div *ngIf="modalModo && liquidacionSeleccionada as sel" class="modal-backdrop-fase5" role="dialog" aria-modal="true" aria-labelledby="titModIgv">
+    <div #dialogIgvCard tabindex="-1" class="card border-0 shadow modal-card-fase5">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 id="titModIgv" class="h6 fw-bold mb-0">{{ modalModo === 'reabrir' ? 'Reabrir' : 'Revertir' }} liquidación IGV {{ sel.mes }}/{{ sel.anio }}</h2>
+        <button type="button" class="btn-close" aria-label="Cerrar" [disabled]="procesandoAccion" (click)="cerrarModal()"></button>
+      </div>
+      <div class="card-body">
+        <div *ngIf="modalModo === 'revertir'" class="mb-2">
+          <label for="igvRevFecha" class="form-label small fw-semibold">Fecha reversión</label>
+          <input id="igvRevFecha" type="date" class="form-control form-control-sm" [(ngModel)]="modalFecha" />
+        </div>
+        <div class="mb-3">
+          <label for="igvModMotivo" class="form-label small fw-semibold">Motivo obligatorio (mín. 5 caracteres)</label>
+          <textarea id="igvModMotivo" rows="2" class="form-control form-control-sm" [(ngModel)]="modalMotivo"></textarea>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="procesandoAccion" (click)="cerrarModal()">Cancelar</button>
+          <button type="button" class="btn btn-danger btn-sm" [disabled]="procesandoAccion || modalMotivo.trim().length < 5" (click)="confirmarModal()">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

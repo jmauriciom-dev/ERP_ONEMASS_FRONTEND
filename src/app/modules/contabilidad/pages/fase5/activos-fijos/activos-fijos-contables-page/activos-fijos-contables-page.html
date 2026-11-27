@@ -1,0 +1,1017 @@
+<section class="activos-contables-shell w-100">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+    <div>
+      <nav aria-label="Ruta de navegación" class="text-muted small mb-1">
+        <a routerLink="/contabilidad" class="text-decoration-none">Contabilidad y Finanzas</a>
+        <span aria-hidden="true"> / Contabilidad / Activos fijos contables</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 fw-bold mb-0">Activos Fijos Contables y Depreciación</h1>
+        <span *ngIf="!puedeOperar" class="badge bg-secondary text-white">Solo lectura</span>
+      </div>
+      <p class="text-muted mb-0 mt-1">
+        Parametrización por clase PCGE, capitalización idempotente, mejoras, traslados, depreciación LINEA_RECTA y cronograma contable.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary btn-sm" routerLink="/contabilidad">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
+        Volver al panel
+      </a>
+      <button
+        type="button"
+        class="btn btn-outline-primary btn-sm"
+        [disabled]="cargando || procesandoAccion"
+        (click)="cargarTodoInicial()"
+      >
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+        Recargar
+      </button>
+    </div>
+  </header>
+
+  <div
+    *ngIf="mensajeError"
+    class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"
+    role="alert"
+    aria-live="polite"
+  >
+    <span>
+      <i class="bi bi-exclamation-octagon-fill me-2" aria-hidden="true"></i>
+      {{ mensajeError }}
+    </span>
+    <button
+      *ngIf="requiereRecarga"
+      type="button"
+      class="btn btn-sm btn-outline-danger fw-semibold"
+      (click)="recargarDatosTrasConcurrencia()"
+    >
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+      Recargar datos
+    </button>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success mb-3" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+    {{ mensajeExito }}
+  </div>
+
+  <!-- Navegación por pestañas Fase 5A -->
+  <ul class="nav nav-pills flex-wrap gap-2 mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="tabActivo === 'pendientes'"
+        role="tab"
+        [attr.aria-selected]="tabActivo === 'pendientes'"
+        (click)="seleccionarTab('pendientes')"
+      >
+        Pendientes y capitalización
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="tabActivo === 'depreciacion'"
+        role="tab"
+        [attr.aria-selected]="tabActivo === 'depreciacion'"
+        (click)="seleccionarTab('depreciacion')"
+      >
+        Depreciación y simulación
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="tabActivo === 'gestion'"
+        role="tab"
+        [attr.aria-selected]="tabActivo === 'gestion'"
+        (click)="seleccionarTab('gestion')"
+      >
+        Mejoras, transferencias y suspensión
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="tabActivo === 'cronograma'"
+        role="tab"
+        [attr.aria-selected]="tabActivo === 'cronograma'"
+        (click)="seleccionarTab('cronograma')"
+      >
+        Cronograma e historial contable
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        [class.active]="tabActivo === 'parametrizacion'"
+        role="tab"
+        [attr.aria-selected]="tabActivo === 'parametrizacion'"
+        (click)="seleccionarTab('parametrizacion')"
+      >
+        Parametrización contable
+      </button>
+    </li>
+  </ul>
+
+  <div *ngIf="cargando" class="text-center py-4" aria-live="polite">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-muted small mt-2 mb-0">Cargando activos fijos contables...</p>
+  </div>
+
+  <!-- TAB 1: PENDIENTES Y CAPITALIZACIÓN -->
+  <section *ngIf="tabActivo === 'pendientes' && !cargando">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-12 col-sm-6 col-lg-4">
+            <label for="filtroClasePend" class="form-label small fw-semibold">Clase de activo</label>
+            <select
+              id="filtroClasePend"
+              class="form-select form-select-sm"
+              [(ngModel)]="filtroClasePendienteId"
+              (ngModelChange)="cargarPendientes()"
+            >
+              <option [ngValue]="null">Todas las clases</option>
+              <option *ngFor="let cl of clasesCatalogo" [ngValue]="cl.id">{{ cl.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-sm-6 col-lg-3">
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargarPendientes()">
+              <i class="bi bi-funnel me-1" aria-hidden="true"></i>
+              Filtrar pendientes
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">
+        Activos fijos pendientes o con seguimiento de capitalización ({{ pendientes.length }})
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Código</th>
+                <th>Descripción</th>
+                <th>Clase</th>
+                <th>Fecha adq.</th>
+                <th>Ubicación / Responsable</th>
+                <th class="text-end">Costo</th>
+                <th class="text-end">Valor residual</th>
+                <th class="text-end">Base dep.</th>
+                <th>Estado</th>
+                <th>Asiento</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let af of pendientes">
+                <td class="fw-semibold text-nowrap">{{ af.codigoPatrimonial }}</td>
+                <td>{{ af.nombre }}</td>
+                <td class="small">{{ etiquetaClase(af.claseActivoId, af.claseActivoNombre || af.claseActivo) }}</td>
+                <td class="text-nowrap small">{{ formatearFecha(af.fechaAdquisicion) }}</td>
+                <td class="small">
+                  {{ af.areaUbicacion || '—' }}<br />
+                  <span class="text-muted">{{ af.responsable || af.custodio || 'Sin responsable' }}</span>
+                </td>
+                <td class="text-end text-nowrap">{{ af.valorAdquisicion | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end text-nowrap">{{ af.valorResidual | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end text-nowrap fw-semibold">
+                  {{ (af.baseDepreciable ?? (af.valorAdquisicion - af.valorResidual)) | formatoMoneda: 'PEN' }}
+                </td>
+                <td>
+                  <span class="badge" [ngClass]="badgeEstado(af.estado).claseBadge">
+                    <i class="bi me-1" [ngClass]="badgeEstado(af.estado).icono" aria-hidden="true"></i>
+                    {{ badgeEstado(af.estado).etiqueta }}
+                  </span>
+                </td>
+                <td>
+                  <a
+                    *ngIf="af.asientoCapitalizacionId"
+                    [routerLink]="['/contabilidad/contable/asientos', af.asientoCapitalizacionId]"
+                    class="text-decoration-none fw-semibold"
+                  >
+                    {{ af.numeroAsientoCapitalizacion || ('Asiento #' + af.asientoCapitalizacionId) }}
+                  </a>
+                  <span *ngIf="!af.asientoCapitalizacionId" class="text-muted small">Sin asiento</span>
+                </td>
+                <td class="text-end text-nowrap">
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [ngClass]="yaCapitalizado(af) ? 'btn-outline-secondary' : 'btn-primary'"
+                    (click)="abrirCapitalizacion(af)"
+                  >
+                    {{ yaCapitalizado(af) ? 'Ver / Ya capitalizado' : 'Capitalizar' }}
+                  </button>
+                </td>
+              </tr>
+              <tr *ngIf="pendientes.length === 0">
+                <td colspan="11" class="text-center text-muted py-4">
+                  No existen activos pendientes de capitalización para el filtro seleccionado.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formulario de Capitalización Contable -->
+    <div *ngIf="activoCapitalizar as sel" class="card border-primary shadow-sm">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <span class="small text-muted d-block">Capitalización de activo fijo</span>
+          <h2 class="h5 fw-bold mb-0">{{ sel.codigoPatrimonial }} — {{ sel.nombre }}</h2>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="activoCapitalizar = null">
+          Cerrar panel
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-3 small">
+          <div class="col-6 col-md-3"><strong>Clase:</strong> {{ etiquetaClase(sel.claseActivoId, sel.claseActivoNombre) }}</div>
+          <div class="col-6 col-md-3"><strong>Adquisición:</strong> {{ formatearFecha(sel.fechaAdquisicion) }}</div>
+          <div class="col-6 col-md-3"><strong>Ubicación:</strong> {{ sel.areaUbicacion || '—' }}</div>
+          <div class="col-6 col-md-3"><strong>Responsable:</strong> {{ sel.responsable || sel.custodio || '—' }}</div>
+          <div class="col-6 col-md-3"><strong>Costo adquisición:</strong> {{ sel.valorAdquisicion | formatoMoneda: 'PEN' }}</div>
+          <div class="col-6 col-md-3"><strong>Base depreciable estimada:</strong> {{ baseDepreciableCapitalizacionPreview | formatoMoneda: 'PEN' }}</div>
+          <div class="col-12 col-md-6">
+            <strong>Parametrización aplicable:</strong>
+            <ng-container *ngIf="parametrizacionAplicableCapitalizacion as p; else sinParamCap">
+              {{ p.cuentaActivoCodigo || ('#' + p.cuentaActivoId) }} / {{ p.cuentaDepreciacionAcumuladaCodigo || ('#' + p.cuentaDepreciacionAcumuladaId) }} · {{ p.vidaUtilMeses }} meses ({{ p.metodoDepreciacion }})
+            </ng-container>
+            <ng-template #sinParamCap>
+              <span class="text-danger">Sin parametrización vigente para la clase.</span>
+            </ng-template>
+          </div>
+        </div>
+
+        <div *ngIf="ultimaRespuestaCapitalizacion as capRes" class="alert alert-info py-2 small" role="status" aria-live="polite">
+          <strong>Resultado ({{ capRes.tipoResultado }}):</strong> {{ capRes.mensaje }}
+          <a
+            *ngIf="capRes.asientoContableId"
+            [routerLink]="['/contabilidad/contable/asientos', capRes.asientoContableId]"
+            class="ms-2 fw-semibold"
+          >
+            Ver asiento {{ capRes.numeroAsiento || ('#' + capRes.asientoContableId) }}
+          </a>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-sm-6 col-lg-3">
+            <label for="capFecha" class="form-label small fw-semibold">Fecha capitalización</label>
+            <input id="capFecha" type="date" class="form-control form-control-sm" [(ngModel)]="capForm.fechaCapitalizacion" />
+          </div>
+          <div class="col-12 col-sm-6 col-lg-3">
+            <label for="capFechaInicioDep" class="form-label small fw-semibold">Inicio depreciación</label>
+            <input id="capFechaInicioDep" type="date" class="form-control form-control-sm" [(ngModel)]="capForm.fechaInicioDepreciacion" />
+          </div>
+          <div class="col-12 col-sm-6 col-lg-3">
+            <label for="capCuentaOrigen" class="form-label small fw-semibold">Cuenta contrapartida</label>
+            <select id="capCuentaOrigen" class="form-select form-select-sm" [(ngModel)]="capForm.cuentaOrigenId">
+              <option [ngValue]="0">Selecciona cuenta...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">
+                {{ c.codigo }} — {{ c.nombre }}
+              </option>
+            </select>
+          </div>
+          <div class="col-12 col-sm-6 col-lg-3">
+            <label for="capCentroCosto" class="form-label small fw-semibold">Centro de costo</label>
+            <select id="capCentroCosto" class="form-select form-select-sm" [(ngModel)]="capForm.centroCostoId">
+              <option [ngValue]="null">Según parametrización / ninguno</option>
+              <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">
+                {{ cc.codigo }} — {{ cc.nombre }}
+              </option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="capCostosAdic" class="form-label small fw-semibold">Costos adic. capitalizables</label>
+            <input id="capCostosAdic" type="number" step="0.01" min="0" class="form-control form-control-sm" [(ngModel)]="capForm.costosAdicionalesCapitalizables" />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="capValorResidual" class="form-label small fw-semibold">Valor residual</label>
+            <input id="capValorResidual" type="number" step="0.01" min="0" class="form-control form-control-sm" [(ngModel)]="capForm.valorResidual" />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="capVidaUtil" class="form-label small fw-semibold">Vida útil (meses)</label>
+            <input id="capVidaUtil" type="number" min="1" class="form-control form-control-sm" [(ngModel)]="capForm.vidaUtilMeses" />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="capPolitica" class="form-label small fw-semibold">Política inicio</label>
+            <select id="capPolitica" class="form-select form-select-sm" [(ngModel)]="capForm.politicaInicioDepreciacion">
+              <option *ngFor="let pol of politicasInicio" [ngValue]="pol.codigo">{{ pol.etiqueta }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="capDocOrigen" class="form-label small fw-semibold">Documento origen</label>
+            <input id="capDocOrigen" type="text" class="form-control form-control-sm" [(ngModel)]="capForm.documentoOrigen" />
+          </div>
+          <div class="col-12 col-md-8">
+            <label for="capObservacion" class="form-label small fw-semibold">Observación</label>
+            <input id="capObservacion" type="text" class="form-control form-control-sm" [(ngModel)]="capForm.observacion" />
+          </div>
+        </div>
+
+        <!-- Vista previa del asiento contable -->
+        <div class="border rounded p-3 bg-light mb-3">
+          <h3 class="h6 fw-bold mb-2">Vista previa del asiento de capitalización (Propuesto · CAPITALIZACION_ACTIVO_FIJO)</h3>
+          <div class="table-responsive">
+            <table class="table table-sm mb-0">
+              <thead>
+                <tr>
+                  <th>Línea</th>
+                  <th>Cuenta contable</th>
+                  <th class="text-end">Debe</th>
+                  <th class="text-end">Haber</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Activo fijo</td>
+                  <td>
+                    {{ etiquetaCuenta(parametrizacionAplicableCapitalizacion?.cuentaActivoId, parametrizacionAplicableCapitalizacion?.cuentaActivoCodigo, parametrizacionAplicableCapitalizacion?.cuentaActivoNombre) }}
+                  </td>
+                  <td class="text-end">{{ totalAsientoCapitalizacionPreview | formatoMoneda: 'PEN' }}</td>
+                  <td class="text-end">—</td>
+                </tr>
+                <tr>
+                  <td>Contrapartida origen</td>
+                  <td>{{ etiquetaCuenta(capForm.cuentaOrigenId) }}</td>
+                  <td class="text-end">—</td>
+                  <td class="text-end">{{ totalAsientoCapitalizacionPreview | formatoMoneda: 'PEN' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <button
+          *appTieneRol="rolesOperacion; requiereEscritura: true"
+          type="button"
+          class="btn btn-primary btn-sm"
+          [disabled]="procesandoAccion || yaCapitalizado(sel)"
+          (click)="ejecutarCapitalizacion()"
+        >
+          <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+          {{ yaCapitalizado(sel) ? 'Activo ya capitalizado' : 'Confirmar capitalización contable' }}
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SELECTOR COMPARTIDO DE ACTIVO PARA GESTIÓN, DEPRECIACIÓN Y CRONOGRAMA -->
+  <section *ngIf="(tabActivo === 'gestion' || tabActivo === 'depreciacion' || tabActivo === 'cronograma') && !cargando" class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-12 col-lg-8">
+          <label for="selectorActivoFase5A" class="form-label small fw-semibold">Activo fijo seleccionado</label>
+          <select
+            id="selectorActivoFase5A"
+            class="form-select form-select-sm"
+            [(ngModel)]="activoSeleccionadoId"
+            (ngModelChange)="cargarCronogramaYHistorial($event)"
+          >
+            <option [ngValue]="null">Selecciona un activo fijo...</option>
+            <option *ngFor="let af of activosSeleccionablesLista" [ngValue]="af.id">
+              {{ af.codigoPatrimonial }} — {{ af.nombre }} ({{ af.estado }})
+            </option>
+          </select>
+        </div>
+        <div class="col-12 col-lg-4">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            [disabled]="!activoSeleccionadoId || cargandoDetalleActivo"
+            (click)="cargarCronogramaYHistorial(activoSeleccionadoId)"
+          >
+            Actualizar cronograma e historial
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="cronogramaActivo as cro" class="row g-3 mt-2">
+        <div class="col-6 col-md-3 col-xl-2">
+          <div class="border rounded p-2 bg-light">
+            <span class="small text-muted d-block">Costo capitalizado</span>
+            <strong>{{ cro.costoCapitalizado | formatoMoneda: 'PEN' }}</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <div class="border rounded p-2 bg-light">
+            <span class="small text-muted d-block">Valor residual</span>
+            <strong>{{ cro.valorResidual | formatoMoneda: 'PEN' }}</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <div class="border rounded p-2 bg-light">
+            <span class="small text-muted d-block">Base depreciable</span>
+            <strong>{{ cro.baseDepreciable | formatoMoneda: 'PEN' }}</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <div class="border rounded p-2 bg-light">
+            <span class="small text-muted d-block">Depreciación acum.</span>
+            <strong>{{ cro.depreciacionAcumulada | formatoMoneda: 'PEN' }}</strong>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <div class="border rounded p-2 bg-light">
+            <span class="small text-muted d-block">Cuota / Valor neto</span>
+            <strong>{{ cro.cuotaMensualActual | formatoMoneda: 'PEN' }}</strong>
+            <small class="d-block text-muted">Neto: {{ cro.valorNetoLibros | formatoMoneda: 'PEN' }}</small>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <div class="border rounded p-2 bg-light">
+            <span class="small text-muted d-block">Cuotas restantes</span>
+            <strong>{{ cro.cuotasRestantes }} / {{ cro.vidaUtilMeses }}</strong>
+            <span class="badge ms-1" [ngClass]="badgeEstado(cro.estado).claseBadge">
+              {{ badgeEstado(cro.estado).etiqueta }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: DEPRECIACIÓN Y SIMULACIÓN -->
+  <section *ngIf="tabActivo === 'depreciacion' && !cargando">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label for="depAnio" class="form-label small fw-semibold">Año</label>
+            <input id="depAnio" type="number" min="2000" max="2100" class="form-control form-control-sm" [(ngModel)]="depAnio" />
+          </div>
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label for="depMes" class="form-label small fw-semibold">Mes</label>
+            <input id="depMes" type="number" min="1" max="12" class="form-control form-control-sm" [(ngModel)]="depMes" />
+          </div>
+          <div class="col-12 col-sm-6 col-lg-4">
+            <label for="depClase" class="form-label small fw-semibold">Clase (opcional)</label>
+            <select id="depClase" class="form-select form-select-sm" [(ngModel)]="depClaseFiltroId">
+              <option [ngValue]="null">Todas las clases</option>
+              <option *ngFor="let cl of clasesCatalogo" [ngValue]="cl.id">{{ cl.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label for="depSucursal" class="form-label small fw-semibold">Sucursal (simulación)</label>
+            <select id="depSucursal" class="form-select form-select-sm" [(ngModel)]="depSucursalFiltroId">
+              <option [ngValue]="null">Todas las autorizadas</option>
+              <option *ngFor="let s of sucursalesDisponibles" [ngValue]="s.sucursalId">{{ s.codigo }} — {{ s.nombre }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="procesandoAccion" (click)="simularDepreciacion()">
+            Simular depreciación (sin persistir)
+          </button>
+          <button
+            *appTieneRol="rolesOperacion; requiereEscritura: true"
+            type="button"
+            class="btn btn-success btn-sm"
+            [disabled]="procesandoAccion || !activoSeleccionadoId"
+            (click)="depreciarActivoIndividual()"
+          >
+            Generar depreciación individual
+          </button>
+          <button
+            *appTieneRol="rolesOperacion; requiereEscritura: true"
+            type="button"
+            class="btn btn-primary btn-sm"
+            [disabled]="procesandoAccion"
+            (click)="ejecutarDepreciacionMasiva()"
+          >
+            Ejecutar depreciación masiva del período
+          </button>
+        </div>
+
+        <div *ngIf="depreciacionIndividualResultado as ind" class="alert alert-info py-2 small mt-3 mb-0" aria-live="polite">
+          <strong>Depreciación individual ({{ ind.tipoResultado }}):</strong> {{ ind.mensaje }}
+          <a *ngIf="ind.asientoContableId" [routerLink]="['/contabilidad/contable/asientos', ind.asientoContableId]" class="ms-2 fw-semibold">
+            {{ ind.numeroAsiento || ('Asiento #' + ind.asientoContableId) }}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="historialActivo?.parametrizacionVigente as pv" class="card border-0 shadow-sm mb-4">
+      <div class="card-body small">
+        <strong>Vista previa de asiento de depreciación (DEPRECIACION_ACTIVO_FIJO):</strong>
+        Debe: <code>{{ pv.cuentaGastoDepreciacionCodigo || ('Cuenta #' + pv.cuentaGastoDepreciacionId) }}</code> (CC: {{ pv.centroCostoNombre || historialActivo?.centroCostoNombre || '—' }})
+        · Haber: <code>{{ pv.cuentaDepreciacionAcumuladaCodigo || ('Cuenta #' + pv.cuentaDepreciacionAcumuladaId) }}</code>
+        · Cuota vigente: <strong>{{ (historialActivo?.cuotaMensualActual ?? 0) | formatoMoneda: 'PEN' }}</strong>
+      </div>
+    </div>
+
+    <div *ngIf="simulacionResultado as sim" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">
+        Resultado simulación {{ sim.mes }}/{{ sim.anio }} · Elegibles: {{ sim.activosElegibles ?? sim.totalElegibles ?? sim.items.length }} · Omitidos: {{ sim.activosOmitidos ?? sim.totalOmitidos ?? sim.omitidos.length }} · Total cuota: {{ (sim.totalCuotaSimulada ?? 0) | formatoMoneda: 'PEN' }}
+      </div>
+      <div class="card-body">
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Código</th>
+                <th>Activo</th>
+                <th>Cuota #</th>
+                <th class="text-end">Base dep.</th>
+                <th class="text-end">Dep. acum. previa</th>
+                <th class="text-end">Cuota mes</th>
+                <th class="text-end">Valor neto proyectado</th>
+                <th>Restantes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let it of sim.items">
+                <td class="fw-semibold">{{ it.codigoPatrimonial }}</td>
+                <td>{{ it.nombre }}</td>
+                <td>{{ it.cuotaNumero }}</td>
+                <td class="text-end">{{ it.baseDepreciable | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ it.depreciacionAcumuladaPrevia | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end fw-semibold">{{ it.cuotaCalculada | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ it.valorNetoProyectado | formatoMoneda: 'PEN' }}</td>
+                <td>{{ it.cuotasRestantes }}</td>
+              </tr>
+              <tr *ngIf="sim.items.length === 0">
+                <td colspan="8" class="text-center text-muted py-3">Sin activos elegibles en el período simulado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div *ngIf="sim.omitidos.length > 0">
+          <h3 class="h6 fw-semibold">Activos omitidos en simulación ({{ sim.omitidos.length }})</h3>
+          <ul class="list-group list-group-flush small">
+            <li *ngFor="let om of sim.omitidos" class="list-group-item px-0">
+              <strong>{{ om.codigoPatrimonial || ('#' + om.activoFijoId) }}</strong> {{ om.nombre }} —
+              <span class="badge bg-warning text-dark me-1">{{ etiquetaMotivoOmitido(om.codigoMotivo) }}</span>
+              {{ om.motivo }}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="masivaResultado as mas" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">
+        Resumen depreciación masiva {{ mas.mes }}/{{ mas.anio }} — Evaluados: {{ mas.totalEvaluados }} | Creados: {{ mas.creados }} | Existentes: {{ mas.existentes }} | Omitidos: {{ mas.omitidos }} | Errores: {{ mas.errores }}
+      </div>
+      <div class="card-body">
+        <div class="table-responsive" *ngIf="mas.resultados.length > 0">
+          <table class="table table-sm mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Activo ID</th>
+                <th>Resultado</th>
+                <th class="text-end">Cuota</th>
+                <th class="text-end">Dep. acumulada</th>
+                <th>Asiento</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let r of mas.resultados">
+                <td>#{{ r.activoFijoId }}</td>
+                <td><span class="badge bg-primary text-white">{{ r.tipoResultado }}</span></td>
+                <td class="text-end">{{ r.cuotaCalculada | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ r.depreciacionAcumulada | formatoMoneda: 'PEN' }}</td>
+                <td>
+                  <a *ngIf="r.asientoContableId" [routerLink]="['/contabilidad/contable/asientos', r.asientoContableId]">
+                    {{ r.numeroAsiento || ('Asiento #' + r.asientoContableId) }}
+                  </a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div *ngIf="mas.detallesErrores.length > 0" class="alert alert-danger mt-3 mb-0 small">
+          <div *ngFor="let err of mas.detallesErrores">
+            {{ err.codigoPatrimonial || ('#' + err.activoFijoId) }}: {{ err.mensaje }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: GESTIÓN POSTERIOR -->
+  <section *ngIf="tabActivo === 'gestion' && !cargando">
+    <div *ngIf="!historialActivo" class="alert alert-info small">
+      Selecciona un activo para registrar mejoras capitalizables, transferencias de centro de costo o suspensión/reanudación.
+    </div>
+
+    <div *ngIf="historialActivo as hist" class="row g-4">
+      <div class="col-12 col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">Mejora capitalizable</div>
+          <div class="card-body">
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="mejFecha" class="form-label small fw-semibold">Fecha mejora</label>
+                <input id="mejFecha" type="date" class="form-control form-control-sm" [(ngModel)]="mejoraForm.fechaMejora" />
+              </div>
+              <div class="col-6">
+                <label for="mejMonto" class="form-label small fw-semibold">Monto (PEN)</label>
+                <input id="mejMonto" type="number" step="0.01" min="0.01" class="form-control form-control-sm" [(ngModel)]="mejoraForm.montoMejora" />
+              </div>
+              <div class="col-12">
+                <label for="mejCuenta" class="form-label small fw-semibold">Cuenta contrapartida</label>
+                <select id="mejCuenta" class="form-select form-select-sm" [(ngModel)]="mejoraForm.cuentaOrigenId">
+                  <option [ngValue]="0">Selecciona cuenta...</option>
+                  <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">
+                    {{ c.codigo }} — {{ c.nombre }}
+                  </option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label for="mejVida" class="form-label small fw-semibold">Vida útil adicional (meses)</label>
+                <input id="mejVida" type="number" min="0" class="form-control form-control-sm" [(ngModel)]="mejoraForm.vidaUtilAdicionalMeses" />
+              </div>
+              <div class="col-6">
+                <label for="mejDoc" class="form-label small fw-semibold">Documento</label>
+                <input id="mejDoc" type="text" class="form-control form-control-sm" [(ngModel)]="mejoraForm.documentoOrigen" />
+              </div>
+              <div class="col-12">
+                <label for="mejDesc" class="form-label small fw-semibold">Descripción mejora</label>
+                <input id="mejDesc" type="text" class="form-control form-control-sm" [(ngModel)]="mejoraForm.descripcion" />
+              </div>
+            </div>
+            <button
+              *appTieneRol="rolesOperacion; requiereEscritura: true"
+              type="button"
+              class="btn btn-primary btn-sm mt-3"
+              [disabled]="procesandoAccion"
+              (click)="registrarMejora()"
+            >
+              Registrar mejora capitalizable
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header bg-white fw-semibold">Transferencia de centro de costo</div>
+          <div class="card-body">
+            <div class="row g-2">
+              <div class="col-12">
+                <label for="trfCc" class="form-label small fw-semibold">Centro de costo destino</label>
+                <select id="trfCc" class="form-select form-select-sm" [(ngModel)]="transferForm.centroCostoDestinoId">
+                  <option [ngValue]="0">Selecciona centro de costo...</option>
+                  <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">
+                    {{ cc.codigo }} — {{ cc.nombre }}
+                  </option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label for="trfFecha" class="form-label small fw-semibold">Fecha transferencia</label>
+                <input id="trfFecha" type="date" class="form-control form-control-sm" [(ngModel)]="transferForm.fechaTransferencia" />
+              </div>
+              <div class="col-6">
+                <label for="trfMotivo" class="form-label small fw-semibold">Motivo</label>
+                <input id="trfMotivo" type="text" class="form-control form-control-sm" [(ngModel)]="transferForm.motivo" />
+              </div>
+            </div>
+            <button
+              *appTieneRol="rolesOperacion; requiereEscritura: true"
+              type="button"
+              class="btn btn-outline-primary btn-sm mt-3"
+              [disabled]="procesandoAccion"
+              (click)="transferirCentroCosto()"
+            >
+              Transferir centro de costo
+            </button>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white fw-semibold">
+            Suspensión / reanudación de depreciación
+            <span class="badge ms-2" [ngClass]="hist.depreciacionSuspendida ? 'bg-warning text-dark' : 'bg-success text-white'">
+              {{ hist.depreciacionSuspendida ? 'Suspendida' : 'Activa' }}
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="suspFecha" class="form-label small fw-semibold">Fecha efectiva</label>
+                <input id="suspFecha" type="date" class="form-control form-control-sm" [(ngModel)]="suspensionForm.fechaEfectiva" />
+              </div>
+              <div class="col-6">
+                <label for="suspMotivo" class="form-label small fw-semibold">Motivo</label>
+                <input id="suspMotivo" type="text" class="form-control form-control-sm" [(ngModel)]="suspensionForm.motivo" />
+              </div>
+            </div>
+            <div class="mt-3" *appTieneRol="rolesOperacion; requiereEscritura: true">
+              <button
+                *ngIf="!hist.depreciacionSuspendida"
+                type="button"
+                class="btn btn-warning btn-sm"
+                [disabled]="procesandoAccion"
+                (click)="alternarSuspensionDepreciacion(true)"
+              >
+                Suspender depreciación
+              </button>
+              <button
+                *ngIf="hist.depreciacionSuspendida"
+                type="button"
+                class="btn btn-success btn-sm"
+                [disabled]="procesandoAccion"
+                (click)="alternarSuspensionDepreciacion(false)"
+              >
+                Reanudar depreciación
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: CRONOGRAMA E HISTORIAL -->
+  <section *ngIf="tabActivo === 'cronograma' && !cargando">
+    <div *ngIf="cronogramaActivo as cro" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Cronograma de cuotas ({{ cro.cuotas.length }})</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Período</th>
+                <th>Cuota #</th>
+                <th class="text-end">Importe</th>
+                <th class="text-end">Dep. acumulada</th>
+                <th class="text-end">Valor neto</th>
+                <th>Estado</th>
+                <th>Asiento</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let c of cro.cuotas">
+                <td class="fw-semibold">{{ c.periodo || (c.mes + '/' + c.anio) }}</td>
+                <td>{{ c.numeroCuota }}</td>
+                <td class="text-end">{{ c.importe | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ c.depreciacionAcumulada | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ c.valorNeto | formatoMoneda: 'PEN' }}</td>
+                <td>
+                  <span class="badge" [ngClass]="badgeEstado(c.estado).claseBadge">
+                    <i class="bi me-1" [ngClass]="badgeEstado(c.estado).icono" aria-hidden="true"></i>
+                    {{ c.proyectada ? 'Proyectada' : c.estado }}
+                  </span>
+                </td>
+                <td>
+                  <a *ngIf="c.asientoContableId" [routerLink]="['/contabilidad/contable/asientos', c.asientoContableId]">
+                    {{ c.numeroAsiento || ('Asiento #' + c.asientoContableId) }}
+                  </a>
+                  <span *ngIf="!c.asientoContableId" class="text-muted small">—</span>
+                </td>
+                <td class="text-end">
+                  <button
+                    *ngIf="puedeOperar && !c.proyectada && c.depreciacionActivoId && c.estado !== 'REVERTIDA'"
+                    type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    (click)="abrirModalReversionDepreciacion(c)"
+                  >
+                    Reversar
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="historialActivo as hist" class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">Historial de movimientos patrimoniales y contables ({{ hist.movimientos.length }})</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo movimiento</th>
+                <th>Descripción</th>
+                <th class="text-end">Importe</th>
+                <th>Asiento</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let m of hist.movimientos">
+                <td class="text-nowrap small">{{ formatearFecha(m.fechaMovimiento) }}</td>
+                <td><span class="badge bg-light text-dark border">{{ m.tipoMovimiento }}</span></td>
+                <td>{{ m.descripcion }}</td>
+                <td class="text-end">{{ (m.importe ?? 0) | formatoMoneda: 'PEN' }}</td>
+                <td>
+                  <a *ngIf="m.asientoContableId" [routerLink]="['/contabilidad/contable/asientos', m.asientoContableId]">
+                    {{ m.numeroAsiento || ('Asiento #' + m.asientoContableId) }}
+                  </a>
+                </td>
+              </tr>
+              <tr *ngIf="hist.movimientos.length === 0">
+                <td colspan="5" class="text-center text-muted py-3">Sin movimientos registrados para este activo.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: PARAMETRIZACIÓN CONTABLE -->
+  <section *ngIf="tabActivo === 'parametrizacion' && !cargando">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroClaseParamId" (ngModelChange)="cargarParametrizaciones()" aria-label="Filtrar por clase de activo">
+          <option [ngValue]="null">Todas las clases</option>
+          <option *ngFor="let cl of clasesCatalogo" [ngValue]="cl.id">{{ cl.nombre }}</option>
+        </select>
+        <label class="form-check-label small d-flex align-items-center gap-1">
+          <input type="checkbox" class="form-check-input" [(ngModel)]="soloActivasParam" (ngModelChange)="cargarParametrizaciones()" />
+          Solo activas
+        </label>
+      </div>
+      <button
+        *appTieneRol="rolesParametrizacion; requiereEscritura: true"
+        type="button"
+        class="btn btn-primary btn-sm"
+        (click)="abrirNuevaParametrizacion()"
+      >
+        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+        Nueva parametrización
+      </button>
+    </div>
+
+    <div *ngIf="mostrarFormParam && puedeParametrizar" class="card border-primary shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">
+        {{ paramEditandoId ? 'Editar parametrización #' + paramEditandoId : 'Nueva parametrización de activo fijo' }}
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label for="paramClase" class="form-label small fw-semibold">Clase de activo</label>
+            <select id="paramClase" class="form-select form-select-sm" [(ngModel)]="paramForm.claseActivoId">
+              <option *ngFor="let cl of clasesCatalogo" [ngValue]="cl.id">{{ cl.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="paramCtaAct" class="form-label small fw-semibold">Cuenta del activo</label>
+            <select id="paramCtaAct" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaActivoId">
+              <option [ngValue]="0">Selecciona cuenta...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="paramCtaDep" class="form-label small fw-semibold">Cuenta dep. acumulada</label>
+            <select id="paramCtaDep" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaDepreciacionAcumuladaId">
+              <option [ngValue]="0">Selecciona cuenta...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="paramCtaGasto" class="form-label small fw-semibold">Cuenta gasto depreciación</label>
+            <select id="paramCtaGasto" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaGastoDepreciacionId">
+              <option [ngValue]="0">Selecciona cuenta...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="paramCtaOrig" class="form-label small fw-semibold">Cuenta contrapartida</label>
+            <select id="paramCtaOrig" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaOrigenCapitalizacionPorDefectoId">
+              <option [ngValue]="null">Sin cuenta por defecto</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="paramCc" class="form-label small fw-semibold">Centro de costo</label>
+            <select id="paramCc" class="form-select form-select-sm" [(ngModel)]="paramForm.centroCostoId">
+              <option [ngValue]="null">Sin centro de costo fijo</option>
+              <option *ngFor="let cc of centrosCosto" [ngValue]="cc.centroCostoId">{{ cc.codigo }} — {{ cc.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="paramVida" class="form-label small fw-semibold">Vida útil (meses)</label>
+            <input id="paramVida" type="number" min="1" class="form-control form-control-sm" [(ngModel)]="paramForm.vidaUtilMeses" />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="paramPolitica" class="form-label small fw-semibold">Política inicio</label>
+            <select id="paramPolitica" class="form-select form-select-sm" [(ngModel)]="paramForm.politicaInicioDepreciacion">
+              <option *ngFor="let pol of politicasInicio" [ngValue]="pol.codigo">{{ pol.etiqueta }}</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="paramValRes" class="form-label small fw-semibold">Residual fijo</label>
+            <input id="paramValRes" type="number" step="0.01" min="0" class="form-control form-control-sm" [(ngModel)]="paramForm.valorResidualPorDefecto" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="paramPctRes" class="form-label small fw-semibold">% residual</label>
+            <input id="paramPctRes" type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" [(ngModel)]="paramForm.porcentajeValorResidual" />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="paramVigIni" class="form-label small fw-semibold">Vigencia desde</label>
+            <input id="paramVigIni" type="date" class="form-control form-control-sm" [(ngModel)]="paramForm.fechaInicioVigencia" />
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="guardarParametrizacion()">
+            Guardar parametrización
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="mostrarFormParam = false">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Clase</th>
+                <th>Cuenta Activo</th>
+                <th>Dep. Acumulada</th>
+                <th>Gasto Dep.</th>
+                <th>Vida útil</th>
+                <th>Método / Política</th>
+                <th>Vigencia</th>
+                <th>Estado</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of parametrizaciones">
+                <td class="fw-semibold">{{ etiquetaClase(p.claseActivoId, p.claseActivoNombre) }}</td>
+                <td class="small">{{ etiquetaCuenta(p.cuentaActivoId, p.cuentaActivoCodigo, p.cuentaActivoNombre) }}</td>
+                <td class="small">{{ etiquetaCuenta(p.cuentaDepreciacionAcumuladaId, p.cuentaDepreciacionAcumuladaCodigo, p.cuentaDepreciacionAcumuladaNombre) }}</td>
+                <td class="small">{{ etiquetaCuenta(p.cuentaGastoDepreciacionId, p.cuentaGastoDepreciacionCodigo, p.cuentaGastoDepreciacionNombre) }}</td>
+                <td>{{ p.vidaUtilMeses }} meses</td>
+                <td class="small">{{ p.metodoDepreciacion }} · {{ p.politicaInicioDepreciacion }}</td>
+                <td class="small text-nowrap">{{ formatearFecha(p.fechaInicioVigencia) }}</td>
+                <td>
+                  <span class="badge" [ngClass]="p.activo ? 'bg-success text-white' : 'bg-secondary text-white'">
+                    {{ p.activo ? 'Activa' : 'Inactiva' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <button *appTieneRol="rolesParametrizacion; requiereEscritura: true" type="button" class="btn btn-outline-primary btn-sm" (click)="editarParametrizacion(p)">
+                    Editar
+                  </button>
+                </td>
+              </tr>
+              <tr *ngIf="parametrizaciones.length === 0">
+                <td colspan="9" class="text-center text-muted py-4">Sin parametrizaciones registradas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL REVERSIÓN DE DEPRECIACIÓN -->
+  <div *ngIf="cuotaParaReversar as cuota" class="modal-backdrop-fase5" role="dialog" aria-modal="true" aria-labelledby="titRevDep">
+    <div #dialogReversionCard tabindex="-1" class="card border-0 shadow modal-card-fase5">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 id="titRevDep" class="h6 fw-bold mb-0">Reversar depreciación cuota #{{ cuota.numeroCuota }}</h2>
+        <button type="button" class="btn-close" aria-label="Cerrar" [disabled]="procesandoAccion" (click)="cerrarModalReversion()"></button>
+      </div>
+      <div class="card-body">
+        <p class="small mb-2">
+          Período: <strong>{{ cuota.periodo }}</strong> · Importe: <strong>{{ cuota.importe | formatoMoneda: 'PEN' }}</strong>
+        </p>
+        <div class="mb-2">
+          <label for="revDepFecha" class="form-label small fw-semibold">Fecha reversión</label>
+          <input id="revDepFecha" type="date" class="form-control form-control-sm" [(ngModel)]="reversionFecha" />
+        </div>
+        <div class="mb-3">
+          <label for="revDepMotivo" class="form-label small fw-semibold">Motivo de reversión (mín. 5 caracteres)</label>
+          <textarea id="revDepMotivo" rows="2" class="form-control form-control-sm" [(ngModel)]="reversionMotivo"></textarea>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="procesandoAccion" (click)="cerrarModalReversion()">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" [disabled]="procesandoAccion || reversionMotivo.trim().length < 5" (click)="confirmarReversionDepreciacion()">
+            Confirmar reversión
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

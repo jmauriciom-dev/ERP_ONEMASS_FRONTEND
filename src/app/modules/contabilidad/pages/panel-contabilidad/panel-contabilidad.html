@@ -615,6 +615,107 @@
             </div>
           </article>
         </div>
+
+        <!-- Activos fijos contables (Fase 5A) -->
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="rolesActivosFijosLectura"
+        >
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-hdd-stack"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Activos fijos contables y depreciación</h3>
+
+                <p>
+                  Administra parametrización por clase, capitalización inicial, mejoras, traslados, depreciación LINEA_RECTA y cronograma.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a routerLink="/contabilidad/contable/activos-fijos">
+                    <i class="bi bi-gear-wide-connected"></i>
+                    Activos fijos contables
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/contable/activos-fijos"
+                aria-label="Abrir activos fijos contables"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Tributación, Notas y Libros Electrónicos (Fase 5B–5E) -->
+        <div
+          class="col-12 col-xl-6"
+          *appTieneRol="rolesTributarioPanel"
+        >
+          <article class="modulo-financiero">
+            <div class="modulo-financiero__contenido">
+              <div class="modulo-financiero__icono">
+                <i class="bi bi-file-earmark-spreadsheet"></i>
+              </div>
+
+              <div class="flex-grow-1">
+                <h3>Tributación, notas y libros electrónicos SUNAT</h3>
+
+                <p>
+                  Gestiona notas de crédito/débito, liquidación mensual de IGV, detracciones SPOT y libros PLE/SIRE con SHA-256.
+                </p>
+
+                <div class="modulo-financiero__enlaces">
+                  <a
+                    *appTieneRol="rolesNotasLectura"
+                    routerLink="/contabilidad/contable/notas-credito-debito"
+                  >
+                    <i class="bi bi-file-diff"></i>
+                    Notas crédito/débito
+                  </a>
+
+                  <a
+                    *appTieneRol="rolesIgvLectura"
+                    routerLink="/contabilidad/contable/liquidacion-igv"
+                  >
+                    <i class="bi bi-percent"></i>
+                    Liquidación IGV
+                  </a>
+
+                  <a
+                    *appTieneRol="rolesDetraccionesLectura"
+                    routerLink="/contabilidad/contable/detracciones"
+                  >
+                    <i class="bi bi-bank2"></i>
+                    Detracciones SPOT
+                  </a>
+
+                  <a
+                    *appTieneRol="rolesLibrosElectronicosLectura"
+                    routerLink="/contabilidad/contable/libros-electronicos"
+                  >
+                    <i class="bi bi-file-earmark-code"></i>
+                    Libros PLE/SIRE
+                  </a>
+                </div>
+              </div>
+
+              <a
+                class="modulo-financiero__abrir"
+                routerLink="/contabilidad/contable/detracciones"
+                aria-label="Abrir gestión tributaria y libros electrónicos"
+              >
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
 

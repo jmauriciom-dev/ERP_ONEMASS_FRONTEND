@@ -12,7 +12,12 @@
 
       @for (grupo of app.grupos; track grupo.nombre) {
         @if (opcionesVisibles(grupo.opciones).length) {
-          <div class="grupo" [class.abierto]="grupoAbierto() === grupo.nombre">
+          <div
+            class="grupo"
+            [class.abierto]="grupoAbierto() === grupo.nombre"
+            [class.cerrado-escape]="grupoCerradoPorEscape() === grupo.nombre"
+            (mouseleave)="limpiarBloqueoHoverGrupo(grupo.nombre)"
+          >
             <button
               type="button"
               class="grupo-btn"

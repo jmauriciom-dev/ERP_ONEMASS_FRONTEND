@@ -1,0 +1,416 @@
+<section class="detracciones-shell w-100">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+    <div>
+      <nav aria-label="Ruta de navegación" class="text-muted small mb-1">
+        <a routerLink="/contabilidad" class="text-decoration-none">Contabilidad y Finanzas</a>
+        <span aria-hidden="true"> / Contabilidad / Detracciones SPOT</span>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 fw-bold mb-0">Detracciones SPOT (D. Leg. 940 / Catálogo 54 SUNAT)</h1>
+        <span *ngIf="!puedeTesoreria" class="badge bg-secondary text-white">Solo lectura</span>
+      </div>
+      <p class="text-muted mb-0 mt-1">
+        Detección de operaciones sujetas, cálculo individual/masivo, registro de constancia Banco de la Nación y aplicación CxC/CxP.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary btn-sm" routerLink="/contabilidad">Volver al panel</a>
+      <button type="button" class="btn btn-outline-success btn-sm" (click)="exportarCsv()">Exportar CSV</button>
+    </div>
+  </header>
+
+  <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert" aria-live="polite">
+    <span>{{ mensajeError }}</span>
+    <button *ngIf="requiereRecarga" type="button" class="btn btn-sm btn-outline-danger fw-semibold" (click)="recargarTrasConcurrencia()">
+      Recargar datos
+    </button>
+  </div>
+  <div *ngIf="mensajeExito" class="alert alert-success mb-3" role="status" aria-live="polite">{{ mensajeExito }}</div>
+
+  <ul class="nav nav-pills flex-wrap gap-2 mb-4" role="tablist">
+    <li class="nav-item"><button type="button" class="nav-link" [class.active]="tabActivo === 'bandeja'" (click)="tabActivo = 'bandeja'">Bandeja y pendientes</button></li>
+    <li class="nav-item"><button type="button" class="nav-link" [class.active]="tabActivo === 'sujetas'" (click)="tabActivo = 'sujetas'">Operaciones sujetas y masiva</button></li>
+    <li class="nav-item"><button type="button" class="nav-link" [class.active]="tabActivo === 'parametrizacion'" (click)="tabActivo = 'parametrizacion'">Parametrización SPOT</button></li>
+  </ul>
+
+  <!-- TAB BANDEJA -->
+  <section *ngIf="tabActivo === 'bandeja'">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-sm" [ngClass]="modoListado === 'historial' ? 'btn-primary' : 'btn-outline-primary'" (click)="modoListado = 'historial'; consultarBandeja()">Historial</button>
+          <button type="button" class="btn btn-sm" [ngClass]="modoListado === 'pendientes' ? 'btn-primary' : 'btn-outline-primary'" (click)="modoListado = 'pendientes'; consultarBandeja()">Pendientes</button>
+        </div>
+        <div class="row g-2 align-items-end">
+          <div class="col-6 col-md-2">
+            <label for="detAmbito" class="form-label small fw-semibold">Compra / Venta</label>
+            <select id="detAmbito" class="form-select form-select-sm" [(ngModel)]="filtro.ambito">
+              <option value="">Todos</option>
+              <option value="COMPRA">Compra</option>
+              <option value="VENTA">Venta</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="detEstado" class="form-label small fw-semibold">Estado</label>
+            <select id="detEstado" class="form-select form-select-sm" [(ngModel)]="filtro.estado">
+              <option value="">Todos</option>
+              <option value="CALCULADA">CALCULADA</option>
+              <option value="DEPOSITADA">DEPOSITADA</option>
+              <option value="APLICADA">APLICADA</option>
+              <option value="CONTABILIZADA">CONTABILIZADA</option>
+              <option value="REVERTIDA">REVERTIDA</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-1">
+            <label for="detAnio" class="form-label small fw-semibold">Año</label>
+            <input id="detAnio" type="number" class="form-control form-control-sm" [(ngModel)]="filtro.anio" />
+          </div>
+          <div class="col-6 col-md-1">
+            <label for="detMes" class="form-label small fw-semibold">Mes</label>
+            <input id="detMes" type="number" min="1" max="12" class="form-control form-control-sm" [(ngModel)]="filtro.mes" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="detComp" class="form-label small fw-semibold">Comprobante</label>
+            <input id="detComp" type="text" class="form-control form-control-sm" [(ngModel)]="filtro.serieNumero" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="detCodBien" class="form-label small fw-semibold">Cód. detracción</label>
+            <input id="detCodBien" type="text" class="form-control form-control-sm" [(ngModel)]="filtro.codigoBienServicio" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="detFDepDesde" class="form-label small fw-semibold">Depósito desde</label>
+            <input id="detFDepDesde" type="date" class="form-control form-control-sm" [(ngModel)]="filtro.fechaDepositoDesde" />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="detCliente" class="form-label small fw-semibold">Cliente</label>
+            <select id="detCliente" class="form-select form-select-sm" [(ngModel)]="filtro.clienteId">
+              <option [ngValue]="null">Todos</option>
+              <option *ngFor="let c of clientes" [ngValue]="c.clienteId">{{ c.razonSocial }}</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="detProveedor" class="form-label small fw-semibold">Proveedor</label>
+            <select id="detProveedor" class="form-select form-select-sm" [(ngModel)]="filtro.proveedorId">
+              <option [ngValue]="null">Todos</option>
+              <option *ngFor="let p of proveedores" [ngValue]="p.proveedorId">{{ p.razonSocial }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-2">
+            <button type="button" class="btn btn-primary btn-sm w-100" (click)="consultarBandeja()">Filtrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Comprobante</th>
+                <th>Cliente / Proveedor</th>
+                <th class="text-end">Base</th>
+                <th class="text-end">%</th>
+                <th class="text-end">Calculado</th>
+                <th class="text-end">Depositado</th>
+                <th class="text-end">Aplicado</th>
+                <th class="text-end">Saldo pend.</th>
+                <th>Constancia</th>
+                <th>Estado</th>
+                <th>Asiento</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let d of items">
+                <td class="fw-semibold small text-nowrap">{{ d.ambito }} · {{ d.serieNumero }}</td>
+                <td class="small">{{ d.terceroNombre }}</td>
+                <td class="text-end">{{ d.baseImponibleCalculo | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ d.porcentaje }}%</td>
+                <td class="text-end fw-semibold">{{ d.importeCalculado | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ d.importeDepositado | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ d.importeAplicado | formatoMoneda: 'PEN' }}</td>
+                <td class="text-end">{{ d.saldoPendiente | formatoMoneda: 'PEN' }}</td>
+                <td class="small">{{ d.numeroConstancia || '—' }}</td>
+                <td>
+                  <span class="badge" [ngClass]="badgeEstado(d.estado).claseBadge">
+                    <i class="bi me-1" [ngClass]="badgeEstado(d.estado).icono" aria-hidden="true"></i>
+                    {{ badgeEstado(d.estado).etiqueta }}
+                  </span>
+                </td>
+                <td class="small">
+                  <a *ngIf="d.asientoContableId" [routerLink]="['/contabilidad/contable/asientos', d.asientoContableId]">
+                    {{ d.numeroAsiento || ('Asiento #' + d.asientoContableId) }}
+                  </a>
+                </td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="verDetalle(d.detraccionId)">Detalle</button>
+                </td>
+              </tr>
+              <tr *ngIf="items.length === 0">
+                <td colspan="12" class="text-center text-muted py-4">No existen detracciones para los filtros actuales.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="detraccionSeleccionada as det" class="card border-primary shadow-sm">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <span class="small text-muted d-block">Detracción SPOT #{{ det.detraccionId }} · Cód. {{ det.codigoBienServicio }}</span>
+          <h2 class="h5 fw-bold mb-0">{{ det.serieNumero }} — {{ det.terceroNombre }}</h2>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button *ngIf="puedeTesoreria && det.estado !== 'REVERTIDA'" type="button" class="btn btn-outline-primary btn-sm" [disabled]="procesandoAccion" (click)="abrirModal('deposito', det)">
+            Registrar constancia/depósito
+          </button>
+          <button *ngIf="puedeTesoreria && det.saldoPendiente > 0 && det.estado !== 'REVERTIDA'" type="button" class="btn btn-info btn-sm text-dark" [disabled]="procesandoAccion" (click)="abrirModal('aplicar', det)">
+            Aplicar a CxC/CxP
+          </button>
+          <button *ngIf="puedeContabilidad && det.estado !== 'REVERTIDA'" type="button" class="btn btn-success btn-sm" [disabled]="procesandoAccion" (click)="contabilizar(det)">
+            Contabilizar
+          </button>
+          <button *ngIf="puedeContabilidad && det.estado !== 'REVERTIDA'" type="button" class="btn btn-outline-danger btn-sm" [disabled]="procesandoAccion" (click)="abrirModal('revertir', det)">
+            Revertir
+          </button>
+        </div>
+      </div>
+      <div class="card-body small">
+        <div>Constancia: <strong>{{ det.numeroConstancia || 'Pendiente' }}</strong> · Operación bancaria: <strong>{{ det.numeroOperacion || '—' }}</strong> · Fecha depósito: <strong>{{ formatearFecha(det.fechaDeposito) }}</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB OPERACIONES SUJETAS -->
+  <section *ngIf="tabActivo === 'sujetas'">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-6 col-md-2">
+            <label for="sujAnio" class="form-label small fw-semibold">Año</label>
+            <input id="sujAnio" type="number" class="form-control form-control-sm" [(ngModel)]="sujetasFiltro.anio" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="sujMes" class="form-label small fw-semibold">Mes</label>
+            <input id="sujMes" type="number" min="1" max="12" class="form-control form-control-sm" [(ngModel)]="sujetasFiltro.mes" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="sujAmbito" class="form-label small fw-semibold">Ámbito</label>
+            <select id="sujAmbito" class="form-select form-select-sm" [(ngModel)]="sujetasFiltro.ambito">
+              <option value="COMPRA">Compra</option>
+              <option value="VENTA">Venta</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="sujCodBien" class="form-label small fw-semibold">Cód. bien/serv.</label>
+            <input id="sujCodBien" type="text" class="form-control form-control-sm" [(ngModel)]="codigoBienCalculo" />
+          </div>
+          <div class="col-12 col-md-4 d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" (click)="consultarOperacionesSujetas()">Consultar sujetas</button>
+            <button *appTieneRol="rolesContabilidad; requiereEscritura: true" type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="generarMasiva()">Generación masiva</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="simulacionResultado as sim" class="alert alert-info small mb-3">
+      <strong>Simulación:</strong> Sujeta: {{ sim.sujeta ? 'Sí' : 'No' }} · Base: {{ sim.baseCalculo | formatoMoneda: 'PEN' }} · {{ sim.porcentaje }}% · Importe: <strong>{{ sim.importeCalculado | formatoMoneda: 'PEN' }}</strong>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Serie / N°</th>
+                <th>Fecha</th>
+                <th>Cliente / Proveedor</th>
+                <th class="text-end">Total Soles</th>
+                <th>Estado SPOT</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let op of operacionesSujetas">
+                <td class="fw-semibold">{{ op.serieNumero }}</td>
+                <td class="small">{{ formatearFecha(op.fechaEmision) }}</td>
+                <td class="small">{{ op.terceroNombre }}</td>
+                <td class="text-end">{{ op.importeSoles | formatoMoneda: 'PEN' }}</td>
+                <td><span class="badge" [ngClass]="op.tieneDetraccion ? 'bg-success text-white' : 'bg-warning text-dark'">{{ op.tieneDetraccion ? 'Generada' : 'Pendiente' }}</span></td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-outline-secondary btn-sm me-1" (click)="simularOperacion(op)">Simular</button>
+                  <button *ngIf="puedeContabilidad && !op.tieneDetraccion" type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="generarIndividual(op)">Calcular individual</button>
+                </td>
+              </tr>
+              <tr *ngIf="operacionesSujetas.length === 0">
+                <td colspan="6" class="text-center text-muted py-4">Sin operaciones sujetas encontradas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB PARAMETRIZACIÓN -->
+  <section *ngIf="tabActivo === 'parametrizacion'">
+    <div class="d-flex justify-content-end mb-3">
+      <button *appTieneRol="rolesParametrizacion; requiereEscritura: true" type="button" class="btn btn-primary btn-sm" (click)="abrirNuevaParam()">Nueva parametrización SPOT</button>
+    </div>
+
+    <div *ngIf="mostrarFormParam && puedeParametrizar" class="card border-primary shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-2">
+          <div class="col-6 col-md-2">
+            <label for="spCod" class="form-label small fw-semibold">Código SUNAT</label>
+            <input id="spCod" type="text" class="form-control form-control-sm" [(ngModel)]="paramForm.codigoBienServicio" />
+          </div>
+          <div class="col-6 col-md-4">
+            <label for="spDesc" class="form-label small fw-semibold">Descripción</label>
+            <input id="spDesc" type="text" class="form-control form-control-sm" [(ngModel)]="paramForm.descripcion" />
+          </div>
+          <div class="col-4 col-md-2">
+            <label for="spPct" class="form-label small fw-semibold">Porcentaje %</label>
+            <input id="spPct" type="number" step="0.01" class="form-control form-control-sm" [(ngModel)]="paramForm.porcentaje" />
+          </div>
+          <div class="col-4 col-md-2">
+            <label for="spMin" class="form-label small fw-semibold">Mínimo S/</label>
+            <input id="spMin" type="number" step="0.01" class="form-control form-control-sm" [(ngModel)]="paramForm.importeMinimoSoles" />
+          </div>
+          <div class="col-4 col-md-2">
+            <label for="spBase" class="form-label small fw-semibold">Base cálculo</label>
+            <select id="spBase" class="form-select form-select-sm" [(ngModel)]="paramForm.baseCalculo">
+              <option value="TOTAL_COMPROBANTE">TOTAL_COMPROBANTE</option>
+              <option value="VALOR_VENTA">VALOR_VENTA</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="spCxc" class="form-label small fw-semibold">Cuenta por cobrar</label>
+            <select id="spCxc" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaPorCobrarId">
+              <option [ngValue]="0">Selecciona...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="spCxp" class="form-label small fw-semibold">Cuenta por pagar</label>
+            <select id="spCxp" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaPorPagarId">
+              <option [ngValue]="0">Selecciona...</option>
+              <option *ngFor="let c of cuentasMovimiento" [ngValue]="c.cuentaContableId">{{ c.codigo }} — {{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="spCtaBan" class="form-label small fw-semibold">Cuenta bancaria detracciones</label>
+            <select id="spCtaBan" class="form-select form-select-sm" [(ngModel)]="paramForm.cuentaBancariaDetraccionesId">
+              <option [ngValue]="0">Selecciona...</option>
+              <option *ngFor="let b of cuentasBancarias" [ngValue]="b.cuentaBancariaId">{{ b.entidadBancariaNombre }} · {{ b.numeroCuentaEnmascarado }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="guardarParametrizacion()">Guardar</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="mostrarFormParam = false">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Código</th>
+                <th>Descripción</th>
+                <th class="text-end">%</th>
+                <th class="text-end">Mínimo</th>
+                <th>Base cálculo</th>
+                <th>Estado</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of parametrizaciones">
+                <td class="fw-semibold">{{ p.codigoBienServicio }}</td>
+                <td>{{ p.descripcion }}</td>
+                <td class="text-end">{{ p.porcentaje }}%</td>
+                <td class="text-end">{{ p.importeMinimoSoles | formatoMoneda: 'PEN' }}</td>
+                <td class="small">{{ p.baseCalculo }}</td>
+                <td><span class="badge" [ngClass]="p.activo ? 'bg-success text-white' : 'bg-secondary text-white'">{{ p.activo ? 'Activa' : 'Inactiva' }}</span></td>
+                <td class="text-end"><button *appTieneRol="rolesParametrizacion; requiereEscritura: true" type="button" class="btn btn-outline-primary btn-sm" (click)="editarParam(p)">Editar</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL DEPÓSITO / APLICAR / REVERTIR -->
+  <div *ngIf="modalModo && detraccionSeleccionada as det" class="modal-backdrop-fase5" role="dialog" aria-modal="true" aria-labelledby="titModDet">
+    <div #dialogDetCard tabindex="-1" class="card border-0 shadow modal-card-fase5">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 id="titModDet" class="h6 fw-bold mb-0">
+          {{ modalModo === 'deposito' ? 'Registrar constancia SPOT' : modalModo === 'aplicar' ? 'Aplicar detracción a CxC/CxP' : 'Revertir detracción' }}
+        </h2>
+        <button type="button" class="btn-close" aria-label="Cerrar" [disabled]="procesandoAccion" (click)="cerrarModal()"></button>
+      </div>
+      <div class="card-body">
+        <ng-container *ngIf="modalModo === 'deposito'">
+          <div class="row g-2">
+            <div class="col-6">
+              <label for="depConst" class="form-label small fw-semibold">N° Constancia</label>
+              <input id="depConst" type="text" class="form-control form-control-sm" [(ngModel)]="depForm.numeroConstancia" />
+            </div>
+            <div class="col-6">
+              <label for="depOp" class="form-label small fw-semibold">N° Operación</label>
+              <input id="depOp" type="text" class="form-control form-control-sm" [(ngModel)]="depForm.numeroOperacion" />
+            </div>
+            <div class="col-6">
+              <label for="depFecha" class="form-label small fw-semibold">Fecha depósito</label>
+              <input id="depFecha" type="date" class="form-control form-control-sm" [(ngModel)]="depForm.fechaDeposito" />
+            </div>
+            <div class="col-6">
+              <label for="depImp" class="form-label small fw-semibold">Importe depositado</label>
+              <input id="depImp" type="number" step="0.01" class="form-control form-control-sm" [(ngModel)]="depForm.importeDepositado" />
+            </div>
+            <div class="col-12">
+              <label for="depEnt" class="form-label small fw-semibold">Entidad bancaria</label>
+              <select id="depEnt" class="form-select form-select-sm" [(ngModel)]="depForm.entidadBancariaId">
+                <option *ngFor="let e of entidadesBancarias" [ngValue]="e.entidadBancariaId">{{ e.nombre }}</option>
+              </select>
+            </div>
+          </div>
+        </ng-container>
+
+        <ng-container *ngIf="modalModo === 'aplicar'">
+          <p class="small mb-2">Saldo pendiente detracción: <strong>{{ det.saldoPendiente | formatoMoneda: 'PEN' }}</strong></p>
+          <div class="mb-2">
+            <label for="aplDetImp" class="form-label small fw-semibold">Importe a aplicar</label>
+            <input id="aplDetImp" type="number" step="0.01" class="form-control form-control-sm" [(ngModel)]="aplForm.importeAplicar" />
+          </div>
+          <div class="mb-2">
+            <label for="aplDetObs" class="form-label small fw-semibold">Observación</label>
+            <input id="aplDetObs" type="text" class="form-control form-control-sm" [(ngModel)]="aplForm.observacion" />
+          </div>
+        </ng-container>
+
+        <ng-container *ngIf="modalModo === 'revertir'">
+          <div class="mb-2">
+            <label for="revDetMot" class="form-label small fw-semibold">Motivo (mín. 5 caracteres)</label>
+            <textarea id="revDetMot" rows="2" class="form-control form-control-sm" [(ngModel)]="revForm.motivo"></textarea>
+          </div>
+        </ng-container>
+
+        <div class="d-flex justify-content-end gap-2 mt-3">
+          <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="procesandoAccion" (click)="cerrarModal()">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="procesandoAccion" (click)="confirmarModal()">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

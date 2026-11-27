@@ -7,6 +7,11 @@ import {
   MATRIZ_ACCESO_FASE4B,
   MATRIZ_ACCESO_FASE4C,
   MATRIZ_ACCESO_FASE4D,
+  MATRIZ_ACCESO_FASE5A,
+  MATRIZ_ACCESO_FASE5B,
+  MATRIZ_ACCESO_FASE5C,
+  MATRIZ_ACCESO_FASE5D,
+  MATRIZ_ACCESO_FASE5E,
   ROLES_LECTURA_TESORERIA,
   ROL_GENERAL_PRUEBAS,
 } from '../../../../core/config/acceso.config';
@@ -54,6 +59,19 @@ export class PanelContabilidad implements OnInit {
   readonly rolesAsientosLectura = [...MATRIZ_ACCESO_FASE4B.ASIENTOS_LECTURA];
   readonly rolesPeriodosLectura = [...MATRIZ_ACCESO_FASE4C.PERIODOS_LECTURA];
   readonly rolesEstadosFinancieros = [...MATRIZ_ACCESO_FASE4D.ESTADOS_FINANCIEROS_LECTURA];
+  readonly rolesActivosFijosLectura = [...MATRIZ_ACCESO_FASE5A.ACTIVOS_LECTURA];
+  readonly rolesNotasLectura = [...MATRIZ_ACCESO_FASE5B.NOTAS_LECTURA];
+  readonly rolesIgvLectura = [...MATRIZ_ACCESO_FASE5C.IGV_LECTURA];
+  readonly rolesDetraccionesLectura = [...MATRIZ_ACCESO_FASE5D.DETRACCIONES_LECTURA];
+  readonly rolesLibrosElectronicosLectura = [...MATRIZ_ACCESO_FASE5E.LIBROS_ELECTRONICOS_LECTURA];
+  readonly rolesTributarioPanel = Array.from(
+    new Set([
+      ...MATRIZ_ACCESO_FASE5B.NOTAS_LECTURA,
+      ...MATRIZ_ACCESO_FASE5C.IGV_LECTURA,
+      ...MATRIZ_ACCESO_FASE5D.DETRACCIONES_LECTURA,
+      ...MATRIZ_ACCESO_FASE5E.LIBROS_ELECTRONICOS_LECTURA,
+    ]),
+  );
 
   indicadores: IndicadoresTesoreriaFase3 | null = null;
   cargandoIndicadores = false;

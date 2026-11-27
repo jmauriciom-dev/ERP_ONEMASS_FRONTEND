@@ -196,6 +196,140 @@ export const MATRIZ_ACCESO_FASE4D = {
   ESTADOS_FINANCIEROS_LECTURA: obtenerRolesEstadosFinancierosLectura(),
 } as const;
 
+// =====================================================
+// FASE 5A: ACTIVOS FIJOS CONTABLES Y DEPRECIACIÓN
+// =====================================================
+export function obtenerRolesActivosFijosLectura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesActivosFijosOperacion(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesActivosFijosParametrizacion(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export const MATRIZ_ACCESO_FASE5A = {
+  ACTIVOS_LECTURA: obtenerRolesActivosFijosLectura(),
+  ACTIVOS_OPERACION: obtenerRolesActivosFijosOperacion(),
+  ACTIVOS_PARAMETRIZACION: obtenerRolesActivosFijosParametrizacion(),
+} as const;
+
+// =====================================================
+// FASE 5B: NOTAS DE CRÉDITO Y DÉBITO
+// =====================================================
+export function obtenerRolesNotasLectura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesNotasOperacion(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export const MATRIZ_ACCESO_FASE5B = {
+  NOTAS_LECTURA: obtenerRolesNotasLectura(),
+  NOTAS_OPERACION: obtenerRolesNotasOperacion(),
+} as const;
+
+// =====================================================
+// FASE 5C: LIQUIDACIÓN MENSUAL DE IGV
+// =====================================================
+export function obtenerRolesIgvLectura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesIgvOperacion(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesIgvParametrizacion(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesIgvCierre(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesIgvReapertura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR_GENERAL', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export const MATRIZ_ACCESO_FASE5C = {
+  IGV_LECTURA: obtenerRolesIgvLectura(),
+  IGV_OPERACION: obtenerRolesIgvOperacion(),
+  IGV_PARAMETRIZACION: obtenerRolesIgvParametrizacion(),
+  IGV_CIERRE: obtenerRolesIgvCierre(),
+  IGV_REAPERTURA: obtenerRolesIgvReapertura(),
+} as const;
+
+// =====================================================
+// FASE 5D: DETRACCIONES SPOT
+// =====================================================
+export function obtenerRolesDetraccionesLectura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'EJECUTOR_TESORERIA', 'AUDITOR', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesDetraccionesContabilidad(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesDetraccionesTesoreria(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'EJECUTOR_TESORERIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesDetraccionesParametrizacion(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export const MATRIZ_ACCESO_FASE5D = {
+  DETRACCIONES_LECTURA: obtenerRolesDetraccionesLectura(),
+  DETRACCIONES_CONTABILIDAD: obtenerRolesDetraccionesContabilidad(),
+  DETRACCIONES_TESORERIA: obtenerRolesDetraccionesTesoreria(),
+  DETRACCIONES_PARAMETRIZACION: obtenerRolesDetraccionesParametrizacion(),
+} as const;
+
+// =====================================================
+// FASE 5E: LIBROS ELECTRÓNICOS PLE Y SIRE
+// =====================================================
+export function obtenerRolesLibrosElectronicosLectura(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesLibrosElectronicosGeneracion(modoDesarrollo = isDevMode()): string[] {
+  const base = ['CONTADOR', 'CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export function obtenerRolesLibrosElectronicosConfiguracion(
+  modoDesarrollo = isDevMode(),
+): string[] {
+  const base = ['CONTADOR_GENERAL'];
+  return modoDesarrollo ? [...base, ROL_GENERAL_PRUEBAS] : base;
+}
+
+export const MATRIZ_ACCESO_FASE5E = {
+  LIBROS_ELECTRONICOS_LECTURA: obtenerRolesLibrosElectronicosLectura(),
+  LIBROS_ELECTRONICOS_GENERACION: obtenerRolesLibrosElectronicosGeneracion(),
+  LIBROS_ELECTRONICOS_CONFIGURACION: obtenerRolesLibrosElectronicosConfiguracion(),
+} as const;
+
 export const ROLES_MODULO: Record<string, string[]> = {
   compras: ['SOLICITANTE_AREA', 'JEFATURA_AREA', 'ANALISTA_COMPRAS', 'COMITE_COMPRAS', ROL_GENERAL_PRUEBAS],
   inventarios: ['OPERADOR_RECEPCION', 'INSPECTOR_CALIDAD', 'CONTROL_INVENTARIO', 'CONTROL_PATRIMONIAL', 'OPERADOR_TIENDA', 'COORDINADOR_DISTRIBUCION', 'OPERARIO_CEDI', 'CONDUCTOR', ROL_GENERAL_PRUEBAS],

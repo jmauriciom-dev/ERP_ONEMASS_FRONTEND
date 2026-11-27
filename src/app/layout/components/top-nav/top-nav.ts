@@ -27,6 +27,7 @@ export class TopNav {
 
   readonly appActual = signal<AppMenu | null>(null);
   readonly grupoAbierto = signal<string | null>(null);
+  readonly grupoCerradoPorEscape = signal<string | null>(null);
   private ultimoBotonDisparador: HTMLButtonElement | null = null;
 
   constructor() {
@@ -63,16 +64,27 @@ export class TopNav {
 
   toggleGrupo(nombre: string, event: Event): void {
     event.stopPropagation();
+    this.grupoCerradoPorEscape.set(null);
     this.ultimoBotonDisparador =
       event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
     this.grupoAbierto.update((actual) => (actual === nombre ? null : nombre));
   }
 
+  limpiarBloqueoHoverGrupo(nombre: string): void {
+    if (this.grupoCerradoPorEscape() === nombre) {
+      this.grupoCerradoPorEscape.set(null);
+    }
+  }
+
   cerrarGrupos(restaurarFoco = false): void {
-    if (!this.grupoAbierto()) return;
+    const abierto = this.grupoAbierto();
+    if (!abierto) return;
     this.grupoAbierto.set(null);
-    if (restaurarFoco && this.ultimoBotonDisparador) {
-      this.ultimoBotonDisparador.focus();
+    if (restaurarFoco) {
+      this.grupoCerradoPorEscape.set(abierto);
+      if (this.ultimoBotonDisparador) {
+        this.ultimoBotonDisparador.focus();
+      }
     }
   }
 
