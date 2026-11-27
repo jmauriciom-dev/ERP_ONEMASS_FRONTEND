@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../core/services/sucursal-context.service';
 import {
   LibroMayorConsultaDto,
   LibroMayorRespuestaDto,
@@ -21,7 +23,10 @@ import { FormatoMonedaPipe } from '../../../../../shared/pipes/formato-moneda.pi
 export class LibroMayor implements OnInit {
   private readonly librosService = inject(LibrosContablesService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly consultar$ = new Subject<void>();
 
   filtros: LibroMayorConsultaDto = {
     cuentaCodigo: null,
@@ -42,31 +47,45 @@ export class LibroMayor implements OnInit {
   mensajeError = '';
 
   ngOnInit(): void {
-    this.consultar();
+    this.consultar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.resultado = null;
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          this.librosService.consultarLibroMayor(this.filtros).pipe(
+            catchError((err) => {
+              this.resultado = null;
+              this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((resp) => {
+        this.resultado = resp;
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => {
+        this.filtros.sucursalId = ctx.sucursalId;
+        this.consultar();
+      });
   }
 
   consultar(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-
-    this.librosService
-      .consultarLibroMayor(this.filtros)
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (resp) => {
-          this.resultado = resp;
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    this.consultar$.next();
   }
 
   limpiarFiltros(): void {
@@ -78,7 +97,7 @@ export class LibroMayor implements OnInit {
       periodo: null,
       fechaDesde: null,
       fechaHasta: null,
-      sucursalId: null,
+      sucursalId: this.sucursalContext.sucursalConsultaEfectivaId(),
       centroCostoId: null,
       terceroId: null,
       monedaCodigo: 'PEN',

@@ -9,9 +9,22 @@ import { catchError, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { API_CONFIG } from '../config/api.config';
 import { AuthService } from '../services/auth';
+import { SucursalContextService } from '../services/sucursal-context.service';
+
+function extraerMensajeErrorHttp(error: HttpErrorResponse): string {
+  const cuerpo = error.error;
+  if (!cuerpo) return '';
+  if (typeof cuerpo === 'string') return cuerpo;
+  if (typeof cuerpo === 'object') {
+    const obj = cuerpo as Record<string, unknown>;
+    return String(obj['detail'] || obj['mensaje'] || obj['message'] || obj['title'] || '');
+  }
+  return '';
+}
 
 export const sesionInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
+  const sucursalContext = inject(SucursalContextService);
   const router = inject(Router);
   const token = auth.token();
 
@@ -52,6 +65,20 @@ export const sesionInterceptor: HttpInterceptorFn = (request, next) => {
       ) {
         auth.cerrarSesionLocal();
         void router.navigate(['/']);
+      } else if (error instanceof HttpErrorResponse && error.status === 403) {
+        const msg = extraerMensajeErrorHttp(error);
+        const texto = msg.toLowerCase();
+        if (
+          texto.includes('sucursal') ||
+          texto.includes('alcance') ||
+          texto.includes('territorial') ||
+          request.params.has('sucursalId')
+        ) {
+          sucursalContext.notificarErrorTerritorial(
+            msg ||
+              'Alcance territorial insuficiente: no tienes autorización para consultar u operar registros de esta sucursal.',
+          );
+        }
       }
 
       return throwError(() => error);

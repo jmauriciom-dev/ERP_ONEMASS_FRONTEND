@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../../../core/services/sucursal-context.service';
 import { SucursalCatalogo } from '../../../../../../../core/models/compras/catalogos';
 import {
   CentroCostoListaDto,
@@ -32,10 +34,23 @@ import { descargarBlobCsv } from '../../../../../../../shared/utils/finanzas-fas
 export class EstadoResultadosPanel implements OnInit {
   private readonly service = inject(EstadosFinancierosService);
   private readonly errorFinanzas = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly consultar$ = new Subject<void>();
 
   @Input() sucursales: SucursalCatalogo[] = [];
   @Input() centrosCosto: CentroCostoListaDto[] = [];
+
+  get puedeVerConsolidado(): boolean {
+    return this.sucursalContext.puedeUsarModoConsolidado();
+  }
+
+  get sucursalesDisponibles(): SucursalCatalogo[] {
+    if (this.puedeVerConsolidado) return this.sucursales;
+    const ids = new Set(this.sucursalContext.sucursales().map((s) => s.sucursalId));
+    return ids.size > 0 ? this.sucursales.filter((s) => ids.has(s.id)) : this.sucursales;
+  }
 
   readonly monedas = MONEDAS_ASIENTO;
   readonly formatearFecha = formatearFechaPeru;
@@ -62,36 +77,51 @@ export class EstadoResultadosPanel implements OnInit {
   }
 
   ngOnInit(): void {
-    this.consultar();
+    this.consultar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = null;
+          this.mensajeExito = null;
+          this.reporte = null;
+          this.cdr.markForCheck();
+        }),
+        switchMap(() =>
+          this.service.consultarEstadoResultados(this.construirFiltro()).pipe(
+            catchError((err) => {
+              this.reporte = null;
+              this.mensajeError = this.errorFinanzas.procesarError(err).mensaje;
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.markForCheck();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((resp) => {
+        this.reporte = resp;
+        for (const sec of resp.secciones ?? []) {
+          if (this.seccionesExpandidas[sec.codigo] === undefined) {
+            this.seccionesExpandidas[sec.codigo] = true;
+          }
+        }
+        this.cdr.markForCheck();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => {
+        this.sucursalId = ctx.sucursalId;
+        this.consultar();
+      });
   }
 
   consultar(): void {
-    this.cargando = true;
-    this.mensajeError = null;
-    this.mensajeExito = null;
-
-    this.service
-      .consultarEstadoResultados(this.construirFiltro())
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.markForCheck();
-        }),
-      )
-      .subscribe({
-        next: (resp) => {
-          this.reporte = resp;
-          for (const sec of resp.secciones ?? []) {
-            if (this.seccionesExpandidas[sec.codigo] === undefined) {
-              this.seccionesExpandidas[sec.codigo] = true;
-            }
-          }
-        },
-        error: (err) => {
-          this.reporte = null;
-          this.mensajeError = this.errorFinanzas.procesarError(err).mensaje;
-        },
-      });
+    this.consultar$.next();
   }
 
   limpiarFiltros(): void {
@@ -99,7 +129,7 @@ export class EstadoResultadosPanel implements OnInit {
     this.periodo = '';
     this.fechaDesde = '';
     this.fechaHasta = '';
-    this.sucursalId = null;
+    this.sucursalId = this.sucursalContext.sucursalConsultaEfectivaId();
     this.centroCostoId = null;
     this.monedaCodigo = 'PEN';
     this.consultar();

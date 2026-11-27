@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { SucursalAutorizadaDto } from '../../../core/models/seguridad/sucursal-contexto';
 import { AuthService } from '../../../core/services/auth';
+import { SucursalContextService } from '../../../core/services/sucursal-context.service';
 
 @Component({
   imports: [],
@@ -11,6 +12,7 @@ import { AuthService } from '../../../core/services/auth';
 })
 export class Header {
   readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly router = inject(Router);
 
   readonly usuario = computed(() => this.auth.usuario?.() ?? null);
@@ -36,10 +38,19 @@ export class Header {
     return sucursal.esPrincipal ? `${base} (Principal)` : base;
   }
 
-  cambiarSucursal(valor: string): void {
+  cambiarSucursal(valor: string, selectEl?: HTMLSelectElement): void {
     const sucursalId = Number(valor);
-    if (!Number.isInteger(sucursalId) || sucursalId <= 0) return;
-    this.auth.seleccionarSucursal?.(sucursalId);
+    if (!Number.isInteger(sucursalId) || sucursalId <= 0) {
+      if (selectEl) {
+        selectEl.value = String(this.sucursalActivaId() ?? '');
+      }
+      return;
+    }
+
+    const aceptado = this.sucursalContext.solicitarCambioSucursal(sucursalId);
+    if (!aceptado && selectEl) {
+      selectEl.value = String(this.sucursalActivaId() ?? '');
+    }
   }
 
   salir(): void {

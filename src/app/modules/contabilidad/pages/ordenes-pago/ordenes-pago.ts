@@ -2,11 +2,14 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   inject,
   OnInit,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 import {
   CuentaBancariaDto,
@@ -39,7 +42,10 @@ export class OrdenesPago implements OnInit {
   private readonly ordenesService = inject(OrdenesPagoService);
   private readonly cuentasBancariasService = inject(CuentasBancariasService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<void>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
 
@@ -66,14 +72,10 @@ export class OrdenesPago implements OnInit {
   errorConcurrencia = false;
 
   ngOnInit(): void {
-    this.cargarDatos();
-  }
-
-  cargarDatos(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-    this.mensajeExito = '';
-    this.errorConcurrencia = false;
+    this.sucursalContext.registrarProtectorCambios(
+      () => Boolean(this.referenciaBancaria.trim()) && !this.ejecutandoBancario,
+      this.destroyRef,
+    );
 
     this.cuentasBancariasService.listar().subscribe({
       next: cuentas => {
@@ -87,26 +89,50 @@ export class OrdenesPago implements OnInit {
       },
     });
 
-    this.programacionesService
-      .listar()
+    this.recargar$
       .pipe(
-        finalize(() => {
-          this.cargando = false;
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.mensajeExito = '';
+          this.errorConcurrencia = false;
+          this.programacionesAprobadas = [];
+          this.programacionSeleccionada = null;
+          this.ordenGenerada = null;
+          this.ejecucionResultado = null;
           this.cdr.detectChanges();
         }),
+        switchMap(() =>
+          this.programacionesService.listar().pipe(
+            catchError((err) => {
+              this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({
-        next: progs => {
-          this.programacionesAprobadas = progs.filter(p =>
-            ['Aprobada', 'EnEjecucion'].includes(p.estado),
-          );
-          this.cdr.detectChanges();
-        },
-        error: err => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
+      .subscribe((progs) => {
+        this.programacionesAprobadas = progs.filter((p) =>
+          ['Aprobada', 'EnEjecucion'].includes(p.estado),
+        );
+        this.cdr.detectChanges();
       });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.recargar$.next();
+      });
+  }
+
+  cargarDatos(): void {
+    this.recargar$.next();
   }
 
   seleccionarProgramacion(prog: ProgramacionPagoListaDto): void {

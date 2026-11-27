@@ -62,7 +62,7 @@
           <div class="col-12 col-sm-6 col-lg-4">
             <label for="igvSucursal" class="form-label small fw-semibold">Sucursal</label>
             <select id="igvSucursal" class="form-select form-select-sm" [(ngModel)]="sucursalFiltroId">
-              <option [ngValue]="null">Todas las autorizadas</option>
+              <option *ngIf="puedeVerConsolidado" [ngValue]="null">Todas las autorizadas</option>
               <option *ngFor="let s of sucursalesDisponibles" [ngValue]="s.sucursalId">{{ s.codigo }} — {{ s.nombre }}</option>
             </select>
           </div>

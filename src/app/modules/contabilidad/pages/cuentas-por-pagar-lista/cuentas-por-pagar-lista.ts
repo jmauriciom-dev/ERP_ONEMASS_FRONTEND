@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
 import { CuentaPorPagarListaDto } from '../../../../core/models/finanzas';
 import { CuentasPorPagarService, ErrorFinanzasService } from '../../../../core/services/finanzas';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
 import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo';
 
@@ -18,7 +20,10 @@ import { obtenerClaseBadgeEstado } from '../../../../shared/utils/estado-estilo'
 export class CuentasPorPagarLista implements OnInit {
   private readonly service = inject(CuentasPorPagarService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<void>();
 
   cuentas: CuentaPorPagarListaDto[] = [];
   textoFiltro = '';
@@ -29,36 +34,46 @@ export class CuentasPorPagarLista implements OnInit {
   requiereRecargar = false;
 
   ngOnInit(): void {
-    this.listar();
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.requiereRecargar = false;
+          this.cuentas = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          this.service.listar().pipe(
+            catchError((error) => {
+              const det = this.errorService.procesarError(error);
+              this.mensajeError = det.mensaje;
+              this.requiereRecargar = det.requiereRecargar;
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((respuesta) => {
+        this.cuentas = Array.isArray(respuesta) ? respuesta : [];
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.recargar$.next();
+      });
   }
 
   listar(): void {
-    if (this.cargando) return;
-
-    this.cargando = true;
-    this.mensajeError = '';
-    this.requiereRecargar = false;
-
-    this.service
-      .listar()
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: respuesta => {
-          this.cuentas = Array.isArray(respuesta) ? respuesta : [];
-          this.cdr.detectChanges();
-        },
-        error: error => {
-          const det = this.errorService.procesarError(error);
-          this.mensajeError = det.mensaje;
-          this.requiereRecargar = det.requiereRecargar;
-          this.cdr.detectChanges();
-        },
-      });
+    this.recargar$.next();
   }
 
   get cuentasFiltradas(): CuentaPorPagarListaDto[] {

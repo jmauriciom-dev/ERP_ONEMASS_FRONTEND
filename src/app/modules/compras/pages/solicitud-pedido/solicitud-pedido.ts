@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 import { ProductoCatalogo } from '../../../../core/models/compras/catalogos';
@@ -54,6 +55,8 @@ export class SolicitudPedido implements OnInit {
   private readonly catalogos = inject(CatalogosService);
   private readonly solicitudes = inject(SolicitudPedidoService);
   private readonly serviciosApi = inject(CatalogoServicioService);
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly areas = ['Almacén CEDI', 'Sistemas', 'Mantenimiento', 'Finanzas', 'Comercial', 'Transporte', 'Inventarios', 'Tiendas', 'Compras', 'Planeamiento', 'Recursos Humanos', 'Atención al Cliente'];
   readonly fecha = new Date().toLocaleDateString('es-PE');
@@ -165,6 +168,13 @@ export class SolicitudPedido implements OnInit {
   totalUnidades = computed(() => this.lineas().reduce((s, l) => s + l.cantidad, 0));
 
   ngOnInit(): void {
+    this.sucursalContext.registrarProtectorCambios(
+      () =>
+        (this.lineas().length > 0 || Boolean(this.area().trim()) || Boolean(this.observacion().trim())) &&
+        !this.enviando() &&
+        !this.enviada(),
+      this.destroyRef,
+    );
     this.capturarSucursalFormularioSiDisponible();
     this.cargarServicios();
     this.catalogos.productos().subscribe({

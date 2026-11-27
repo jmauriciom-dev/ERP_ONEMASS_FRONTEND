@@ -1,9 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
 import { ComprobanteProveedorListaDto } from '../../../../core/models/finanzas';
 import { ComprobantesProveedorService, ErrorFinanzasService } from '../../../../core/services/finanzas';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 import { TieneRolDirective } from '../../../../shared/directives/tiene-rol.directive';
 import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe';
 
@@ -17,7 +19,11 @@ import { FormatoMonedaPipe } from '../../../../shared/pipes/formato-moneda.pipe'
 export class ComprobantesProveedor implements OnInit {
   private readonly comprobantesService = inject(ComprobantesProveedorService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<void>();
+  private iniciado = false;
 
   comprobantes: ComprobanteProveedorListaDto[] = [];
   cargando = false;
@@ -27,34 +33,73 @@ export class ComprobantesProveedor implements OnInit {
   requiereRecargar = false;
 
   ngOnInit(): void {
-    this.listar();
+    this.iniciado = true;
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.requiereRecargar = false;
+          this.comprobantes = [];
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          this.comprobantesService.listar().pipe(
+            catchError((error) => {
+              const det = this.errorService.procesarError(error);
+              this.mensajeError = det.mensaje;
+              this.requiereRecargar = det.requiereRecargar;
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((respuesta) => {
+        this.comprobantes = Array.isArray(respuesta) ? respuesta : [];
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.recargar$.next();
+      });
   }
 
   listar(): void {
-    if (this.cargando) return;
+    if (this.iniciado) {
+      this.recargar$.next();
+      return;
+    }
 
     this.cargando = true;
     this.mensajeError = '';
     this.requiereRecargar = false;
+    this.comprobantes = [];
 
     this.comprobantesService
       .listar()
       .pipe(
         finalize(() => {
           this.cargando = false;
-          this.cdr.detectChanges();
+          this.cdr.markForCheck();
         }),
       )
       .subscribe({
-        next: respuesta => {
+        next: (respuesta) => {
           this.comprobantes = Array.isArray(respuesta) ? respuesta : [];
-          this.cdr.detectChanges();
+          this.cdr.markForCheck();
         },
-        error: error => {
+        error: (error) => {
           const det = this.errorService.procesarError(error);
           this.mensajeError = det.mensaje;
           this.requiereRecargar = det.requiereRecargar;
-          this.cdr.detectChanges();
         },
       });
   }

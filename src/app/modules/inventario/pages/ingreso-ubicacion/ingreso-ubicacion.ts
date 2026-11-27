@@ -1,8 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, EMPTY, of, Subject, switchMap, tap } from 'rxjs';
 import { API_CONFIG } from '../../../../core/config/api.config';
+import { AlmacenDto } from '../../../../core/models/maestros/almacen';
+import { AlmacenService } from '../../../../core/services/maestros/almacen.service';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 interface LineaIngreso {
   ordenIngresoDetalleId: number;
@@ -42,7 +47,11 @@ interface Ubicacion {
 })
 export class IngresoUbicacion implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly almacenService = inject(AlmacenService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly api = API_CONFIG.baseUrl;
+  private readonly recargar$ = new Subject<{ sucursalId: number | null; preservarExito?: boolean }>();
 
   readonly ordenes = signal<OrdenIngreso[]>([]);
   readonly ordenSeleccionada = signal<OrdenIngreso | null>(null);
@@ -53,21 +62,70 @@ export class IngresoUbicacion implements OnInit {
   readonly error = signal('');
   readonly exito = signal('');
 
-  ngOnInit(): void { this.cargarOrdenes(); }
+  ngOnInit(): void {
+    this.sucursalContext.registrarProtectorCambios(
+      () => Object.keys(this.asignaciones()).length > 0 && !this.guardando(),
+      this.destroyRef,
+    );
 
-  cargarOrdenes(): void {
-    this.cargando.set(true);
-    this.error.set('');
-    this.http.get<OrdenIngreso[]>(`${this.api}/inventario/ordenes-pendientes`).subscribe({
-      next: ordenes => {
-        this.ordenes.set(ordenes);
+    this.recargar$
+      .pipe(
+        tap(({ preservarExito }) => {
+          this.cargando.set(true);
+          this.error.set('');
+          if (!preservarExito) {
+            this.exito.set('');
+          }
+          this.ordenes.set([]);
+          this.ordenSeleccionada.set(null);
+          this.ubicaciones.set([]);
+          this.asignaciones.set({});
+        }),
+        switchMap(({ sucursalId }) =>
+          this.almacenService
+            .listar({ sucursalId: sucursalId ?? undefined, soloActivos: true })
+            .pipe(catchError(() => of([] as AlmacenDto[])))
+            .pipe(
+              switchMap((almacenes) => {
+                let params = new HttpParams();
+                if (almacenes.length === 1) {
+                  params = params.set('almacenId', String(almacenes[0].id));
+                }
+                return this.http
+                  .get<OrdenIngreso[]>(`${this.api}/inventario/ordenes-pendientes`, { params })
+                  .pipe(
+                    switchMap((ordenes) => of({ ordenes, almacenes })),
+                    catchError((err) => {
+                      this.error.set(
+                        err.error?.mensaje || 'No se pudieron cargar las órdenes de ingreso.',
+                      );
+                      this.cargando.set(false);
+                      return EMPTY;
+                    }),
+                  );
+              }),
+            ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ ordenes, almacenes }) => {
+        const idsPermitidos = new Set(almacenes.map((a) => a.id));
+        const filtradas =
+          idsPermitidos.size > 0
+            ? ordenes.filter((o) => idsPermitidos.has(o.almacenId))
+            : ordenes;
+        this.ordenes.set(filtradas);
         this.cargando.set(false);
-      },
-      error: err => {
-        this.error.set(err.error?.mensaje || 'No se pudieron cargar las órdenes de ingreso.');
-        this.cargando.set(false);
-      },
-    });
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('POR_SUCURSAL')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargar$.next({ sucursalId: ctx.sucursalId, preservarExito: false }));
+  }
+
+  cargarOrdenes(preservarExito = false): void {
+    this.recargar$.next({ sucursalId: this.sucursalContext.sucursalActivaId(), preservarExito });
   }
 
   seleccionarOrden(valor: string): void {
@@ -119,7 +177,7 @@ export class IngresoUbicacion implements OnInit {
         this.ubicaciones.set([]);
         this.asignaciones.set({});
         this.guardando.set(false);
-        this.cargarOrdenes();
+        this.cargarOrdenes(true);
       },
       error: err => {
         this.error.set(err.error?.mensaje || 'No se pudo ubicar la orden de ingreso.');

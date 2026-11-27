@@ -2,11 +2,14 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   inject,
   OnInit,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { catchError, EMPTY, finalize, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 import {
   AutorizacionPagoDto,
@@ -34,7 +37,10 @@ export class AutorizacionesPago implements OnInit {
   private readonly programacionService = inject(ProgramacionesPagoService);
   private readonly autorizacionService = inject(AutorizacionesPagoService);
   private readonly errorService = inject(ErrorFinanzasService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<void>();
 
   readonly obtenerNombreAutorizador = obtenerNombreAutorizador;
   readonly claseBadge = obtenerClaseBadgeEstado;
@@ -58,32 +64,53 @@ export class AutorizacionesPago implements OnInit {
   filtroEstado = 'Pendientes';
 
   ngOnInit(): void {
-    this.cargarBandeja();
+    this.sucursalContext.registrarProtectorCambios(
+      () => this.confirmandoDecision && !this.procesandoDecision,
+      this.destroyRef,
+    );
+
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargandoLista = true;
+          this.mensajeError = '';
+          this.errorConcurrencia = false;
+          this.programaciones = [];
+          this.programacionSeleccionada = null;
+          this.autorizaciones = [];
+          this.autorizacionParaDecidir = null;
+          this.confirmandoDecision = false;
+          this.cdr.detectChanges();
+        }),
+        switchMap(() =>
+          this.programacionService.listar().pipe(
+            catchError((error) => {
+              this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.cargandoLista = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((lista) => {
+        this.programaciones = Array.isArray(lista) ? lista : [];
+        this.cdr.detectChanges();
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.recargar$.next();
+      });
   }
 
   cargarBandeja(): void {
-    this.cargandoLista = true;
-    this.mensajeError = '';
-    this.errorConcurrencia = false;
-
-    this.programacionService
-      .listar()
-      .pipe(
-        finalize(() => {
-          this.cargandoLista = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: lista => {
-          this.programaciones = Array.isArray(lista) ? lista : [];
-          this.cdr.detectChanges();
-        },
-        error: error => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
-          this.cdr.detectChanges();
-        },
-      });
+    this.recargar$.next();
   }
 
   get programacionesFiltradas(): ProgramacionPagoListaDto[] {

@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { map } from 'rxjs';
+import { catchError, EMPTY, forkJoin, map, of, Subject, switchMap, tap } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 import {
   AlmacenOpcionDto,
   BitacoraItemDto,
@@ -66,6 +67,10 @@ export class RecepcionMercaderia implements OnInit {
   private readonly router = inject(Router);
   private readonly recepcionService = inject(RecepcionService);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargarTodo$ = new Subject<number | null>();
+  private readonly recargarBandeja$ = new Subject<void>();
   readonly autorizadorActual = computed(() => {
     const usuario = this.auth.usuario();
     return usuario ? `${usuario.nombre} ${usuario.apellidos}`.trim() : '';
@@ -105,24 +110,89 @@ export class RecepcionMercaderia implements OnInit {
   recepcionId = computed(() => this.recepcionActual()?.id ?? null);
 
   ngOnInit(): void {
-    // NUEVO: ya no se piden los KPIs del dashboard aquí (esta pantalla no los muestra)
-    this.cargarCatalogosIniciales();
-    this.cargarBandeja();
-  }
+    this.sucursalContext.registrarProtectorCambios(
+      () => !this.vistaBandeja() && !this.cargando(),
+      this.destroyRef,
+    );
 
-  cargarBandeja(): void {
-    this.cargando.set(true);
-    this.recepcionService.listarBandeja('', this.bandejaFiltroTexto(), this.bandejaPagina()).subscribe({
-      next: (res) => {
+    this.recargarBandeja$
+      .pipe(
+        tap(() => {
+          this.cargando.set(true);
+          this.bandejaDatos.set([]);
+        }),
+        switchMap(() =>
+          this.recepcionService
+            .listarBandeja('', this.bandejaFiltroTexto(), this.bandejaPagina())
+            .pipe(
+              catchError((err) => {
+                this.cargando.set(false);
+                this.manejarError(err, 'Error al cargar la bandeja de recepciones.');
+                return EMPTY;
+              }),
+            ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
         this.bandejaDatos.set(res.items);
         this.bandejaTotalPaginas.set(res.totalPaginas || 1);
         this.cargando.set(false);
-      },
-      error: (err) => {
+      });
+
+    this.recargarTodo$
+      .pipe(
+        tap(() => {
+          this.cargando.set(true);
+          this.vistaBandeja.set(true);
+          this.bandejaPagina.set(1);
+          this.bandejaDatos.set([]);
+          this.ordenesPendientes.set([]);
+          this.almacenes.set([]);
+          this.reiniciar();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            ordenes: this.recepcionService.listarOrdenesPendientes().pipe(catchError(() => of([]))),
+            almacenes: this.recepcionService.listarAlmacenes().pipe(catchError(() => of([]))),
+            bandeja: this.recepcionService
+              .listarBandeja('', this.bandejaFiltroTexto(), this.bandejaPagina())
+              .pipe(
+                catchError((err) => {
+                  this.manejarError(err, 'Error al cargar la bandeja de recepciones.');
+                  return of({ items: [] as RecepcionBandejaDto[], totalPaginas: 1 });
+                }),
+              ),
+            sucursalId: of(sucursalId),
+          }),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ ordenes, almacenes, bandeja, sucursalId }) => {
+        const ordenesFiltradas =
+          sucursalId != null
+            ? ordenes.filter((o) => o.sucursalId == null || o.sucursalId === sucursalId)
+            : ordenes;
+        const almacenesFiltrados =
+          sucursalId != null
+            ? almacenes.filter((a) => a.sucursalId == null || a.sucursalId === sucursalId)
+            : almacenes;
+
+        this.ordenesPendientes.set(ordenesFiltradas);
+        this.almacenes.set(almacenesFiltrados);
+        this.bandejaDatos.set(bandeja.items);
+        this.bandejaTotalPaginas.set(bandeja.totalPaginas || 1);
         this.cargando.set(false);
-        this.manejarError(err, 'Error al cargar la bandeja de recepciones.');
-      },
-    });
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('POR_SUCURSAL')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargarTodo$.next(ctx.sucursalId));
+  }
+
+  cargarBandeja(): void {
+    this.recargarBandeja$.next();
   }
 
   // NUEVO: si el texto no cambió no se vuelve a consultar (Enter + blur ya no disparan dos veces)

@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -32,6 +33,7 @@ export class RegistrarCobranza implements OnInit {
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly mediosBancarios: ReadonlyArray<{ codigo: string; nombre: string }> = [
     { codigo: 'TRANSFERENCIA', nombre: 'Transferencia bancaria' },
@@ -61,12 +63,30 @@ export class RegistrarCobranza implements OnInit {
   });
 
   ngOnInit(): void {
-    const sucursalActiva = this.contextoSucursal.sucursalActivaId();
-    if (sucursalActiva && sucursalActiva > 0) {
-      this.formulario.patchValue({
-        sucursalId: sucursalActiva,
-        sucursalContableId: sucursalActiva,
-      });
+    this.contextoSucursal.registrarProtectorCambios?.(
+      () => this.formulario.dirty && !this.guardando,
+      this.destroyRef,
+    );
+
+    const aplicarSucursal = (sucursalActiva: number | null) => {
+      if (sucursalActiva && sucursalActiva > 0) {
+        this.formulario.patchValue({
+          sucursalId: sucursalActiva,
+          sucursalContableId: sucursalActiva,
+        });
+      }
+      this.confirmando = false;
+      this.mensajeError = '';
+      this.cdr.detectChanges();
+    };
+
+    if (typeof this.contextoSucursal.alcanceConsulta$ === 'function') {
+      this.contextoSucursal
+        .alcanceConsulta$('POR_SUCURSAL')
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((ctx) => aplicarSucursal(ctx.sucursalId));
+    } else {
+      aplicarSucursal(this.contextoSucursal.sucursalActivaId());
     }
 
     this.clientesService.listar().subscribe({

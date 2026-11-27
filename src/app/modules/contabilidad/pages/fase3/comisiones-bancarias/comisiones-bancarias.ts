@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
 import { MATRIZ_ACCESO_FASE3 } from '../../../../../core/config/acceso.config';
 import { SucursalCatalogo } from '../../../../../core/models/compras/catalogos';
 import {
@@ -48,6 +49,8 @@ export class ComisionesBancarias implements OnInit {
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly etiquetaCuenta = etiquetaCuentaBancaria;
@@ -80,9 +83,70 @@ export class ComisionesBancarias implements OnInit {
   };
 
   ngOnInit(): void {
-    const suc = this.contextoSucursal.sucursalActivaId();
-    if (suc && suc > 0) this.form.sucursalId = suc;
-    this.cargarDatos();
+    this.contextoSucursal.registrarProtectorCambios?.(
+      () => (Boolean(this.form.importe) || Boolean(this.form.referencia.trim())) && !this.procesando,
+      this.destroyRef,
+    );
+
+    this.recargar$
+      .pipe(
+        tap((sucursalId) => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.comisiones = [];
+          this.confirmando = false;
+          if (sucursalId && sucursalId > 0) {
+            this.form.sucursalId = sucursalId;
+          }
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            comisiones: this.bancosService.listarComisiones().pipe(catchError(() => of([]))),
+            cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
+            categorias: this.tesoreriaService.listarCategoriasEgreso().pipe(catchError(() => of([]))),
+            centros: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
+            sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
+            sucursalId: of(sucursalId),
+          }).pipe(
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => {
+          this.comisiones =
+            res.sucursalId != null
+              ? res.comisiones.filter((c) => c.sucursalId == null || c.sucursalId === res.sucursalId)
+              : res.comisiones;
+          this.cuentasBancarias = res.cuentas.filter((c) => c.habilitado);
+          this.categoriasEgreso = res.categorias.filter((c) => c.habilitado);
+          this.centrosCosto = res.centros;
+          this.sucursales = res.sucursales;
+
+          if (!this.form.sucursalId && this.sucursalesOperables.length > 0) {
+            this.form.sucursalId = this.sucursalesOperables[0].sucursalId;
+          }
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+
+    if (typeof this.contextoSucursal.alcanceConsulta$ === 'function') {
+      this.contextoSucursal
+        .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
+    } else {
+      this.recargar$.next(this.contextoSucursal.sucursalActivaId());
+    }
   }
 
   get cuentaSeleccionada(): CuentaBancariaDto | null {
@@ -133,40 +197,9 @@ export class ComisionesBancarias implements OnInit {
   }
 
   cargarDatos(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-
-    forkJoin({
-      comisiones: this.bancosService.listarComisiones().pipe(catchError(() => of([]))),
-      cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
-      categorias: this.tesoreriaService.listarCategoriasEgreso().pipe(catchError(() => of([]))),
-      centros: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
-      sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.comisiones = res.comisiones;
-          this.cuentasBancarias = res.cuentas.filter((c) => c.habilitado);
-          this.categoriasEgreso = res.categorias.filter((c) => c.habilitado);
-          this.centrosCosto = res.centros;
-          this.sucursales = res.sucursales;
-
-          if (!this.form.sucursalId && this.sucursalesOperables.length > 0) {
-            this.form.sucursalId = this.sucursalesOperables[0].sucursalId;
-          }
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    const sucId =
+      this.contextoSucursal.sucursalConsultaEfectivaId?.() ?? this.contextoSucursal.sucursalActivaId();
+    this.recargar$.next(sucId);
   }
 
   registrarComision(): void {

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_CONFIG } from '../../config/api.config';
@@ -21,8 +21,12 @@ export class VentasService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_CONFIG.baseUrl}/ventas`;
 
-  listar(): Observable<VentaListaDto[]> {
-    return this.http.get<VentaListaDto[]>(this.url);
+  listar(sucursalId?: number | null): Observable<VentaListaDto[]> {
+    let params = new HttpParams();
+    if (sucursalId !== null && sucursalId !== undefined && Number(sucursalId) > 0) {
+      params = params.set('sucursalId', String(Number(sucursalId)));
+    }
+    return this.http.get<VentaListaDto[]>(this.url, { params });
   }
 
   obtenerPorId(id: number): Observable<VentaDetalleDto> {

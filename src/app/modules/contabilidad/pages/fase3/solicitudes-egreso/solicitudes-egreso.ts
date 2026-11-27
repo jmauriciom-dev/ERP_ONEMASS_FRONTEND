@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
 import { MATRIZ_ACCESO_FASE3 } from '../../../../../core/config/acceso.config';
 import { SucursalCatalogo } from '../../../../../core/models/compras/catalogos';
 import {
@@ -44,6 +45,8 @@ export class SolicitudesEgreso implements OnInit {
   private readonly contextoSucursal = inject(ContextoSucursalFinanzasService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly rolesEscribir = [...MATRIZ_ACCESO_FASE3.SOLICITUDES_EGRESO_ESCRITURA];
@@ -101,11 +104,71 @@ export class SolicitudesEgreso implements OnInit {
   detallesForm: SolicitudEgresoDetalleCrearDto[] = [];
 
   ngOnInit(): void {
-    const sucursalActiva = this.contextoSucursal.sucursalActivaId();
-    if (sucursalActiva && sucursalActiva > 0) {
-      this.form.sucursalId = sucursalActiva;
+    this.contextoSucursal.registrarProtectorCambios?.(
+      () =>
+        (Boolean(this.form.concepto.trim()) || Boolean(this.form.importeSolicitado)) &&
+        !this.guardando,
+      this.destroyRef,
+    );
+
+    this.recargar$
+      .pipe(
+        tap((sucursalId) => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.errorConcurrencia = false;
+          this.solicitudes = [];
+          this.seleccionada = null;
+          this.pagina = 1;
+          this.filtros.sucursalId = sucursalId;
+          if (sucursalId && sucursalId > 0) {
+            this.form.sucursalId = sucursalId;
+          }
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            solicitudes: this.tesoreriaService
+              .listarSolicitudesEgreso(sucursalId)
+              .pipe(catchError(() => of([]))),
+            categorias: this.tesoreriaService.listarCategoriasEgreso().pipe(catchError(() => of([]))),
+            centrosCosto: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
+            sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
+          }).pipe(
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => {
+          this.solicitudes = res.solicitudes;
+          this.categorias = res.categorias.filter((c) => c.habilitado);
+          this.centrosCosto = res.centrosCosto;
+          this.sucursales = res.sucursales;
+
+          if (!this.form.sucursalId && this.sucursalesOperables.length > 0) {
+            this.form.sucursalId = this.sucursalesOperables[0].sucursalId;
+          }
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+
+    if (typeof this.contextoSucursal.alcanceConsulta$ === 'function') {
+      this.contextoSucursal
+        .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
+    } else {
+      this.recargar$.next(this.contextoSucursal.sucursalActivaId());
     }
-    this.cargarDatos();
   }
 
   get categoriaSeleccionada(): CategoriaEgresoDto | null {
@@ -205,45 +268,9 @@ export class SolicitudesEgreso implements OnInit {
   }
 
   cargarDatos(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-    this.errorConcurrencia = false;
-
-    forkJoin({
-      solicitudes: this.tesoreriaService.listarSolicitudesEgreso().pipe(catchError(() => of([]))),
-      categorias: this.tesoreriaService.listarCategoriasEgreso().pipe(catchError(() => of([]))),
-      centrosCosto: this.centrosCostoService.listar().pipe(catchError(() => of([]))),
-      sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.solicitudes = res.solicitudes;
-          this.categorias = res.categorias.filter((c) => c.habilitado);
-          this.centrosCosto = res.centrosCosto;
-          this.sucursales = res.sucursales;
-
-          if (!this.form.sucursalId && this.sucursalesOperables.length > 0) {
-            this.form.sucursalId = this.sucursalesOperables[0].sucursalId;
-          }
-          if (this.seleccionada) {
-            this.seleccionada =
-              this.solicitudes.find(
-                (s) => s.solicitudEgresoId === this.seleccionada?.solicitudEgresoId,
-              ) ?? null;
-          }
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    const sucId =
+      this.contextoSucursal.sucursalConsultaEfectivaId?.() ?? this.contextoSucursal.sucursalActivaId();
+    this.recargar$.next(sucId);
   }
 
   agregarDetalle(): void {

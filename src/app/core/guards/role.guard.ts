@@ -13,9 +13,45 @@ import {
   ROLES_SOLO_LECTURA_FINANZAS,
 } from '../config/acceso.config';
 import { AuthService } from '../services/auth';
+import { SucursalContextService } from '../services/sucursal-context.service';
+
+export function validarQuerySucursalEnRuta(
+  route: ActivatedRouteSnapshot,
+  sucursalContext: SucursalContextService,
+  router: Router,
+): UrlTree | null {
+  const rawSucursal =
+    route?.queryParamMap?.get?.('sucursalId') ??
+    (route?.queryParams?.['sucursalId'] as string | undefined);
+  if (rawSucursal === null || rawSucursal === undefined || String(rawSucursal).trim() === '') {
+    return null;
+  }
+
+  const tieneAlcanceCargado =
+    sucursalContext.alcanceSucursales() !== null || sucursalContext.sucursales().length > 0;
+  if (!tieneAlcanceCargado) {
+    return null;
+  }
+
+  const validacion = sucursalContext.validarSucursalParametro(rawSucursal);
+  if (!validacion.valida) {
+    sucursalContext.notificarErrorTerritorial(
+      validacion.mensaje ??
+        'Alcance territorial insuficiente: no tienes autorización para la sucursal indicada en la URL.',
+    );
+    return (
+      router.createUrlTree?.(['/acceso-denegado'], {
+        queryParams: { motivo: 'alcance-territorial' },
+      }) ?? router.parseUrl('/acceso-denegado?motivo=alcance-territorial')
+    );
+  }
+
+  return null;
+}
 
 export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const auth = inject(AuthService);
+  const sucursalContext = inject(SucursalContextService);
   const router = inject(Router);
   const modoDesarrollo = isDevMode();
 
@@ -23,6 +59,11 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
     map(usuario => {
       if (!usuario) {
         return router.parseUrl('/');
+      }
+
+      const bloqueoSucursal = validarQuerySucursalEnRuta(route, sucursalContext, router);
+      if (bloqueoSucursal) {
+        return bloqueoSucursal;
       }
 
       const rolesPermitidos = route.data['roles'] as string[] | undefined;

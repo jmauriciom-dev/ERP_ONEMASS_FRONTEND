@@ -1,11 +1,14 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { catchError, EMPTY, Subject, switchMap, tap } from 'rxjs';
 import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 import { OrdenCompraLista } from '../../../../core/models/compras/orden-compra';
 import { AuthService } from '../../../../core/services/auth';
 import { OrdenCompraService } from '../../../../core/services/compras/orden-compra.service';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 
 @Component({
@@ -17,6 +20,9 @@ import { mensajeDeError } from '../../../../core/utils/mensaje-error';
 export class BandejaOrdenes implements OnInit {
   private readonly api = inject(OrdenCompraService);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<void>();
   readonly puedeGestionar = () => this.auth.tieneRol('ANALISTA_COMPRAS', ROL_GENERAL_PRUEBAS);
   readonly ordenes = signal<OrdenCompraLista[]>([]);
   readonly busqueda = signal('');
@@ -32,20 +38,39 @@ export class BandejaOrdenes implements OnInit {
     );
   });
 
-  ngOnInit(): void { this.cargar(); }
+  ngOnInit(): void {
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando.set(true);
+          this.error.set('');
+          this.ordenes.set([]);
+        }),
+        switchMap(() =>
+          this.api.listar().pipe(
+            catchError((e) => {
+              this.error.set(mensajeDeError(e, 'No se pudieron cargar las órdenes de compra.'));
+              this.cargando.set(false);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((ordenes) => {
+        this.ordenes.set(
+          this.puedeGestionar() ? ordenes : ordenes.filter((o) => o.tipoCompra === 'SERVICIO'),
+        );
+        this.cargando.set(false);
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.recargar$.next());
+  }
 
   cargar(): void {
-    this.cargando.set(true);
-    this.error.set('');
-    this.api.listar().subscribe({
-      next: ordenes => {
-        this.ordenes.set(this.puedeGestionar() ? ordenes : ordenes.filter(o => o.tipoCompra === 'SERVICIO'));
-        this.cargando.set(false);
-      },
-      error: e => {
-        this.error.set(mensajeDeError(e, 'No se pudieron cargar las órdenes de compra.'));
-        this.cargando.set(false);
-      },
-    });
+    this.recargar$.next();
   }
 }

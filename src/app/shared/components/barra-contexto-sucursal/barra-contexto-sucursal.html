@@ -1,0 +1,70 @@
+<section class="barra-sucursal" role="region" aria-label="Contexto territorial de sucursal">
+  <div class="barra-sucursal__fila">
+    <div class="barra-sucursal__identidad">
+      <span class="barra-sucursal__label">Sucursal activa:</span>
+      <strong class="barra-sucursal__nombre" data-testid="sucursal-activa-banner">
+        {{ sucursalContext.etiquetaSucursalActiva() }}
+      </strong>
+    </div>
+
+    <div class="barra-sucursal__alcance">
+      @if (configPantalla().alcance === 'CORPORATIVA') {
+        <span class="barra-sucursal__badge barra-sucursal__badge--corporativa">
+          Información corporativa
+        </span>
+        <span class="barra-sucursal__ayuda">
+          Estos datos son globales de la empresa y no cambian al seleccionar otra sucursal.
+        </span>
+      } @else if (configPantalla().alcance === 'POR_SUCURSAL') {
+        <span class="barra-sucursal__badge barra-sucursal__badge--local">
+          Alcance: Por sucursal
+        </span>
+      } @else {
+        @if (sucursalContext.puedeUsarModoConsolidado()) {
+          <div class="barra-sucursal__toggle" role="group" aria-label="Modo de consulta territorial">
+            <button
+              type="button"
+              class="barra-sucursal__btn"
+              [class.barra-sucursal__btn--activo]="!sucursalContext.modoConsolidado()"
+              [attr.aria-pressed]="!sucursalContext.modoConsolidado()"
+              (click)="cambiarModo(false)"
+            >
+              Sucursal activa
+            </button>
+            <button
+              type="button"
+              class="barra-sucursal__btn"
+              [class.barra-sucursal__btn--activo]="sucursalContext.modoConsolidado()"
+              [attr.aria-pressed]="sucursalContext.modoConsolidado()"
+              (click)="cambiarModo(true)"
+            >
+              Todas las sucursales
+            </button>
+          </div>
+        } @else {
+          <span class="barra-sucursal__badge barra-sucursal__badge--local">
+            Alcance: Sucursal activa
+          </span>
+        }
+      }
+    </div>
+  </div>
+
+  @if (configPantalla().notaAlcance; as nota) {
+    <p class="barra-sucursal__nota">{{ nota }}</p>
+  }
+
+  @if (sucursalContext.errorTerritorial(); as errorMsg) {
+    <div class="barra-sucursal__alerta" role="alert">
+      <span>{{ errorMsg }}</span>
+      <button
+        type="button"
+        class="barra-sucursal__alerta-cerrar"
+        aria-label="Cerrar alerta territorial"
+        (click)="cerrarErrorTerritorial()"
+      >
+        ×
+      </button>
+    </div>
+  }
+</section>

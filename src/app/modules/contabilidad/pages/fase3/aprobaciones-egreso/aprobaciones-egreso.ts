@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../core/services/sucursal-context.service';
 import { MATRIZ_ACCESO_FASE3 } from '../../../../../core/config/acceso.config';
 import { SucursalCatalogo } from '../../../../../core/models/compras/catalogos';
 import {
@@ -30,7 +32,10 @@ export class AprobacionesEgreso implements OnInit {
   private readonly catalogosService = inject(CatalogosService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly rolesDecidir = [...MATRIZ_ACCESO_FASE3.SOLICITUDES_EGRESO_DECIDIR];
@@ -52,7 +57,53 @@ export class AprobacionesEgreso implements OnInit {
   confirmandoDecision = false;
 
   ngOnInit(): void {
-    this.cargar();
+    this.sucursalContext.registrarProtectorCambios(
+      () => this.confirmandoDecision && !this.procesando,
+      this.destroyRef,
+    );
+
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.errorConcurrencia = false;
+          this.solicitudes = [];
+          this.seleccionada = null;
+          this.confirmandoDecision = false;
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            solicitudes: this.tesoreriaService
+              .listarSolicitudesEgreso(sucursalId)
+              .pipe(catchError(() => of([]))),
+            sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
+          }).pipe(
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => {
+          this.solicitudes = res.solicitudes;
+          this.sucursales = res.sucursales;
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
   }
 
   get usuarioActualId(): number | null {
@@ -91,37 +142,7 @@ export class AprobacionesEgreso implements OnInit {
   }
 
   cargar(): void {
-    this.cargando = true;
-    this.mensajeError = '';
-    this.errorConcurrencia = false;
-
-    forkJoin({
-      solicitudes: this.tesoreriaService.listarSolicitudesEgreso().pipe(catchError(() => of([]))),
-      sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.solicitudes = res.solicitudes;
-          this.sucursales = res.sucursales;
-          if (this.seleccionada) {
-            this.seleccionada =
-              this.solicitudes.find(
-                (s) => s.solicitudEgresoId === this.seleccionada?.solicitudEgresoId,
-              ) ?? null;
-          }
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   seleccionar(sol: SolicitudEgresoDto): void {

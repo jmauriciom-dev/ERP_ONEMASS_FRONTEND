@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { SucursalContextService } from '../../../../../core/services/sucursal-context.service';
 import { MATRIZ_ACCESO_FASE3 } from '../../../../../core/config/acceso.config';
 import {
   CajaDto,
@@ -39,7 +41,10 @@ export class OperacionesCajaBanco implements OnInit {
   private readonly cuentasService = inject(CuentasBancariasService);
   private readonly errorService = inject(ErrorFinanzasService);
   private readonly auth = inject(AuthService);
+  private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly etiquetaCuenta = etiquetaCuentaBancaria;
@@ -67,7 +72,59 @@ export class OperacionesCajaBanco implements OnInit {
   };
 
   ngOnInit(): void {
-    this.cargarCatalogos();
+    this.sucursalContext.registrarProtectorCambios(
+      () =>
+        (Boolean(this.form.cajaId) || Boolean(this.form.importe) || Boolean(this.form.referencia.trim())) &&
+        !this.procesando,
+      this.destroyRef,
+    );
+
+    this.recargar$
+      .pipe(
+        tap(() => {
+          this.cargando = true;
+          this.mensajeError = '';
+          this.cajas = [];
+          this.movimientosCajaBanco = [];
+          this.form.cajaId = null;
+          this.confirmando = false;
+          this.resultado = null;
+          this.cdr.detectChanges();
+        }),
+        switchMap((sucursalId) =>
+          forkJoin({
+            cajas: this.cajaService.listarCajas(sucursalId).pipe(catchError(() => of([]))),
+            cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
+            movimientos: this.bancosService.listarMovimientosBancarios().pipe(catchError(() => of([]))),
+          }).pipe(
+            finalize(() => {
+              this.cargando = false;
+              this.cdr.detectChanges();
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => {
+          this.cajas = res.cajas;
+          this.cuentasBancarias = res.cuentas;
+          this.movimientosCajaBanco = res.movimientos.filter((m) => {
+            const texto = `${m.tipoMovimiento} ${m.documentoOrigenTipo}`.toUpperCase();
+            return texto.includes('CAJA') || texto.includes('DEPOSITO') || texto.includes('RETIRO');
+          });
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
+          this.cdr.detectChanges();
+        },
+      });
+
+    this.sucursalContext
+      .alcanceConsulta$('POR_SUCURSAL')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
   }
 
   get tieneRolOperar(): boolean {
@@ -114,33 +171,7 @@ export class OperacionesCajaBanco implements OnInit {
   }
 
   cargarCatalogos(): void {
-    this.cargando = true;
-    forkJoin({
-      cajas: this.cajaService.listarCajas().pipe(catchError(() => of([]))),
-      cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
-      movimientos: this.bancosService.listarMovimientosBancarios().pipe(catchError(() => of([]))),
-    })
-      .pipe(
-        finalize(() => {
-          this.cargando = false;
-          this.cdr.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (res) => {
-          this.cajas = res.cajas;
-          this.cuentasBancarias = res.cuentas;
-          this.movimientosCajaBanco = res.movimientos.filter((m) => {
-            const texto = `${m.tipoMovimiento} ${m.documentoOrigenTipo}`.toUpperCase();
-            return texto.includes('CAJA') || texto.includes('DEPOSITO') || texto.includes('RETIRO');
-          });
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
-          this.cdr.detectChanges();
-        },
-      });
+    this.recargar$.next(this.sucursalContext.sucursalActivaId());
   }
 
   ejecutarOperacion(): void {
