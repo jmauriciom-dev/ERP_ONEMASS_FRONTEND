@@ -1,0 +1,503 @@
+<section class="asistente-xml card border-0 shadow-sm mb-4" aria-label="Asistente de importación de factura XML">
+  <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <h2 class="h5 fw-bold mb-0">
+        <i class="bi bi-file-earmark-code me-2 text-primary" aria-hidden="true"></i>
+        Importar factura de proveedor (XML)
+      </h2>
+      <small class="text-muted">
+        Normalización, simulación sin persistencia y confirmación idempotente en Backend.
+      </small>
+    </div>
+
+    <div class="d-flex gap-2 align-items-center">
+      <button
+        *ngIf="puedeSimularFallback && !confirmacion"
+        type="button"
+        class="btn btn-sm btn-outline-warning"
+        (click)="abrirSimuladorDesdeRecepcion.emit(precarga)"
+      >
+        <i class="bi bi-sliders me-1" aria-hidden="true"></i>
+        Usar simulador (Dev)
+      </button>
+      <button
+        type="button"
+        class="btn-close"
+        aria-label="Cerrar asistente de importación XML"
+        (click)="cerrar.emit()"
+      ></button>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <!-- Indicador de 5 pasos -->
+    <nav aria-label="Pasos de importación XML" class="mb-4">
+      <ol class="pasos-wizard">
+        <li
+          *ngFor="let p of pasos"
+          class="paso-item"
+          [class.activo]="pasoActual === p.numero"
+          [class.completado]="pasoActual > p.numero"
+        >
+          <button
+            type="button"
+            class="paso-btn"
+            [disabled]="(p.numero > 1 && !simulacion && pasoActual < p.numero) || (p.numero === 5 && !confirmacion)"
+            (click)="irAPaso(p.numero)"
+          >
+            <span class="paso-num">{{ p.numero }}</span>
+            <span class="paso-txt">{{ p.titulo }}</span>
+          </button>
+        </li>
+      </ol>
+    </nav>
+
+    <!-- Precarga desde recepción pendiente -->
+    <div *ngIf="precarga" class="alert alert-info py-2 px-3 small mb-3">
+      <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>
+      <strong>Relación precargada:</strong>
+      Sucursal {{ precarga.sucursalNombre || ('#' + precarga.sucursalId) }} ·
+      OC {{ precarga.numeroOrdenCompra || ('#' + precarga.ordenCompraId) }} ·
+      Recepción {{ precarga.numeroRecepcion || precarga.recepcionIds.join(', ') }}
+    </div>
+
+    <!-- Banner de error -->
+    <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert">
+      <div>
+        <i class="bi bi-exclamation-octagon-fill me-2" aria-hidden="true"></i>
+        <span>{{ mensajeError }}</span>
+      </div>
+      <button
+        *ngIf="simulacionExpiradaOConflicto && archivoXml"
+        type="button"
+        class="btn btn-sm btn-warning fw-semibold"
+        [disabled]="simulando"
+        (click)="volverASimular()"
+      >
+        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
+        {{ simulando ? 'Simulando...' : 'Volver a simular' }}
+      </button>
+    </div>
+
+    <!-- PASO 1: ARCHIVO -->
+    <div *ngIf="pasoActual === 1">
+      <h3 class="h6 fw-bold mb-3">Paso 1: Selección de archivo XML y CDR opcional</h3>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label for="inputArchivoXml" class="form-label fw-semibold">
+            Factura electrónica (.xml) <span class="text-danger">*</span>
+          </label>
+          <input
+            #inputXmlRef
+            id="inputArchivoXml"
+            type="file"
+            class="form-control"
+            accept=".xml,text/xml,application/xml"
+            (change)="onArchivoXmlSeleccionado($event)"
+          />
+          <div class="form-text">Obligatorio · Extensión <code>.xml</code> · Máximo 5 MB · No vacío.</div>
+          <div *ngIf="archivoXml" class="mt-2 small text-success fw-medium">
+            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+            {{ archivoXml.name }} ({{ (archivoXml.size / 1024) | number: '1.1-2' }} KB)
+          </div>
+          <div *ngIf="errorArchivoXml" class="text-danger small mt-1" role="alert">
+            {{ errorArchivoXml }}
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <label for="inputArchivoCdr" class="form-label fw-semibold">
+            Constancia de recepción CDR (.xml o .zip, opcional)
+          </label>
+          <div class="input-group">
+            <input
+              #inputCdrRef
+              id="inputArchivoCdr"
+              type="file"
+              class="form-control"
+              accept=".xml,.zip,application/zip,text/xml"
+              (change)="onArchivoCdrSeleccionado($event)"
+            />
+            <button
+              *ngIf="archivoCdr"
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="limpiarArchivoCdr(inputCdrRef)"
+            >
+              Quitar
+            </button>
+          </div>
+          <div class="form-text">Opcional · <code>.xml</code> o <code>.zip</code> · Máximo 5 MB.</div>
+          <div *ngIf="archivoCdr" class="mt-2 small text-success fw-medium">
+            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+            {{ archivoCdr.name }} ({{ (archivoCdr.size / 1024) | number: '1.1-2' }} KB)
+          </div>
+          <div *ngIf="errorArchivoCdr" class="text-danger small mt-1" role="alert">
+            {{ errorArchivoCdr }}
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-4">
+        <button type="button" class="btn btn-outline-secondary" (click)="cerrar.emit()">Cancelar</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!archivoXml || simulando"
+          (click)="interpretarXmlPaso1()"
+        >
+          <span *ngIf="simulando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+          {{ simulando ? 'Interpretando XML...' : 'Interpretar XML y continuar' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- PASO 2: DATOS INTERPRETADOS -->
+    <div *ngIf="pasoActual === 2 && simulacion as sim">
+      <h3 class="h6 fw-bold mb-3">Paso 2: Datos interpretados por el Backend</h3>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <div class="p-3 bg-light rounded border h-100">
+            <div class="text-muted small">Proveedor y RUC</div>
+            <div class="fw-bold">{{ sim.razonSocialProveedor || 'No identificado en maestros' }}</div>
+            <div class="font-monospace small">RUC: {{ sim.rucEmisor }}</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-3 bg-light rounded border h-100">
+            <div class="text-muted small">Comprobante y Fecha</div>
+            <div class="fw-bold">{{ sim.tipoComprobanteCodigo }} · {{ sim.serie }}-{{ sim.numero }}</div>
+            <div class="small">Emisión: {{ sim.fechaEmision | date: 'dd/MM/yyyy' }}
+              <span *ngIf="sim.fechaVencimiento"> · Venc.: {{ sim.fechaVencimiento | date: 'dd/MM/yyyy' }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-3 bg-light rounded border h-100">
+            <div class="text-muted small">Moneda e Importes</div>
+            <div class="small">Moneda: <strong>{{ sim.monedaCodigo }}</strong> (TC: {{ sim.tipoCambio | number: '1.2-4' }})</div>
+            <div class="small">Base imp.: {{ (sim.baseGravada || sim.subtotal) | formatoMoneda:sim.monedaCodigo }} · IGV: {{ sim.impuesto | formatoMoneda:sim.monedaCodigo }}</div>
+            <div class="fw-bold text-primary">Total: {{ sim.importeTotal | formatoMoneda:sim.monedaCodigo }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Evidencia SHA-256, Firma y CDR -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <div class="p-3 border rounded h-100">
+            <div class="small text-muted">Integridad XML y Firma digital</div>
+            <div class="small mt-1">
+              <strong>SHA-256 XML:</strong>
+              <code class="d-block text-break mt-1">{{ sim.hashSha256Xml || 'No disponible' }}</code>
+            </div>
+            <div class="mt-2 small">
+              <strong>Firma digital:</strong>
+              <span class="badge ms-1" [ngClass]="sim.contieneFirmaDigital ? 'bg-warning-subtle text-dark border' : 'bg-secondary-subtle text-secondary'">
+                {{ etiquetaFirmaDigital }}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="p-3 border rounded h-100">
+            <div class="small text-muted">Constancia CDR SUNAT</div>
+            <div class="small mt-1 fw-semibold">{{ etiquetaEstadoCdr }}</div>
+            <div *ngIf="sim.codigoRespuestaCdr" class="small mt-1">
+              Código: <code>{{ sim.codigoRespuestaCdr }}</code> · {{ sim.descripcionRespuestaCdr || 'Sin descripción' }}
+            </div>
+            <div *ngIf="sim.hashSha256Cdr" class="small mt-1">
+              SHA-256 CDR: <code class="text-break">{{ sim.hashSha256Cdr }}</code>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Líneas interpretadas -->
+      <div class="table-responsive border rounded mb-3">
+        <table class="table table-sm align-middle mb-0" aria-label="Líneas interpretadas del XML">
+          <thead class="table-light">
+            <tr>
+              <th>#</th>
+              <th>Código</th>
+              <th>Descripción</th>
+              <th class="text-end">Cantidad</th>
+              <th class="text-end">Valor Unit.</th>
+              <th class="text-end">IGV</th>
+              <th class="text-end">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let l of sim.lineas">
+              <td>{{ l.numeroLinea }}</td>
+              <td class="font-monospace small">{{ l.codigoProducto }}</td>
+              <td>{{ l.descripcion }}</td>
+              <td class="text-end">{{ l.cantidadDocumento }}</td>
+              <td class="text-end">{{ l.precioDocumento | formatoMoneda:sim.monedaCodigo }}</td>
+              <td class="text-end">{{ l.importeImpuesto | formatoMoneda:sim.monedaCodigo }}</td>
+              <td class="text-end fw-semibold">{{ l.importeTotal | formatoMoneda:sim.monedaCodigo }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-between">
+        <button type="button" class="btn btn-outline-secondary" (click)="pasoActual = 1">Atrás: Archivo</button>
+        <button type="button" class="btn btn-primary" (click)="pasoActual = 3">Continuar a Relación</button>
+      </div>
+    </div>
+
+    <!-- PASO 3: RELACIÓN -->
+    <div *ngIf="pasoActual === 3 && simulacion as sim">
+      <h3 class="h6 fw-bold mb-3">Paso 3: Revisar sucursal, orden de compra, recepciones y propuestas</h3>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <label for="xmlSucursalRel" class="form-label small fw-semibold">Sucursal</label>
+          <select id="xmlSucursalRel" class="form-select form-select-sm" [(ngModel)]="sucursalId">
+            <option [ngValue]="null">Automática / según recepción</option>
+            <option *ngFor="let s of sucursalesDisponibles" [ngValue]="s.sucursalId">
+              {{ s.codigo }} — {{ s.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-4">
+          <label for="xmlOcRel" class="form-label small fw-semibold">Orden de compra</label>
+          <select id="xmlOcRel" class="form-select form-select-sm" [(ngModel)]="ordenCompraId">
+            <option [ngValue]="null">Detectar / sin especificar</option>
+            <option *ngFor="let oc of ordenesCompra" [ngValue]="oc.ordenCompraId">
+              {{ oc.numero }} — {{ oc.proveedorRazonSocial }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-4">
+          <label for="xmlTcRel" class="form-label small fw-semibold">Tipo de cambio (opcional)</label>
+          <input
+            id="xmlTcRel"
+            type="number"
+            step="0.0001"
+            min="0"
+            class="form-control form-control-sm"
+            [(ngModel)]="tipoCambio"
+            placeholder="Ej. 3.75"
+          />
+        </div>
+      </div>
+
+      <!-- Selección de una o varias recepciones -->
+      <div class="mb-3">
+        <div class="small fw-semibold mb-2">Recepciones vinculadas ({{ recepcionIdsSeleccionadas.length }} seleccionadas)</div>
+        <div *ngIf="recepcionesDisponiblesRelacion.length === 0" class="text-muted small border rounded p-2">
+          No hay recepciones pendientes en este filtro; el Backend mantendrá las referencias del XML si existen.
+        </div>
+        <div class="row g-2" *ngIf="recepcionesDisponiblesRelacion.length > 0">
+          <div class="col-md-6" *ngFor="let r of recepcionesDisponiblesRelacion">
+            <label class="d-flex align-items-start gap-2 border rounded p-2 bg-light-subtle cursor-pointer">
+              <input
+                type="checkbox"
+                class="form-check-input mt-1"
+                [checked]="recepcionIdsSeleccionadas.includes(r.recepcionId)"
+                (change)="toggleRecepcion(r.recepcionId)"
+              />
+              <span class="small">
+                <strong>{{ r.numero }}</strong> · OC {{ r.numeroOrdenCompra }}<br/>
+                <span class="text-muted">
+                  {{ r.sucursalNombre || ('Sucursal #' + r.sucursalId) }} · Saldo: {{ r.saldoPendienteTotal }} · {{ r.estadoFacturacion }}
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Propuestas devueltas por el Backend -->
+      <div *ngIf="sim.recepcionesPropuestas.length > 0" class="card bg-light border-0 mb-3">
+        <div class="card-body py-2 px-3">
+          <div class="small fw-bold mb-2">
+            <i class="bi bi-stars text-primary me-1" aria-hidden="true"></i>
+            Propuestas devueltas por el Backend ({{ sim.recepcionesPropuestas.length }})
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button
+              *ngFor="let prop of sim.recepcionesPropuestas"
+              type="button"
+              class="btn btn-sm"
+              [ngClass]="recepcionIdsSeleccionadas.includes(prop.recepcionId) ? 'btn-primary' : 'btn-outline-primary'"
+              (click)="aplicarPropuestaBackend(prop)"
+            >
+              {{ prop.numero }} (OC {{ prop.numeroOrdenCompra }} · Saldo {{ prop.saldoPendienteTotal }})
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between">
+        <button type="button" class="btn btn-outline-secondary" (click)="pasoActual = 2">Atrás: Datos</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="simulando"
+          (click)="reSimularRelacionPaso3()"
+        >
+          <span *ngIf="simulando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+          {{ simulando ? 'Evaluando relación...' : 'Evaluar relación y ver simulación' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- PASO 4: SIMULACIÓN -->
+    <div *ngIf="pasoActual === 4 && simulacion as sim">
+      <h3 class="h6 fw-bold mb-3">Paso 4: Resultado de simulación previa a confirmar</h3>
+
+      <div class="row g-2 mb-3">
+        <div class="col-sm-6 col-lg-3">
+          <div class="p-2 border rounded small">
+            <div class="text-muted">Proveedor válido</div>
+            <strong [class.text-success]="sim.proveedorValido" [class.text-danger]="!sim.proveedorValido">
+              {{ sim.proveedorValido ? 'Sí' : 'No' }}
+            </strong>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="p-2 border rounded small">
+            <div class="text-muted">Documento no duplicado</div>
+            <strong [class.text-success]="documentoNoDuplicado" [class.text-danger]="!documentoNoDuplicado">
+              {{ documentoNoDuplicado ? 'Sin duplicados' : 'Duplicado detectado' }}
+            </strong>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="p-2 border rounded small">
+            <div class="text-muted">Sucursal / OC / Recepción</div>
+            <strong [class.text-success]="ocYRecepcionCompatibles" [class.text-danger]="!ocYRecepcionCompatibles">
+              {{ sim.sucursalNombre || (sim.sucursalId ? 'Sucursal #' + sim.sucursalId : 'Sin sucursal') }} ·
+              {{ ocYRecepcionCompatibles ? 'Compatibles' : 'Con alertas' }}
+            </strong>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="p-2 border rounded small">
+            <div class="text-muted">PuedeConfirmar</div>
+            <span class="badge" [ngClass]="sim.puedeConfirmar ? 'bg-success' : 'bg-danger'">
+              {{ sim.puedeConfirmar ? 'SÍ (Habilitado)' : 'NO (Bloqueado)' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cuadres contables -->
+      <div class="d-flex flex-wrap gap-2 mb-3 small">
+        <span class="badge border" [ngClass]="sim.cantidadesValidas ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'">
+          Cantidades: {{ sim.cantidadesValidas ? 'Cuadran' : 'Con diferencia' }}
+        </span>
+        <span class="badge border" [ngClass]="sim.preciosCoinciden ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-dark'">
+          Precios: {{ sim.preciosCoinciden ? 'Coinciden' : 'Con diferencia' }}
+        </span>
+        <span class="badge border bg-light text-dark">
+          Moneda: {{ sim.monedaCodigo }}
+        </span>
+        <span class="badge border" [ngClass]="sim.igvValido ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'">
+          IGV: {{ sim.igvValido ? 'Válido' : 'Observado' }}
+        </span>
+        <span class="badge border" [ngClass]="sim.totalesCuadran ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'">
+          Totales: {{ sim.totalesCuadran ? 'Cuadran' : 'Descuadre' }}
+        </span>
+        <span *ngIf="sim.esFacturacionParcial" class="badge bg-info-subtle text-info border">
+          Facturación parcial
+        </span>
+      </div>
+
+      <!-- Diferencias -->
+      <div *ngIf="sim.diferencias.length > 0" class="mb-3">
+        <div class="small fw-bold mb-1">Diferencias detectadas ({{ sim.diferencias.length }})</div>
+        <ul class="list-group list-group-flush border rounded small">
+          <li *ngFor="let d of sim.diferencias" class="list-group-item d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <span class="badge me-2" [ngClass]="d.severidad === 'ERROR' ? 'bg-danger' : 'bg-warning text-dark'">
+                {{ d.severidad }}
+              </span>
+              <strong>{{ d.campo }}:</strong> {{ d.mensaje }}
+            </div>
+            <small class="text-muted text-nowrap" *ngIf="d.valorEsperado || d.valorDocumento">
+              Esp: {{ d.valorEsperado || '-' }} / Doc: {{ d.valorDocumento || '-' }}
+            </small>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Observaciones -->
+      <div *ngIf="sim.observaciones.length > 0" class="alert alert-warning py-2 px-3 small mb-3">
+        <strong>Observaciones:</strong>
+        <ul class="mb-0 mt-1 ps-3">
+          <li *ngFor="let obs of sim.observaciones">{{ obs }}</li>
+        </ul>
+      </div>
+
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary" (click)="pasoActual = 3">Atrás: Relación</button>
+        <div class="d-flex gap-2">
+          <button
+            type="button"
+            class="btn btn-outline-primary"
+            [disabled]="simulando || confirmando"
+            (click)="volverASimular()"
+          >
+            Volver a simular
+          </button>
+          <button
+            type="button"
+            class="btn btn-success"
+            [disabled]="!sim.puedeConfirmar || confirmando || simulando"
+            (click)="confirmarImportacion()"
+          >
+            <span *ngIf="confirmando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            {{ confirmando ? 'Confirmando...' : 'Confirmar registro de factura' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 5: CONFIRMACIÓN -->
+    <div *ngIf="pasoActual === 5 && confirmacion as conf">
+      <div
+        class="alert d-flex flex-wrap justify-content-between align-items-center gap-3"
+        [ngClass]="conf.resultadoConfirmacion === 'EXISTENTE' ? 'alert-info' : 'alert-success'"
+        role="status"
+      >
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge" [ngClass]="conf.resultadoConfirmacion === 'EXISTENTE' ? 'bg-info text-dark' : 'bg-success'">
+              {{ conf.resultadoConfirmacion || (conf.esIdempotente ? 'EXISTENTE' : 'CREADO') }}
+            </span>
+            <span class="badge bg-warning-subtle text-dark border">{{ conf.estado }}</span>
+            <span class="badge bg-light text-dark border">Origen: {{ conf.canalOrigen }}</span>
+          </div>
+          <h3 class="h5 fw-bold mb-1">
+            {{ conf.resultadoConfirmacion === 'EXISTENTE' ? 'Confirmación idempotente: factura ya registrada' : 'Factura registrada correctamente' }}
+          </h3>
+          <p class="mb-0 small">
+            Comprobante #{{ conf.comprobanteProveedorId }} ({{ conf.serieNumero }}) · Estado inicial:
+            <strong>{{ conf.estado }}</strong> · {{ conf.mensaje }}
+          </p>
+        </div>
+
+        <div class="d-flex gap-2">
+          <button
+            type="button"
+            class="btn btn-primary"
+            (click)="solicitarValidar.emit(conf.comprobanteProveedorId)"
+          >
+            <i class="bi bi-shield-check me-1" aria-hidden="true"></i>
+            Validar comprobante
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="cerrar.emit()">
+            Volver a bandeja
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

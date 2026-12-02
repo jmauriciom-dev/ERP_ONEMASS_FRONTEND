@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -16,7 +16,11 @@ export class ComprobantesProveedorService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/comprobantes-proveedor`;
 
-  listar(): Observable<ComprobanteProveedorListaDto[]> {
+  listar(sucursalId?: number | null): Observable<ComprobanteProveedorListaDto[]> {
+    if (sucursalId !== null && sucursalId !== undefined && sucursalId > 0) {
+      const params = new HttpParams().set('sucursalId', String(sucursalId));
+      return this.http.get<ComprobanteProveedorListaDto[]>(this.url, { params });
+    }
     return this.http.get<ComprobanteProveedorListaDto[]>(this.url);
   }
 

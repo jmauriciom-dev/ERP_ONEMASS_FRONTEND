@@ -21,3 +21,4 @@ export * from './fase3-tesoreria';
 export * from './fase4a-conciliacion';
 export * from './fase4d-estados-financieros';
 export * from './fase5-contabilidad-tributaria';
+export * from './ingreso-factura-proveedor';

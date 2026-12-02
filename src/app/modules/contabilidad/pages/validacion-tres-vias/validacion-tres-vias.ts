@@ -181,7 +181,7 @@ export class ValidacionTresVias implements OnInit {
               typeof error.error === 'string' ? JSON.parse(error.error) : error.error;
 
             this.cuentaGenerada = {
-              tipo: respuesta?.tipo ?? 'CONFLICTO',
+              tipo: 'EXISTENTE',
 
               mensaje: respuesta?.mensaje ?? 'El comprobante ya tiene una cuenta por pagar.',
 
@@ -307,8 +307,15 @@ export class ValidacionTresVias implements OnInit {
             this.mensajeErrorValidacion =
               'No se encontró el comprobante o su expediente de validación.';
           } else if (error.status === 409) {
-            this.mensajeErrorValidacion =
-              'La validación ya fue ejecutada o el comprobante ya tiene un resultado definitivo.';
+            this.mensajeExitoValidacion =
+              'La validación ya fue ejecutada previamente para este comprobante.';
+            this.cargar(this.comprobanteProveedorId, true);
+          } else if (
+            error.status === 400 &&
+            String(error.error?.mensaje ?? '').toLowerCase().includes('ya fue validado')
+          ) {
+            this.mensajeExitoValidacion =
+              error.error?.mensaje || 'El comprobante ya fue validado previamente.';
             this.cargar(this.comprobanteProveedorId, true);
           } else if (error.status === 0) {
             this.mensajeErrorValidacion =
