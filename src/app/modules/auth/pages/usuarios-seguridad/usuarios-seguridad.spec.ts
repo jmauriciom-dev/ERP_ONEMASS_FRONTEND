@@ -10,7 +10,10 @@ import { UsuarioSucursalesAdminDto } from '../../../../core/models/seguridad/usu
 import { AuthService, UsuarioErp } from '../../../../core/services/auth';
 import {
   MENSAJE_AUTOASIGNACION,
+  MENSAJE_AUTORESET,
+  MENSAJE_CONCURRENCIA_RESET,
   MENSAJE_CONCURRENCIA_SUCURSALES,
+  MENSAJE_USUARIO_INACTIVO_RESET,
   UsuariosSeguridad,
 } from './usuarios-seguridad';
 
@@ -846,6 +849,280 @@ describe('Administración de usuarios del ERP', () => {
     fixture.detectChanges();
     expect(el.querySelectorAll('tbody tr').length).toBe(3);
     expect(el.querySelector('.btn-limpiar-busqueda')).toBeNull();
+    httpMock.verify();
+  });
+
+  // =========================================================================
+  // Restablecer contraseña por administrador (ADMIN_ERP) — Casos 1 al 15
+  // =========================================================================
+
+  const CAJERO_ACTIVO: UsuarioErp = {
+    usuarioId: 20,
+    usuarioName: 'cajero.uno',
+    correo: 'cajero@tiendasmass.pe',
+    nombre: 'Cajero',
+    apellidos: 'Uno',
+    estado: 'ACTIVO',
+    habilitado: true,
+    roles: ['CAJERO_TESORERIA'],
+    rowVersion: 'AQAAAAAAAAE=',
+  };
+
+  const USUARIO_INACTIVO: UsuarioErp = {
+    usuarioId: 21,
+    usuarioName: 'inactivo.user',
+    correo: 'inactivo@tiendasmass.pe',
+    nombre: 'Inactivo',
+    apellidos: 'Cuenta',
+    estado: 'INACTIVO',
+    habilitado: false,
+    roles: ['OPERADOR_TIENDA'],
+    rowVersion: 'AQAAAAAAAAI=',
+  };
+
+  async function configurarRestablecimientoReal(opciones: {
+    actual?: UsuarioErp;
+    lista?: UsuarioErp[];
+  } = {}) {
+    sessionStorage.clear();
+    localStorage.clear();
+    sessionStorage.setItem('erp_sesion', 'token-admin-erp');
+    TestBed.resetTestingModule();
+
+    const actual = opciones.actual ?? ADMIN_ACTUAL;
+    const lista = opciones.lista ?? [actual, CAJERO_ACTIVO, USUARIO_INACTIVO];
+
+    await TestBed.configureTestingModule({
+      imports: [UsuariosSeguridad],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+
+    const auth = TestBed.inject(AuthService);
+    auth.usuario.set(actual);
+
+    const httpMock = TestBed.inject(HttpTestingController);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(UsuariosSeguridad);
+    fixture.detectChanges();
+
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios`).flush(lista);
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/roles`).flush([]);
+    fixture.detectChanges();
+
+    return { fixture, auth, httpMock, router, pagina: fixture.componentInstance };
+  }
+
+  it('1-4. ADMIN_ERP visualiza Restablecer contraseña; sin ADMIN_ERP se oculta; deshabilita propia cuenta e inactivos', async () => {
+    // 1, 3 y 4 con ADMIN_ERP
+    const { fixture, httpMock } = await configurarRestablecimientoReal();
+    const el = fixture.nativeElement as HTMLElement;
+    const botones = Array.from(el.querySelectorAll('.btn-restablecer')) as HTMLButtonElement[];
+
+    expect(botones.length).toBe(3);
+    expect(botones[0].disabled).toBe(true); // propia cuenta ADMIN_ACTUAL
+    expect(botones[0].title).toBe(MENSAJE_AUTORESET);
+    expect(botones[1].disabled).toBe(false); // CAJERO_ACTIVO
+    expect(botones[2].disabled).toBe(true); // USUARIO_INACTIVO
+    expect(botones[2].title).toBe(MENSAJE_USUARIO_INACTIVO_RESET);
+    httpMock.verify();
+
+    // 2 sin ADMIN_ERP (ej. ACCESO_GENERAL_PRUEBAS)
+    const sinAdmin = await configurarRestablecimientoReal({
+      actual: { ...ADMIN_ACTUAL, roles: ['ACCESO_GENERAL_PRUEBAS'] },
+    });
+    expect(
+      (sinAdmin.fixture.nativeElement as HTMLElement).querySelectorAll('.btn-restablecer').length,
+    ).toBe(0);
+    sinAdmin.httpMock.verify();
+  });
+
+  it('5-9. Modal muestra nombre/correo, checkboxes activos por defecto, valida política 12-64 y coincidencia exacta', async () => {
+    const { fixture, httpMock, pagina } = await configurarRestablecimientoReal();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const btnCajero = (el.querySelectorAll('.btn-restablecer') as NodeListOf<HTMLButtonElement>)[1];
+    btnCajero.click();
+    fixture.detectChanges();
+
+    const modal = el.querySelector('.restablecer-modal') as HTMLElement;
+    expect(modal).not.toBeNull();
+    expect(modal.textContent).toContain('Restablecer contraseña');
+    expect(modal.textContent).toContain('Cajero Uno');
+    expect(modal.textContent).toContain('cajero@tiendasmass.pe');
+    expect(pagina.debeCambiarContrasenaReset()).toBe(true);
+    expect(pagina.cerrarSesionesReset()).toBe(true);
+    expect(pagina.puedeEnviarRestablecer()).toBe(false);
+
+    // Contraseña corta (< 12)
+    pagina.nuevaContrasenaReset.set('Corta#123');
+    pagina.confirmarContrasenaReset.set('Corta#123');
+    fixture.detectChanges();
+    expect(pagina.evaluacionPoliticaReset().esValida).toBe(false);
+    expect(pagina.puedeEnviarRestablecer()).toBe(false);
+
+    // Contraseña contiene parte local del correo ("cajero")
+    pagina.nuevaContrasenaReset.set('Clave#cajero2026');
+    pagina.confirmarContrasenaReset.set('Clave#cajero2026');
+    fixture.detectChanges();
+    expect(pagina.evaluacionPoliticaReset().esValida).toBe(false);
+    expect(pagina.puedeEnviarRestablecer()).toBe(false);
+
+    // Contraseñas distintas
+    pagina.nuevaContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarContrasenaReset.set('OtraClaveDistinta#2026');
+    fixture.detectChanges();
+    expect(pagina.evaluacionPoliticaReset().esValida).toBe(true);
+    expect(pagina.errorConfirmacionReset()).toContain('no coinciden');
+    expect(pagina.puedeEnviarRestablecer()).toBe(false);
+
+    // Contraseña válida y coincidente
+    pagina.confirmarContrasenaReset.set('TemporalReset#2026');
+    fixture.detectChanges();
+    expect(pagina.puedeEnviarRestablecer()).toBe(true);
+    httpMock.verify();
+  });
+
+  it('10-12 y 14-15. Envía contrato exacto + rowVersionUsuario, evita doble envío, actualiza fila, limpia modal y no persiste contraseñas', async () => {
+    const { fixture, httpMock, pagina } = await configurarRestablecimientoReal();
+    pagina.abrirRestablecerContrasena(CAJERO_ACTIVO);
+    pagina.nuevaContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarContrasenaReset.set('TemporalReset#2026');
+    pagina.motivoReset.set('Soporte sucursal');
+    fixture.detectChanges();
+
+    pagina.confirmarRestablecerContrasena();
+    pagina.confirmarRestablecerContrasena(); // doble envío bloqueado
+
+    const req = httpMock.expectOne(
+      `${API_CONFIG.baseUrl}/seguridad/usuarios/20/restablecer-contrasena`,
+    );
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({
+      nuevaContrasena: 'TemporalReset#2026',
+      confirmarContrasena: 'TemporalReset#2026',
+      debeCambiarContrasena: true,
+      cerrarSesiones: true,
+      motivo: 'Soporte sucursal',
+      rowVersionUsuario: 'AQAAAAAAAAE=',
+    });
+
+    req.flush({
+      usuarioId: 20,
+      usuarioName: 'cajero.uno',
+      correo: 'cajero@tiendasmass.pe',
+      debeCambiarPassword: true,
+      requiereCambioContrasena: true,
+      passwordActualizadaEnUtc: '2026-12-02T06:10:00Z',
+      fechaModificacionUtc: '2026-12-02T06:10:00Z',
+      modificadoPorUsuarioId: 10,
+      cerrarSesionesSolicitado: true,
+      sesionesRevocadas: 1,
+      rowVersionUsuario: 'AAAAAAAAAAM=',
+      mensaje: 'Contraseña restablecida correctamente y sesiones previas revocadas.',
+    });
+    fixture.detectChanges();
+
+    expect(pagina.modalAbierto()).toBeNull();
+    expect(pagina.nuevaContrasenaReset()).toBe('');
+    expect(pagina.confirmarContrasenaReset()).toBe('');
+    expect(pagina.motivoReset()).toBe('');
+    expect(pagina.mensaje()).toBe(
+      'Contraseña restablecida correctamente y sesiones previas revocadas.',
+    );
+
+    const actualizado = pagina.usuarios().find(u => u.usuarioId === 20);
+    expect(actualizado?.requiereCambioContrasena).toBe(true);
+    expect(actualizado?.rowVersion).toBe('AAAAAAAAAAM=');
+
+    expect(sessionStorage.getItem('erp_sesion')).toBe('token-admin-erp');
+    expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain(
+      'TemporalReset#2026',
+    );
+    httpMock.verify();
+  });
+
+  it('13. Maneja errores 400, 403, 404, 409 (RowVersion e inactivo) y 401 sin reenviar contraseñas', async () => {
+    const { fixture, httpMock, pagina, router, auth } = await configurarRestablecimientoReal();
+
+    // 400
+    pagina.abrirRestablecerContrasena(CAJERO_ACTIVO);
+    pagina.nuevaContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarRestablecerContrasena();
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/20/restablecer-contrasena`)
+      .flush({ mensaje: 'La contraseña coincide con una anterior.' }, { status: 400, statusText: 'Bad Request' });
+    expect(pagina.errorRestablecerModal()).toBe('La contraseña coincide con una anterior.');
+
+    // 403
+    pagina.confirmarRestablecerContrasena();
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/20/restablecer-contrasena`)
+      .flush({ mensaje: 'Solo ADMIN_ERP autorizado.' }, { status: 403, statusText: 'Forbidden' });
+    expect(pagina.errorRestablecerModal()).toBe('Solo ADMIN_ERP autorizado.');
+
+    // 409 RowVersion: limpia contraseñas, recarga lista con nuevo rowVersion y nunca reenvía
+    pagina.confirmarRestablecerContrasena();
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/20/restablecer-contrasena`)
+      .flush({ mensaje: 'Concurrencia RowVersion.' }, { status: 409, statusText: 'Conflict' });
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios`).flush([
+      ADMIN_ACTUAL,
+      { ...CAJERO_ACTIVO, rowVersion: 'NUEVO_RV==' },
+    ]);
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/roles`).flush([]);
+    expect(pagina.errorRestablecerModal()).toBe(MENSAJE_CONCURRENCIA_RESET);
+    expect(pagina.nuevaContrasenaReset()).toBe('');
+    expect(pagina.confirmarContrasenaReset()).toBe('');
+    expect(pagina.usuarioRestablecer()?.rowVersion).toBe('NUEVO_RV==');
+
+    // 409 Usuario inactivo: limpia contraseñas y bloquea envío
+    pagina.nuevaContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarRestablecerContrasena();
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/20/restablecer-contrasena`)
+      .flush({ mensaje: 'Usuario inactivo o deshabilitado.' }, { status: 409, statusText: 'Conflict' });
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios`).flush([
+      ADMIN_ACTUAL,
+      { ...CAJERO_ACTIVO, estado: 'INACTIVO', habilitado: false },
+    ]);
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/roles`).flush([]);
+    expect(pagina.nuevaContrasenaReset()).toBe('');
+    expect(pagina.puedeEnviarRestablecer()).toBe(false);
+
+    // 404 con otro usuario activo: cierra modal y recarga
+    const otroActivo: UsuarioErp = { ...CAJERO_ACTIVO, usuarioId: 30, estado: 'ACTIVO', habilitado: true };
+    pagina.usuarios.set([ADMIN_ACTUAL, otroActivo]);
+    pagina.cerrarModal();
+    pagina.abrirRestablecerContrasena(otroActivo);
+    pagina.nuevaContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarRestablecerContrasena();
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/30/restablecer-contrasena`)
+      .flush({ mensaje: 'No existe' }, { status: 404, statusText: 'Not Found' });
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios`).flush([ADMIN_ACTUAL]);
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/roles`).flush([]);
+    expect(pagina.modalAbierto()).toBeNull();
+    expect(pagina.error()).toContain('ya no existe');
+
+    // 401: cierra sesión local y redirige al login
+    pagina.usuarios.set([ADMIN_ACTUAL, otroActivo]);
+    pagina.abrirRestablecerContrasena(otroActivo);
+    pagina.nuevaContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarContrasenaReset.set('TemporalReset#2026');
+    pagina.confirmarRestablecerContrasena();
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/30/restablecer-contrasena`)
+      .flush({ mensaje: 'Expirada' }, { status: 401, statusText: 'Unauthorized' });
+    expect(pagina.modalAbierto()).toBeNull();
+    expect(pagina.nuevaContrasenaReset()).toBe('');
+    expect(auth.token()).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(['/']);
+    fixture.detectChanges();
     httpMock.verify();
   });
 });

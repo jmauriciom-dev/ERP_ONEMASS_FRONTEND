@@ -99,4 +99,49 @@ describe('SesionInterceptor - Seguridad y JWT', () => {
     expect(authService.token()).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(['/']);
   });
+
+  it('4. Reconoce HTTP 403 CAMBIO_CONTRASENA_OBLIGATORIO, actualiza estado y redirige sin bucle ni error territorial', () => {
+    let errorCapturado: unknown;
+    http.get(`${environment.apiUrl}/comprobantes-proveedor`).subscribe({
+      error: err => (errorCapturado = err),
+    });
+
+    const req = httpMock.expectOne(`${environment.apiUrl}/comprobantes-proveedor`);
+    req.flush(
+      {
+        codigo: 'CAMBIO_CONTRASENA_OBLIGATORIO',
+        mensaje: 'Debes cambiar tu contraseña antes de continuar operando en el ERP.',
+        requiereCambioContrasena: true,
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(errorCapturado).toBeDefined();
+    expect(authService.requiereCambioContrasena()).toBe(true);
+    expect(router.navigate).toHaveBeenCalledWith(['/cambiar-contrasena-obligatorio']);
+
+    (router.navigate as ReturnType<typeof vi.fn>).mockClear();
+
+    http.get(`${environment.apiUrl}/seguridad/me`).subscribe({ error: () => {} });
+    httpMock.expectOne(`${environment.apiUrl}/seguridad/me`).flush(
+      {
+        codigo: 'CAMBIO_CONTRASENA_OBLIGATORIO',
+        mensaje: 'Debes cambiar tu contraseña.',
+        requiereCambioContrasena: true,
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    expect(router.navigate).not.toHaveBeenCalled();
+
+    http.post(`${environment.apiUrl}/seguridad/cambiar-contrasena-obligatorio`, {}).subscribe({ error: () => {} });
+    httpMock.expectOne(`${environment.apiUrl}/seguridad/cambiar-contrasena-obligatorio`).flush(
+      {
+        codigo: 'CAMBIO_CONTRASENA_OBLIGATORIO',
+        mensaje: 'Debes cambiar tu contraseña.',
+        requiereCambioContrasena: true,
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
 });

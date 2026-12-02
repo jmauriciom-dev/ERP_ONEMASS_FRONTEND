@@ -1,0 +1,121 @@
+<div class="cambio-page">
+  <div class="cambio-card" role="main">
+    <div class="top-bar"></div>
+
+    <div class="card-body">
+      <div class="brand">
+        <img src="imagenes/logo_ONEMASS.png" alt="Tienda Mass" class="brand-logo" />
+        <div class="brand-text">
+          <strong>Tiendas Mass</strong>
+          <span>Seguridad de acceso ERP</span>
+        </div>
+      </div>
+
+      <h1>Cambio obligatorio de contraseña</h1>
+      <p class="descripcion">
+        Tu cuenta utiliza una contraseña temporal asignada por un administrador. Debes definir una
+        nueva contraseña personal antes de operar en el ERP.
+      </p>
+
+      @if (usuarioActual(); as usuario) {
+        <div class="usuario-banner" role="note">
+          <strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong>
+          <span>{{ usuario.correo }}</span>
+        </div>
+      }
+
+      <form class="cambio-form" (ngSubmit)="onSubmit()" novalidate>
+        <div class="field">
+          <label for="nueva-contrasena-obligatorio">Nueva contraseña</label>
+          <div class="input-wrap" [class.input-invalido]="tocadoNueva() && !evaluacionPolitica().esValida">
+            <input
+              id="nueva-contrasena-obligatorio"
+              name="nuevaContrasena"
+              [type]="mostrarNueva() ? 'text' : 'password'"
+              [ngModel]="nuevaContrasena()"
+              (ngModelChange)="onNuevaInput($event)"
+              (blur)="tocadoNueva.set(true)"
+              autocomplete="new-password"
+              placeholder="Mínimo 12 caracteres"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-password"
+              (click)="toggleMostrarNueva()"
+              [attr.aria-label]="mostrarNueva() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            >
+              {{ mostrarNueva() ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+          @if (tocadoNueva() && !evaluacionPolitica().esValida) {
+            <p class="field-error" role="alert">{{ evaluacionPolitica().errores[0] }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="confirmar-contrasena-obligatorio">Confirmar nueva contraseña</label>
+          <div class="input-wrap" [class.input-invalido]="tocadoConfirmar() && errorConfirmacion() !== null">
+            <input
+              id="confirmar-contrasena-obligatorio"
+              name="confirmarContrasena"
+              [type]="mostrarConfirmar() ? 'text' : 'password'"
+              [ngModel]="confirmarContrasena()"
+              (ngModelChange)="onConfirmarInput($event)"
+              (blur)="tocadoConfirmar.set(true)"
+              autocomplete="new-password"
+              placeholder="Repite tu nueva contraseña"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-password"
+              (click)="toggleMostrarConfirmar()"
+              [attr.aria-label]="mostrarConfirmar() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            >
+              {{ mostrarConfirmar() ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+          @if (tocadoConfirmar() && errorConfirmacion(); as errConf) {
+            <p class="field-error" role="alert">{{ errConf }}</p>
+          }
+        </div>
+
+        <div class="requisitos-panel" aria-label="Requisitos de la contraseña">
+          <p class="requisitos-titulo">Requisitos de seguridad:</p>
+          <ul class="requisitos-lista">
+            @for (req of evaluacionPolitica().requisitos; track req.clave) {
+              <li [class.cumple]="req.cumple">
+                <span class="req-marca" aria-hidden="true">{{ req.cumple ? '✓' : '•' }}</span>
+                <span>{{ req.etiqueta }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+
+        @if (errorMsg()) {
+          <div class="error-box" role="alert">{{ errorMsg() }}</div>
+        }
+
+        <div class="acciones-cambio">
+          <button
+            type="submit"
+            class="btn-submit"
+            [disabled]="procesando() || cerrandoSesion() || !formularioValido()"
+          >
+            {{ procesando() ? 'Guardando…' : 'Cambiar contraseña' }}
+          </button>
+
+          <button
+            type="button"
+            class="btn-logout"
+            [disabled]="procesando() || cerrandoSesion()"
+            (click)="cerrarSesion()"
+          >
+            {{ cerrandoSesion() ? 'Cerrando sesión…' : 'Cerrar sesión' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

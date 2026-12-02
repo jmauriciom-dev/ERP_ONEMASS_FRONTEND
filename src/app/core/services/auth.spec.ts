@@ -295,4 +295,121 @@ describe('AuthService - contexto de sucursal activa', () => {
     expect(service.cargandoSucursales()).toBe(false);
     expect(sessionStorage.getItem('erp_sesion')).toBe('token-opaco-123');
   });
+
+  it('17. GET /me restaura requiereCambioContrasena tras recarga y omite /me/sucursales mientras esté bloqueado', async () => {
+    sessionStorage.setItem('erp_sesion', 'token-pendiente');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(AuthService);
+    httpMock = TestBed.inject(HttpTestingController);
+
+    const promesa = firstValueFrom(service.verificar());
+    httpMock.expectOne(`${seguridadUrl}/me`).flush({
+      ...USUARIO_PRUEBAS,
+      requiereCambioContrasena: true,
+      passwordActualizadaEnUtc: '2026-12-02T06:10:00Z',
+      rowVersion: 'AAAAAAAAAAM=',
+    });
+    httpMock.expectNone(`${seguridadUrl}/me/sucursales`);
+
+    const usuario = await promesa;
+    expect(usuario?.requiereCambioContrasena).toBe(true);
+    expect(service.requiereCambioContrasena()).toBe(true);
+  });
+
+  it('login con requiereCambioContrasena=true guarda token y omite /me/sucursales; cambiarContrasenaObligatorio actualiza sesión sin borrar token', async () => {
+    const promesaLogin = firstValueFrom(service.login('cajero@tiendasmass.pe', 'TemporalReset#2026'));
+    httpMock.expectOne(`${seguridadUrl}/login`).flush({
+      token: 'token-opaco-cajero',
+      expiraUtc: '2026-12-02T14:15:00Z',
+      requiereCambioContrasena: true,
+      usuario: {
+        usuarioId: 20,
+        correo: 'cajero@tiendasmass.pe',
+        nombre: 'Cajero',
+        apellidos: 'Uno',
+        estado: 'ACTIVO',
+        roles: ['CAJERO_TESORERIA'],
+        requiereCambioContrasena: true,
+        rowVersion: 'AAAAAAAAAAM=',
+      },
+    });
+    httpMock.expectNone(`${seguridadUrl}/me/sucursales`);
+
+    const sesion = await promesaLogin;
+    expect(sesion.requiereCambioContrasena).toBe(true);
+    expect(service.requiereCambioContrasena()).toBe(true);
+    expect(service.token()).toBe('token-opaco-cajero');
+
+    const promesaCambio = firstValueFrom(
+      service.cambiarContrasenaObligatorio({
+        nuevaContrasena: 'UsuarioFinal!2027',
+        confirmarContrasena: 'UsuarioFinal!2027',
+      }),
+    );
+    const reqCambio = httpMock.expectOne(`${seguridadUrl}/cambiar-contrasena-obligatorio`);
+    expect(reqCambio.request.method).toBe('POST');
+    expect(reqCambio.request.body).toEqual({
+      nuevaContrasena: 'UsuarioFinal!2027',
+      confirmarContrasena: 'UsuarioFinal!2027',
+    });
+    reqCambio.flush({
+      usuarioId: 20,
+      correo: 'cajero@tiendasmass.pe',
+      debeCambiarPassword: false,
+      requiereCambioContrasena: false,
+      passwordActualizadaEnUtc: '2026-12-02T06:12:00Z',
+      fechaModificacionUtc: '2026-12-02T06:12:00Z',
+      otrasSesionesRevocadas: 0,
+      mensaje: 'Contraseña actualizada correctamente.',
+    });
+
+    await promesaCambio;
+    expect(service.requiereCambioContrasena()).toBe(false);
+    expect(service.usuario()?.requiereCambioContrasena).toBe(false);
+    expect(service.token()).toBe('token-opaco-cajero');
+  });
+
+  it('restablecerContrasenaUsuario envía PATCH exacto al endpoint de administración', async () => {
+    const promesa = firstValueFrom(
+      service.restablecerContrasenaUsuario(20, {
+        nuevaContrasena: 'TemporalReset#2026',
+        confirmarContrasena: 'TemporalReset#2026',
+        debeCambiarContrasena: true,
+        cerrarSesiones: true,
+        motivo: '  Solicitud mesa de ayuda  ',
+        rowVersionUsuario: 'AQAAAAAAAAE=',
+      }),
+    );
+
+    const req = httpMock.expectOne(`${seguridadUrl}/usuarios/20/restablecer-contrasena`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({
+      nuevaContrasena: 'TemporalReset#2026',
+      confirmarContrasena: 'TemporalReset#2026',
+      debeCambiarContrasena: true,
+      cerrarSesiones: true,
+      motivo: 'Solicitud mesa de ayuda',
+      rowVersionUsuario: 'AQAAAAAAAAE=',
+    });
+    req.flush({
+      usuarioId: 20,
+      usuarioName: 'cajero@tiendasmass.pe',
+      correo: 'cajero@tiendasmass.pe',
+      debeCambiarPassword: true,
+      requiereCambioContrasena: true,
+      passwordActualizadaEnUtc: '2026-12-02T06:10:00Z',
+      fechaModificacionUtc: '2026-12-02T06:10:00Z',
+      modificadoPorUsuarioId: 2,
+      cerrarSesionesSolicitado: true,
+      sesionesRevocadas: 1,
+      rowVersionUsuario: 'AAAAAAAAAAM=',
+      mensaje: 'Contraseña restablecida correctamente.',
+    });
+
+    const respuesta = await promesa;
+    expect(respuesta.rowVersionUsuario).toBe('AAAAAAAAAAM=');
+  });
 });

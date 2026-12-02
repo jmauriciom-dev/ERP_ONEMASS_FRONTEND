@@ -39,7 +39,16 @@ export class Login {
     this.cargando.set(true);
 
     this.auth.login(this.usuario.trim(), this.password).subscribe({
-      next: () => { this.password = ''; this.cargando.set(false); this.router.navigate(['/dashboard']); },
+      next: sesion => {
+        this.password = '';
+        this.cargando.set(false);
+        const requiereCambio = Boolean(
+          sesion?.requiereCambioContrasena ?? sesion?.usuario?.requiereCambioContrasena,
+        );
+        void this.router.navigate([
+          requiereCambio ? '/cambiar-contrasena-obligatorio' : '/dashboard',
+        ]);
+      },
       error: err => { this.errorMsg.set(mensajeDeError(err, 'No se pudo iniciar sesión.')); this.cargando.set(false); },
     });
   }

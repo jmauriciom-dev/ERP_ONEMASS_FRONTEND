@@ -11,6 +11,40 @@ import { API_CONFIG } from '../config/api.config';
 import { AuthService } from '../services/auth';
 import { SucursalContextService } from '../services/sucursal-context.service';
 
+function parsearCuerpoErrorHttp(error: HttpErrorResponse): Record<string, unknown> | null {
+  const cuerpo = error.error;
+  if (!cuerpo) return null;
+  if (typeof cuerpo === 'object') return cuerpo as Record<string, unknown>;
+  if (typeof cuerpo === 'string') {
+    try {
+      const parsed = JSON.parse(cuerpo);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function esCambioContrasenaObligatorio403(error: HttpErrorResponse): boolean {
+  const obj = parsearCuerpoErrorHttp(error);
+  return (
+    !!obj &&
+    obj['codigo'] === 'CAMBIO_CONTRASENA_OBLIGATORIO' &&
+    obj['requiereCambioContrasena'] === true
+  );
+}
+
+function esEndpointExentoCambioObligatorio(url: string): boolean {
+  const sinQuery = url.split('?')[0].toLowerCase();
+  return (
+    sinQuery.endsWith('/seguridad/me') ||
+    sinQuery.endsWith('/seguridad/logout') ||
+    sinQuery.endsWith('/seguridad/cambiar-contrasena-obligatorio') ||
+    sinQuery.endsWith('/salud')
+  );
+}
+
 function extraerMensajeErrorHttp(error: HttpErrorResponse): string {
   const cuerpo = error.error;
   if (!cuerpo) return '';
@@ -66,6 +100,17 @@ export const sesionInterceptor: HttpInterceptorFn = (request, next) => {
         auth.cerrarSesionLocal();
         void router.navigate(['/']);
       } else if (error instanceof HttpErrorResponse && error.status === 403) {
+        if (esCambioContrasenaObligatorio403(error)) {
+          auth.marcarCambioContrasenaObligatorio?.(true);
+          if (
+            !esEndpointExentoCambioObligatorio(request.url) &&
+            router.url !== '/cambiar-contrasena-obligatorio'
+          ) {
+            void router.navigate(['/cambiar-contrasena-obligatorio']);
+          }
+          return throwError(() => error);
+        }
+
         const msg = extraerMensajeErrorHttp(error);
         const texto = msg.toLowerCase();
         if (

@@ -61,6 +61,10 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
         return router.parseUrl('/');
       }
 
+      if (usuario.requiereCambioContrasena || auth.requiereCambioContrasena?.()) {
+        return router.parseUrl('/cambiar-contrasena-obligatorio');
+      }
+
       const bloqueoSucursal = validarQuerySucursalEnRuta(route, sucursalContext, router);
       if (bloqueoSucursal) {
         return bloqueoSucursal;
