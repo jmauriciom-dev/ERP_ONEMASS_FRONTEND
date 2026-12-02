@@ -293,7 +293,7 @@ export const MENU: AppMenu[] = [
           nombre: 'Comprobantes de proveedores',
           ruta: '/contabilidad/cuentas-por-pagar/comprobantes',
           proceso: 'PA.03.01',
-          roles: ['ANALISTA_CXP', 'PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'EJECUTOR_TESORERIA', 'CONTADOR', 'AUDITOR', 'GERENCIA'],
+          roles: ['ANALISTA_CXP', 'OPERADOR_RECEPCION', 'PROGRAMADOR_PAGOS', 'AUTORIZADOR_PAGOS', 'EJECUTOR_TESORERIA', 'CONTADOR', 'CONTADOR_GENERAL', 'AUDITOR', 'GERENCIA'],
         },
         {
           nombre: 'Validación documentaria',

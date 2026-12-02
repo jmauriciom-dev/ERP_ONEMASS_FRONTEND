@@ -592,6 +592,19 @@
           Registrada
         </strong>
       </div>
+
+      <div class="col-12 pt-2">
+        <a
+          class="btn btn-sm btn-outline-success"
+          [routerLink]="
+            cuentaGenerada.cuentaPorPagarId
+              ? ['/contabilidad/cuentas-por-pagar/cuentas', cuentaGenerada.cuentaPorPagarId]
+              : ['/contabilidad/cuentas-por-pagar/cuentas']
+          "
+        >
+          Ver CxP
+        </a>
+      </div>
     </div>
   </div>
 </section>

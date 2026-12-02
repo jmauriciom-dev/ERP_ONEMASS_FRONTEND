@@ -1,0 +1,264 @@
+<section *ngIf="puedeUsarSimulador" class="simulador-factura card border-warning shadow-sm mb-4" aria-label="Simulador de factura de proveedor">
+  <div class="card-header bg-warning-subtle py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <h2 class="h5 fw-bold mb-0 text-dark">
+        <i class="bi bi-sliders me-2 text-warning-emphasis" aria-hidden="true"></i>
+        Simulador de factura de proveedor (Solo Development / Testing)
+      </h2>
+      <small class="text-dark-emphasis">
+        Envía JSON estructurado al Backend sin generar archivos XML desde Angular.
+      </small>
+    </div>
+    <button type="button" class="btn-close" aria-label="Cerrar simulador" (click)="cerrar.emit()"></button>
+  </div>
+
+  <div class="card-body">
+    <div class="alert alert-warning d-flex align-items-center gap-2 fw-semibold mb-3" role="note">
+      <i class="bi bi-exclamation-triangle-fill fs-5" aria-hidden="true"></i>
+      <span>Documento simulado para pruebas. No constituye un comprobante tributario recibido del proveedor.</span>
+    </div>
+
+    <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert">
+      <span>{{ mensajeError }}</span>
+      <button
+        *ngIf="simulacionExpiradaOConflicto"
+        type="button"
+        class="btn btn-sm btn-warning fw-semibold"
+        [disabled]="simulando"
+        (click)="simular()"
+      >
+        Volver a simular
+      </button>
+    </div>
+
+    <!-- Cabecera -->
+    <div class="row g-3 mb-3">
+      <div class="col-md-3">
+        <label for="simSucursal" class="form-label small fw-semibold">Sucursal</label>
+        <select id="simSucursal" class="form-select form-select-sm" [(ngModel)]="sucursalId">
+          <option [ngValue]="null">Automática / según recepción</option>
+          <option *ngFor="let s of sucursalesDisponibles" [ngValue]="s.sucursalId">
+            {{ s.codigo }} — {{ s.nombre }}
+          </option>
+        </select>
+      </div>
+
+      <div class="col-md-5">
+        <label for="simProveedor" class="form-label small fw-semibold">Proveedor</label>
+        <select id="simProveedor" class="form-select form-select-sm" [ngModel]="proveedorId" (ngModelChange)="onProveedorChange($event)">
+          <option [ngValue]="null">Seleccione proveedor o ingrese RUC...</option>
+          <option *ngFor="let p of proveedores" [ngValue]="p.proveedorId">
+            {{ p.ruc }} — {{ p.razonSocial }}
+          </option>
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label for="simRuc" class="form-label small fw-semibold">RUC Emisor *</label>
+        <input id="simRuc" type="text" maxlength="11" class="form-control form-control-sm font-monospace" [(ngModel)]="rucProveedor" placeholder="20111222331" />
+      </div>
+
+      <div class="col-md-3">
+        <label for="simTipo" class="form-label small fw-semibold">Tipo comprobante</label>
+        <select id="simTipo" class="form-select form-select-sm" [(ngModel)]="tipoComprobanteCodigo">
+          <option value="FACTURA">FACTURA</option>
+          <option value="BOLETA">BOLETA</option>
+        </select>
+      </div>
+
+      <div class="col-md-2">
+        <label for="simSerie" class="form-label small fw-semibold">Serie (prefijo SIM) *</label>
+        <input id="simSerie" type="text" maxlength="10" class="form-control form-control-sm text-uppercase font-monospace" [(ngModel)]="serie" (blur)="onSerieBlur()" />
+        <small *ngIf="!serieValida" class="text-danger">Debe iniciar con SIM</small>
+      </div>
+
+      <div class="col-md-3">
+        <label for="simNumero" class="form-label small fw-semibold">Correlativo *</label>
+        <input id="simNumero" type="text" maxlength="20" class="form-control form-control-sm font-monospace" [(ngModel)]="numero" placeholder="00000001" />
+      </div>
+
+      <div class="col-md-2">
+        <label for="simFecEmi" class="form-label small fw-semibold">Emisión *</label>
+        <input id="simFecEmi" type="date" class="form-control form-control-sm" [(ngModel)]="fechaEmision" />
+      </div>
+
+      <div class="col-md-2">
+        <label for="simFecVenc" class="form-label small fw-semibold">Vencimiento</label>
+        <input id="simFecVenc" type="date" class="form-control form-control-sm" [(ngModel)]="fechaVencimiento" />
+      </div>
+
+      <div class="col-md-3">
+        <label for="simMoneda" class="form-label small fw-semibold">Moneda</label>
+        <select id="simMoneda" class="form-select form-select-sm" [(ngModel)]="monedaCodigo">
+          <option value="PEN">PEN (Soles)</option>
+          <option value="USD">USD (Dólares)</option>
+        </select>
+      </div>
+
+      <div class="col-md-2">
+        <label for="simTc" class="form-label small fw-semibold">Tipo cambio</label>
+        <input id="simTc" type="number" step="0.0001" min="0" class="form-control form-control-sm" [(ngModel)]="tipoCambio" [disabled]="monedaCodigo === 'PEN'" />
+      </div>
+
+      <div class="col-md-7">
+        <label for="simOc" class="form-label small fw-semibold">Orden de compra</label>
+        <select id="simOc" class="form-select form-select-sm" [(ngModel)]="ordenCompraId">
+          <option [ngValue]="null">Sin seleccionar / automática</option>
+          <option *ngFor="let oc of ordenesCompra" [ngValue]="oc.ordenCompraId">
+            {{ oc.numero }} — {{ oc.proveedorRazonSocial }} ({{ oc.monedaCodigo }} {{ oc.importeTotal | number: '1.2-2' }})
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Recepciones -->
+    <div class="mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+        <span class="small fw-semibold">Recepciones vinculadas ({{ recepcionIdsSeleccionadas.length }})</span>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-primary"
+          [disabled]="recepcionIdsSeleccionadas.length === 0"
+          (click)="cargarLineasDesdeRecepciones()"
+        >
+          Precargar líneas de recepciones seleccionadas
+        </button>
+      </div>
+
+      <div class="row g-2" *ngIf="recepcionesFiltradas.length > 0">
+        <div class="col-md-6" *ngFor="let r of recepcionesFiltradas">
+          <label class="d-flex align-items-start gap-2 border rounded p-2 bg-light-subtle small">
+            <input
+              type="checkbox"
+              class="form-check-input mt-1"
+              [checked]="recepcionIdsSeleccionadas.includes(r.recepcionId)"
+              (change)="toggleRecepcion(r.recepcionId)"
+            />
+            <span>
+              <strong>{{ r.numero }}</strong> · OC {{ r.numeroOrdenCompra }} · {{ r.proveedorRazonSocial }}<br/>
+              <span class="text-muted">Saldo pend.: {{ r.saldoPendienteTotal }} · {{ r.estadoFacturacion }}</span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detalles dinámicos -->
+    <div class="mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="small fw-bold">Detalles dinámicos ({{ lineas.length }})</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="agregarLinea()">
+          + Agregar línea
+        </button>
+      </div>
+
+      <div class="table-responsive border rounded">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>SKU / Código</th>
+              <th>Descripción</th>
+              <th style="width: 90px;">Cantidad</th>
+              <th style="width: 110px;">Valor unit.</th>
+              <th style="width: 100px;">IGV</th>
+              <th style="width: 110px;">Total</th>
+              <th style="width: 48px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let l of lineas; let idx = index">
+              <td>
+                <input type="text" class="form-control form-control-sm font-monospace" [(ngModel)]="l.codigoProducto" placeholder="SKU-001" />
+              </td>
+              <td>
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="l.descripcion" placeholder="Descripción del ítem" />
+              </td>
+              <td>
+                <input type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" [(ngModel)]="l.cantidad" (ngModelChange)="recalcularLinea(l)" />
+              </td>
+              <td>
+                <input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" [(ngModel)]="l.precioUnitario" (ngModelChange)="recalcularLinea(l)" />
+              </td>
+              <td>
+                <input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" [(ngModel)]="l.importeImpuesto" (ngModelChange)="recalcularLinea(l, false)" />
+              </td>
+              <td class="text-end font-monospace fw-semibold">
+                {{ l.importeTotal | formatoMoneda:monedaCodigo }}
+              </td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="lineas.length <= 1" (click)="eliminarLinea(idx)" aria-label="Quitar línea">
+                  &times;
+                </button>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot class="table-light">
+            <tr>
+              <td colspan="4" class="text-end fw-semibold small">Subtotal: {{ totalSubtotal | formatoMoneda:monedaCodigo }}</td>
+              <td class="text-end fw-semibold small">IGV: {{ totalImpuesto | formatoMoneda:monedaCodigo }}</td>
+              <td class="text-end fw-bold">Total: {{ totalGeneral | formatoMoneda:monedaCodigo }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2">
+      <button type="button" class="btn btn-outline-secondary" (click)="cerrar.emit()">Cerrar</button>
+      <button type="button" class="btn btn-primary" [disabled]="simulando || !serieValida" (click)="simular()">
+        <span *ngIf="simulando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+        {{ simulando ? 'Simulando...' : 'Simular factura' }}
+      </button>
+    </div>
+
+    <!-- Resultado simulación -->
+    <div *ngIf="simulacion as sim" class="border-top mt-4 pt-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h3 class="h6 fw-bold mb-0">
+          Resultado simulación: {{ sim.serie }}-{{ sim.numero }}
+          <span class="badge ms-2" [ngClass]="sim.puedeConfirmar ? 'bg-success' : 'bg-danger'">
+            PuedeConfirmar: {{ sim.puedeConfirmar ? 'Sí' : 'No' }}
+          </span>
+        </h3>
+        <small class="text-muted">Canal: {{ sim.canalOrigen }} · Validez hasta {{ sim.expiraEnUtc | date: 'dd/MM/yyyy HH:mm' }}</small>
+      </div>
+
+      <div *ngIf="sim.diferencias.length > 0" class="alert alert-warning py-2 px-3 small mb-2">
+        <strong>Diferencias:</strong>
+        <ul class="mb-0 mt-1 ps-3">
+          <li *ngFor="let d of sim.diferencias">[{{ d.severidad }}] {{ d.campo }}: {{ d.mensaje }}</li>
+        </ul>
+      </div>
+
+      <div *ngIf="!confirmacion" class="d-flex justify-content-end gap-2 mt-2">
+        <button
+          type="button"
+          class="btn btn-success"
+          [disabled]="!sim.puedeConfirmar || confirmando || simulando"
+          (click)="confirmar()"
+        >
+          <span *ngIf="confirmando" class="spinner-border spinner-border-sm me-1" role="status"></span>
+          {{ confirmando ? 'Confirmando...' : 'Confirmar registro simulado' }}
+        </button>
+      </div>
+
+      <div
+        *ngIf="confirmacion as conf"
+        class="alert mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+        [ngClass]="conf.resultadoConfirmacion === 'EXISTENTE' ? 'alert-info' : 'alert-success'"
+      >
+        <div>
+          <span class="badge me-2" [ngClass]="conf.resultadoConfirmacion === 'EXISTENTE' ? 'bg-info text-dark' : 'bg-success'">
+            {{ conf.resultadoConfirmacion || (conf.esIdempotente ? 'EXISTENTE' : 'CREADO') }}
+          </span>
+          <span class="badge bg-warning-subtle text-dark border me-2">{{ conf.estado }}</span>
+          <strong>{{ conf.serieNumero }}</strong> (#{{ conf.comprobanteProveedorId }}) · {{ conf.mensaje }}
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" (click)="solicitarValidar.emit(conf.comprobanteProveedorId)">
+          Validar comprobante
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

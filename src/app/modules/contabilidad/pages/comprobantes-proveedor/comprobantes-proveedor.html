@@ -9,11 +9,31 @@
       </nav>
       <h1 class="h3 text-dark fw-bold mb-1">Comprobantes de proveedores</h1>
       <p class="text-muted small mb-0">
-        Revisión, validación documental de tres vías y generación de cuentas por pagar según contrato.
+        Recepción por XML y simulador, vinculación con recepción pendiente, validación 3 vías y cuenta por pagar.
       </p>
     </div>
 
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+      <button
+        *appTieneRol="rolesImportarXml; requiereEscritura: true"
+        type="button"
+        class="btn btn-primary d-flex align-items-center"
+        (click)="abrirAsistenteXml()"
+      >
+        <i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>
+        Importar XML
+      </button>
+
+      <button
+        *ngIf="puedeUsarSimulador"
+        type="button"
+        class="btn btn-warning text-dark fw-semibold d-flex align-items-center"
+        (click)="abrirSimulador()"
+      >
+        <i class="bi bi-sliders me-1" aria-hidden="true"></i>
+        Simular factura
+      </button>
+
       <button
         type="button"
         class="btn btn-outline-primary d-flex align-items-center"
@@ -27,11 +47,90 @@
     </div>
   </header>
 
+  <!-- Recorrido visual guiado -->
+  <div class="recorrido-bar card border-0 shadow-sm mb-3">
+    <div class="card-body py-2 px-3 small d-flex flex-wrap align-items-center gap-2 text-muted">
+      <span class="fw-semibold text-dark">Recorrido:</span>
+      <span class="badge bg-light text-dark border">Recepción pendiente</span>
+      <span aria-hidden="true">&rarr;</span>
+      <span class="badge bg-light text-dark border">Factura recibida</span>
+      <span aria-hidden="true">&rarr;</span>
+      <span class="badge bg-light text-dark border">Simulación</span>
+      <span aria-hidden="true">&rarr;</span>
+      <span class="badge bg-light text-dark border">Confirmación</span>
+      <span aria-hidden="true">&rarr;</span>
+      <span class="badge bg-light text-dark border">Validación de tres vías</span>
+      <span aria-hidden="true">&rarr;</span>
+      <span class="badge bg-light text-dark border">Generación de CxP</span>
+    </div>
+  </div>
+
+  <!-- Asistente 5 pasos XML -->
+  <app-asistente-importar-xml
+    *ngIf="mostrarAsistenteXml"
+    [precarga]="precargaIngreso"
+    [sucursalesDisponibles]="sucursalesDisponibles"
+    [sucursalActivaId]="sucursalActivaId"
+    [ordenesCompra]="ordenesCompra"
+    [recepcionesPendientes]="recepcionesPendientes"
+    [puedeSimularFallback]="puedeUsarSimulador"
+    (cerrar)="mostrarAsistenteXml = false; precargaIngreso = null"
+    (abrirSimuladorDesdeRecepcion)="abrirSimulador($event)"
+    (facturaConfirmada)="onFacturaConfirmada($event)"
+    (solicitarValidar)="validarDesdeAsistente($event)"
+  ></app-asistente-importar-xml>
+
+  <!-- Simulador exclusivo Development/Testing + ACCESO_GENERAL_PRUEBAS -->
+  <app-simulador-factura-proveedor
+    *ngIf="mostrarSimulador && puedeUsarSimulador"
+    [precarga]="precargaIngreso"
+    [sucursalesDisponibles]="sucursalesDisponibles"
+    [sucursalActivaId]="sucursalActivaId"
+    [proveedores]="proveedores"
+    [ordenesCompra]="ordenesCompra"
+    [recepcionesPendientes]="recepcionesPendientes"
+    (cerrar)="mostrarSimulador = false; precargaIngreso = null"
+    (facturaConfirmada)="onFacturaConfirmada($event)"
+    (solicitarValidar)="validarDesdeAsistente($event)"
+  ></app-simulador-factura-proveedor>
+
   <!-- Mensajes de estado -->
-  <div *ngIf="mensajeExito" class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-3" role="alert">
-    <i class="bi bi-check-circle-fill fs-5 me-2" aria-hidden="true"></i>
-    <div class="flex-grow-1">{{ mensajeExito }}</div>
-    <button type="button" class="btn-close" (click)="mensajeExito = ''" aria-label="Cerrar"></button>
+  <div *ngIf="mensajeInfo" class="alert alert-info alert-dismissible fade show d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="status">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-info-circle-fill fs-5" aria-hidden="true"></i>
+      <span>{{ mensajeInfo }}</span>
+      <span *ngIf="resultadoCxpTipo" class="badge bg-info text-dark">{{ resultadoCxpTipo }}</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button
+        *ngIf="resultadoCxpReciente?.cuentaPorPagarId"
+        type="button"
+        class="btn btn-sm btn-outline-primary"
+        (click)="irACuentaPorPagar(resultadoCxpReciente?.cuentaPorPagarId)"
+      >
+        Ver CxP {{ resultadoCxpReciente?.codigo }}
+      </button>
+      <button type="button" class="btn-close" (click)="mensajeInfo = ''" aria-label="Cerrar"></button>
+    </div>
+  </div>
+
+  <div *ngIf="mensajeExito" class="alert alert-success alert-dismissible fade show d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-check-circle-fill fs-5" aria-hidden="true"></i>
+      <span>{{ mensajeExito }}</span>
+      <span *ngIf="resultadoCxpTipo" class="badge bg-success">{{ resultadoCxpTipo }}</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button
+        *ngIf="resultadoCxpReciente?.cuentaPorPagarId"
+        type="button"
+        class="btn btn-sm btn-outline-success"
+        (click)="irACuentaPorPagar(resultadoCxpReciente?.cuentaPorPagarId)"
+      >
+        Ver CxP {{ resultadoCxpReciente?.codigo }}
+      </button>
+      <button type="button" class="btn-close" (click)="mensajeExito = ''" aria-label="Cerrar"></button>
+    </div>
   </div>
 
   <div *ngIf="mensajeError" class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center mb-3" role="alert">
@@ -49,113 +148,297 @@
     </div>
   </div>
 
-  <!-- Estado de carga inicial -->
-  <div *ngIf="cargando && comprobantes.length === 0" class="text-center py-5" aria-live="polite">
-    <div class="spinner-border text-primary" role="status">
-      <span class="visually-hidden">Cargando comprobantes...</span>
+  <!-- Confirmación de Generación de Cuenta por Pagar -->
+  <section *ngIf="comprobanteConfirmarCxp as compCxp" class="card border-success shadow-sm mb-3" role="dialog" aria-label="Confirmar generación de cuenta por pagar">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h2 class="h6 fw-bold mb-1">Confirmar generación de Cuenta por Pagar</h2>
+        <div class="small text-muted">
+          <strong>Proveedor:</strong> {{ compCxp.proveedorNombre }} (RUC {{ compCxp.proveedorRuc }}) ·
+          <strong>Comprobante:</strong> {{ compCxp.serie }}-{{ compCxp.numero }} ·
+          <strong>Moneda:</strong> {{ compCxp.monedaCodigo }} ·
+          <strong>Total:</strong> {{ compCxp.importeTotal | formatoMoneda:compCxp.monedaCodigo }}
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-secondary"
+          [disabled]="procesandoId !== null"
+          (click)="cancelarConfirmacionCxP()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-success"
+          [disabled]="procesandoId !== null"
+          (click)="confirmarGenerarCxP()"
+        >
+          <span *ngIf="procesandoId === compCxp.comprobanteProveedorId" class="spinner-border spinner-border-sm me-1" role="status"></span>
+          {{ procesandoId === compCxp.comprobanteProveedorId ? 'Generando CxP...' : 'Confirmar y generar CxP' }}
+        </button>
+      </div>
     </div>
-    <p class="text-muted mt-2">Cargando comprobantes de proveedores...</p>
-  </div>
+  </section>
 
-  <!-- Estado vacío -->
-  <div *ngIf="!cargando && !mensajeError && comprobantes.length === 0" class="card text-center p-5 border-0 shadow-sm">
-    <div class="card-body">
-      <i class="bi bi-receipt text-secondary display-4" aria-hidden="true"></i>
-      <h2 class="h5 mt-3 fw-bold">No se encontraron comprobantes</h2>
-      <p class="text-muted">No hay comprobantes de proveedor registrados o disponibles en su alcance territorial.</p>
+  <!-- Pestañas de Bandeja -->
+  <ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        role="tab"
+        [class.active]="tabActivo === 'comprobantes'"
+        [attr.aria-selected]="tabActivo === 'comprobantes'"
+        (click)="tabActivo = 'comprobantes'"
+      >
+        Comprobantes registrados ({{ comprobantes.length }})
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        type="button"
+        class="nav-link"
+        role="tab"
+        [class.active]="tabActivo === 'recepciones'"
+        [attr.aria-selected]="tabActivo === 'recepciones'"
+        (click)="tabActivo = 'recepciones'"
+      >
+        Recepciones pendientes de factura ({{ recepcionesPendientes.length }})
+      </button>
+    </li>
+  </ul>
+
+  <!-- TAB 1: COMPROBANTES REGISTRADOS -->
+  <ng-container *ngIf="tabActivo === 'comprobantes'">
+    <div *ngIf="cargando && comprobantes.length === 0" class="text-center py-5" aria-live="polite">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Cargando comprobantes...</span>
+      </div>
+      <p class="text-muted mt-2">Cargando comprobantes de proveedores...</p>
     </div>
-  </div>
 
-  <!-- Tabla de Comprobantes -->
-  <div *ngIf="comprobantes.length > 0" class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-      <span class="fw-semibold text-secondary">
-        Comprobantes registrados: <strong>{{ comprobantes.length }}</strong>
-      </span>
+    <div *ngIf="!cargando && !mensajeError && comprobantes.length === 0" class="card text-center p-5 border-0 shadow-sm">
+      <div class="card-body">
+        <i class="bi bi-receipt text-secondary display-4" aria-hidden="true"></i>
+        <h2 class="h5 mt-3 fw-bold">No se encontraron comprobantes</h2>
+        <p class="text-muted">No hay comprobantes de proveedor registrados en esta sucursal.</p>
+      </div>
     </div>
 
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0" aria-label="Tabla de comprobantes de proveedor">
-        <thead class="table-light">
-          <tr>
-            <th scope="col">ID</th>
-            <th scope="col">Proveedor / RUC</th>
-            <th scope="col">Tipo</th>
-            <th scope="col">Serie - Número</th>
-            <th scope="col">Fecha Emisión</th>
-            <th scope="col">Total</th>
-            <th scope="col">Orden / Recep.</th>
-            <th scope="col">Estado</th>
-            <th scope="col" class="text-end">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let c of comprobantes; trackBy: identificarComprobante">
-            <td class="fw-bold">#{{ c.comprobanteProveedorId }}</td>
-            <td>
-              <div class="fw-semibold text-dark">{{ c.proveedorNombre }}</div>
-              <small class="text-muted">RUC: {{ c.proveedorRuc }}</small>
-            </td>
-            <td>
-              <span class="badge bg-light text-dark border">
-                {{ c.tipoComprobanteNombre || c.tipoComprobanteCodigo }}
-              </span>
-            </td>
-            <td class="font-monospace fw-medium">{{ c.serie }}-{{ c.numero }}</td>
-            <td>{{ c.fechaEmision | date: 'dd/MM/yyyy' }}</td>
-            <td class="fw-bold text-nowrap">
-              {{ c.importeTotal | formatoMoneda:c.monedaCodigo }}
-            </td>
-            <td>
-              <small class="d-block" *ngIf="c.ordenCompraId">OC: #{{ c.ordenCompraId }}</small>
-              <small class="d-block text-muted" *ngIf="c.recepcionId">Recep: #{{ c.recepcionId }}</small>
-              <span *ngIf="!c.ordenCompraId && !c.recepcionId" class="text-muted small">-</span>
-            </td>
-            <td>
-              <span
-                class="badge"
-                [ngClass]="c.habilitado ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary'"
-              >
-                {{ c.habilitado ? 'Habilitado' : 'Inactivo' }}
-              </span>
-            </td>
-            <td class="text-end text-nowrap">
-              <a
-                class="btn btn-sm btn-outline-info me-1"
-                [routerLink]="['/contabilidad/cuentas-por-pagar/validaciones', c.comprobanteProveedorId]"
-                aria-label="Ver validación de tres vías"
-                title="Ver validación de 3 vías"
-              >
-                <i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i> Detalle
-              </a>
+    <div *ngIf="comprobantes.length > 0" class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold text-secondary">
+          Comprobantes registrados: <strong>{{ comprobantes.length }}</strong>
+        </span>
+      </div>
 
-              <ng-container *appTieneRol="['ANALISTA_CXP']; requiereEscritura: true">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-primary me-1"
-                  [disabled]="procesandoId === c.comprobanteProveedorId"
-                  (click)="validarDocumento(c.comprobanteProveedorId)"
-                  title="Ejecutar validación de 3 vías"
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" aria-label="Tabla de comprobantes de proveedor">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">ID / Documento</th>
+              <th scope="col">Proveedor / RUC</th>
+              <th scope="col">Origen</th>
+              <th scope="col">Sucursal</th>
+              <th scope="col">OC / Recepción</th>
+              <th scope="col">Total</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of comprobantes; trackBy: identificarComprobante">
+              <td>
+                <div class="fw-bold">#{{ c.comprobanteProveedorId }} · <span class="font-monospace">{{ c.serie }}-{{ c.numero }}</span></div>
+                <small class="text-muted">
+                  {{ c.tipoComprobanteNombre || c.tipoComprobanteCodigo }} · {{ c.fechaEmision | date: 'dd/MM/yyyy' }}
+                </small>
+              </td>
+              <td>
+                <div class="fw-semibold text-dark">{{ c.proveedorNombre }}</div>
+                <small class="text-muted">RUC: {{ c.proveedorRuc }}</small>
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [ngClass]="(c.canalOrigen || 'XML') === 'SIMULADOR' ? 'bg-warning text-dark' : 'bg-light text-dark border'"
                 >
-                  <i class="bi bi-gear me-1" [class.spin]="procesandoId === c.comprobanteProveedorId" aria-hidden="true"></i>
-                  Validar
-                </button>
+                  {{ c.canalOrigen || 'XML' }}
+                </span>
+                <small *ngIf="c.esDocumentoSimulado" class="d-block text-muted">Simulado</small>
+              </td>
+              <td>
+                <small>{{ obtenerEtiquetaSucursal(c.sucursalId, c.sucursalNombre) }}</small>
+              </td>
+              <td>
+                <small class="d-block" *ngIf="c.ordenCompraId || c.ordenCompraNumero">
+                  OC: {{ c.ordenCompraNumero || ('#' + c.ordenCompraId) }}
+                </small>
+                <small class="d-block text-muted" *ngIf="c.recepcionId || c.recepcionNumero || (c.recepcionIds?.length ?? 0) > 0">
+                  Recep: {{ formatearRecepciones(c) }}
+                </small>
+                <span *ngIf="!c.ordenCompraId && !c.recepcionId && !c.ordenCompraNumero && !c.recepcionNumero" class="text-muted small">-</span>
+              </td>
+              <td class="fw-bold text-nowrap">
+                {{ c.importeTotal | formatoMoneda:c.monedaCodigo }}
+              </td>
+              <td>
+                <ng-container *ngIf="obtenerEstadoProceso(c) as estadoProc">
+                  <span class="badge d-inline-block" [ngClass]="claseEstadoProceso(estadoProc)">
+                    {{ etiquetaEstadoProceso(estadoProc) }}
+                  </span>
+                  <small class="d-block text-muted mt-1 estado-tecnico">
+                    {{ c.habilitado === false ? 'Inactivo' : 'Habilitado' }}
+                  </small>
+                </ng-container>
+              </td>
+              <td class="text-end text-nowrap">
+                <ng-container *ngIf="obtenerEstadoProceso(c) as estadoProc">
+                  <ng-container *ngIf="estadoProc !== 'INACTIVO'">
+                    <a
+                      *ngIf="estadoProc === 'OBSERVADO'"
+                      class="btn btn-sm btn-warning text-dark me-1"
+                      [routerLink]="['/contabilidad/cuentas-por-pagar/validaciones', c.comprobanteProveedorId]"
+                    >
+                      Revisar observaciones
+                    </a>
 
-                <button
-                  type="button"
-                  class="btn btn-sm btn-success"
-                  [disabled]="!puedeGenerarCuentaPorPagar(c)"
-                  (click)="generarCxP(c.comprobanteProveedorId)"
-                  title="Generar cuenta por pagar"
-                >
-                  <i class="bi bi-plus-circle me-1" [class.spin]="procesandoId === c.comprobanteProveedorId" aria-hidden="true"></i>
-                  Generar CxP
-                </button>
-              </ng-container>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+                    <a
+                      *ngIf="estadoProc === 'CXP_GENERADA'"
+                      class="btn btn-sm btn-outline-success me-1"
+                      [routerLink]="c.cuentaPorPagarId ? ['/contabilidad/cuentas-por-pagar/cuentas', c.cuentaPorPagarId] : ['/contabilidad/cuentas-por-pagar/cuentas']"
+                    >
+                      Ver CxP
+                    </a>
+
+                    <a
+                      *ngIf="estadoProc === 'CONTABILIZADO'"
+                      class="btn btn-sm btn-outline-primary me-1"
+                      [routerLink]="c.asientoContableId ? ['/contabilidad/contable/asientos', c.asientoContableId] : ['/contabilidad/contable/asientos']"
+                    >
+                      Ver asiento
+                    </a>
+
+                    <button
+                      *ngIf="estadoProc === 'PENDIENTE_VALIDACION' && puedeEscribirCxp"
+                      type="button"
+                      class="btn btn-sm btn-primary me-1"
+                      [disabled]="procesandoId === c.comprobanteProveedorId"
+                      (click)="validarDocumento(c.comprobanteProveedorId)"
+                    >
+                      <i class="bi bi-shield-check me-1" aria-hidden="true"></i>
+                      Validar comprobante
+                    </button>
+
+                    <button
+                      *ngIf="estadoProc === 'VALIDADO' && puedeEscribirCxp"
+                      type="button"
+                      class="btn btn-sm btn-success me-1"
+                      [disabled]="!puedeGenerarCuentaPorPagar(c)"
+                      (click)="solicitarConfirmacionCxP(c)"
+                    >
+                      <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>
+                      Generar cuenta por pagar
+                    </button>
+
+                    <a
+                      class="btn btn-sm btn-outline-secondary"
+                      [routerLink]="['/contabilidad/cuentas-por-pagar/validaciones', c.comprobanteProveedorId]"
+                      title="Ver detalle de validación de 3 vías"
+                    >
+                      Detalle
+                    </a>
+                  </ng-container>
+                </ng-container>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-  </div>
+  </ng-container>
+
+  <!-- TAB 2: RECEPCIONES PENDIENTES DE FACTURA -->
+  <ng-container *ngIf="tabActivo === 'recepciones'">
+    <div *ngIf="cargandoRecepciones && recepcionesPendientes.length === 0" class="text-center py-5" aria-live="polite">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Cargando recepciones pendientes...</span>
+      </div>
+      <p class="text-muted mt-2">Cargando recepciones pendientes de facturación...</p>
+    </div>
+
+    <div *ngIf="!cargandoRecepciones && recepcionesPendientes.length === 0" class="card text-center p-5 border-0 shadow-sm">
+      <div class="card-body">
+        <i class="bi bi-box-seam text-secondary display-4" aria-hidden="true"></i>
+        <h2 class="h5 mt-3 fw-bold">Sin recepciones pendientes de factura</h2>
+        <p class="text-muted">No hay recepciones conformes con saldo pendiente en la sucursal seleccionada.</p>
+      </div>
+    </div>
+
+    <div *ngIf="recepcionesPendientes.length > 0" class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold text-secondary">
+          Recepciones pendientes de factura: <strong>{{ recepcionesPendientes.length }}</strong>
+        </span>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" aria-label="Tabla de recepciones pendientes de facturación">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Recepción</th>
+              <th scope="col">OC</th>
+              <th scope="col">Proveedor</th>
+              <th scope="col">Sucursal</th>
+              <th scope="col">Fecha</th>
+              <th scope="col" class="text-end">Cant. aceptada</th>
+              <th scope="col" class="text-end">Cant. facturada</th>
+              <th scope="col" class="text-end">Saldo pendiente</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="text-end">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of recepcionesPendientes; trackBy: identificarRecepcion">
+              <td>
+                <div class="fw-bold font-monospace">{{ r.numero }}</div>
+                <small class="text-muted" *ngIf="r.guia">Guía: {{ r.guia }}</small>
+              </td>
+              <td class="font-monospace">{{ r.numeroOrdenCompra }}</td>
+              <td>
+                <div class="fw-semibold">{{ r.proveedorRazonSocial }}</div>
+                <small class="text-muted">RUC: {{ r.proveedorRuc }}</small>
+              </td>
+              <td><small>{{ obtenerEtiquetaSucursal(r.sucursalId, r.sucursalNombre) }}</small></td>
+              <td>{{ (r.fechaCierre || r.fechaLlegada) | date: 'dd/MM/yyyy' }}</td>
+              <td class="text-end">{{ r.cantidadAceptadaTotal }}</td>
+              <td class="text-end">{{ r.cantidadFacturadaTotal }}</td>
+              <td class="text-end fw-bold">{{ r.saldoPendienteTotal }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [ngClass]="r.estadoFacturacion === 'FACTURADA_PARCIAL' ? 'bg-info-subtle text-info-emphasis border border-info' : 'bg-warning-subtle text-dark border border-warning'"
+                >
+                  {{ r.estadoFacturacion }}
+                </span>
+              </td>
+              <td class="text-end">
+                <button
+                  *appTieneRol="rolesImportarXml; requiereEscritura: true"
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  (click)="recibirFacturaDesdeRecepcion(r)"
+                >
+                  <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>
+                  Recibir factura
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
 </section>

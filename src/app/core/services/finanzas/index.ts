@@ -31,3 +31,4 @@ export * from './notas-credito-debito.service';
 export * from './liquidacion-igv.service';
 export * from './detracciones-spot.service';
 export * from './libros-electronicos.service';
+export * from './ingreso-factura-proveedor.service';

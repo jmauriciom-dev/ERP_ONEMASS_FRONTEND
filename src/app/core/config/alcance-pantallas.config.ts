@@ -179,16 +179,14 @@ export const MATRIZ_ALCANCE_PANTALLAS: ConfiguracionAlcancePantalla[] = [
     titulo: 'Comprobantes de proveedor',
     modulo: 'Contabilidad y Finanzas',
     alcance: 'LOCAL_O_CONSOLIDADA',
-    filtroBackendSoportado: false,
-    notaAlcance: 'El Backend aplica alcance territorial del usuario pero aún no admite ?sucursalId en este listado.',
+    filtroBackendSoportado: true,
   },
   {
     prefijo: '/contabilidad/cuentas-por-pagar/cuentas',
     titulo: 'Cuentas por pagar (CxP)',
     modulo: 'Contabilidad y Finanzas',
     alcance: 'LOCAL_O_CONSOLIDADA',
-    filtroBackendSoportado: false,
-    notaAlcance: 'El Backend aplica alcance territorial del usuario pero aún no admite ?sucursalId en este listado.',
+    filtroBackendSoportado: true,
   },
   {
     prefijo: '/contabilidad/cuentas-por-pagar/programaciones',
