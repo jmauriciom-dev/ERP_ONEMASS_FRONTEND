@@ -7,21 +7,45 @@ import {
   SucursalActivaGuardada,
   SucursalAutorizadaDto,
 } from '../models/seguridad/sucursal-contexto';
+import {
+  CambiarContrasenaObligatorioDto,
+  CambiarContrasenaObligatorioRespuestaDto,
+  RestablecerContrasenaAdminDto,
+  RestablecerContrasenaAdminRespuestaDto,
+} from '../models/seguridad/contrasena-seguridad';
+
+export type {
+  CambiarContrasenaObligatorioDto,
+  CambiarContrasenaObligatorioRespuestaDto,
+  RestablecerContrasenaAdminDto,
+  RestablecerContrasenaAdminRespuestaDto,
+} from '../models/seguridad/contrasena-seguridad';
 
 const CLAVE_SESION = 'erp_sesion';
 const CLAVE_SUCURSAL_ACTIVA = 'erp_sucursal_activa';
 
 export interface UsuarioErp {
   usuarioId: number;
+  usuarioName?: string;
   correo: string;
   nombre: string;
   apellidos: string;
   estado: string;
+  habilitado?: boolean;
   roles: string[];
+  requiereCambioContrasena?: boolean;
+  debeCambiarPassword?: boolean;
+  passwordActualizadaEnUtc?: string | null;
+  rowVersion?: string | null;
 }
 
 export interface RolErp { codigo: string; nombre: string; }
-export interface SesionErp { token: string; expiraUtc: string; usuario: UsuarioErp; }
+export interface SesionErp {
+  token: string;
+  expiraUtc: string;
+  requiereCambioContrasena?: boolean;
+  usuario: UsuarioErp;
+}
 export interface CrearUsuarioErp {
   correo: string; contrasena: string; nombre: string; apellidos: string;
   tipoDocumento: string; numeroDocumento: string; roles: string[];
@@ -88,6 +112,7 @@ export class AuthService {
   private readonly url = `${API_CONFIG.baseUrl}/seguridad`;
   readonly token = signal<string | null>(this.leerToken());
   readonly usuario = signal<UsuarioErp | null>(null);
+  readonly requiereCambioContrasena = signal<boolean>(false);
   readonly alcanceSucursales = signal<AlcanceSucursalUsuarioDto | null>(null);
   readonly cargandoSucursales = signal(false);
   readonly sucursalActivaId = signal<number | null>(null);
@@ -125,11 +150,41 @@ export class AuthService {
     this.limpiar();
   }
 
+  marcarCambioContrasenaObligatorio(requerido: boolean): void {
+    this.requiereCambioContrasena.set(requerido);
+    this.usuario.update(actual =>
+      actual
+        ? {
+            ...actual,
+            requiereCambioContrasena: requerido,
+            debeCambiarPassword: requerido,
+          }
+        : actual,
+    );
+  }
+
   login(correo: string, contrasena: string): Observable<SesionErp> {
     return this.http.post<SesionErp>(`${this.url}/login`, { correo, contrasena }).pipe(
+      map(sesion => {
+        const requiereCambio = Boolean(
+          sesion.requiereCambioContrasena ??
+            sesion.usuario?.requiereCambioContrasena ??
+            sesion.usuario?.debeCambiarPassword,
+        );
+        const usuarioNormalizado: UsuarioErp = {
+          ...sesion.usuario,
+          requiereCambioContrasena: requiereCambio,
+        };
+        return {
+          ...sesion,
+          requiereCambioContrasena: requiereCambio,
+          usuario: usuarioNormalizado,
+        };
+      }),
       tap(sesion => {
         this.token.set(sesion.token);
         this.usuario.set(sesion.usuario);
+        this.requiereCambioContrasena.set(Boolean(sesion.requiereCambioContrasena));
         this.alcanceSucursales.set(null);
         this.cargandoSucursales.set(false);
         this.sucursalActivaId.set(null);
@@ -137,7 +192,11 @@ export class AuthService {
           sessionStorage.setItem(CLAVE_SESION, sesion.token);
         }
       }),
-      switchMap(sesion => this.cargarAlcanceSucursales().pipe(map(() => sesion))),
+      switchMap(sesion =>
+        sesion.requiereCambioContrasena
+          ? of(sesion)
+          : this.cargarAlcanceSucursales().pipe(map(() => sesion)),
+      ),
     );
   }
 
@@ -147,8 +206,23 @@ export class AuthService {
       return of(null);
     }
     return this.http.get<UsuarioErp>(`${this.url}/me`).pipe(
-      tap(usuario => this.usuario.set(usuario)),
+      map(usuario => {
+        const requiereCambio = Boolean(
+          usuario.requiereCambioContrasena ?? usuario.debeCambiarPassword,
+        );
+        return {
+          ...usuario,
+          requiereCambioContrasena: requiereCambio,
+        };
+      }),
+      tap(usuario => {
+        this.usuario.set(usuario);
+        this.requiereCambioContrasena.set(Boolean(usuario.requiereCambioContrasena));
+      }),
       switchMap(usuario => {
+        if (usuario.requiereCambioContrasena) {
+          return of(usuario);
+        }
         const alcanceActual = this.alcanceSucursales();
         if (alcanceActual && alcanceActual.usuarioId === usuario.usuarioId) {
           return of(usuario);
@@ -301,10 +375,62 @@ export class AuthService {
   cambiarEstadoUsuario(id: number, activar: boolean): Observable<UsuarioErp> {
     return this.http.put<UsuarioErp>(`${this.url}/usuarios/${id}/estado`, { activar });
   }
+  restablecerContrasenaUsuario(
+    usuarioId: number,
+    dto: RestablecerContrasenaAdminDto,
+  ): Observable<RestablecerContrasenaAdminRespuestaDto> {
+    const body: RestablecerContrasenaAdminDto = {
+      nuevaContrasena: dto.nuevaContrasena,
+      confirmarContrasena: dto.confirmarContrasena,
+      debeCambiarContrasena: dto.debeCambiarContrasena,
+      cerrarSesiones: dto.cerrarSesiones,
+    };
+    const motivoLimpio = dto.motivo?.trim();
+    if (motivoLimpio) {
+      body.motivo = motivoLimpio;
+    }
+    const rowVersionLimpia = dto.rowVersionUsuario?.trim();
+    if (rowVersionLimpia) {
+      body.rowVersionUsuario = rowVersionLimpia;
+    }
+    return this.http.patch<RestablecerContrasenaAdminRespuestaDto>(
+      `${this.url}/usuarios/${usuarioId}/restablecer-contrasena`,
+      body,
+    );
+  }
+  cambiarContrasenaObligatorio(
+    dto: CambiarContrasenaObligatorioDto,
+  ): Observable<CambiarContrasenaObligatorioRespuestaDto> {
+    return this.http
+      .post<CambiarContrasenaObligatorioRespuestaDto>(
+        `${this.url}/cambiar-contrasena-obligatorio`,
+        {
+          nuevaContrasena: dto.nuevaContrasena,
+          confirmarContrasena: dto.confirmarContrasena,
+        },
+      )
+      .pipe(
+        tap(res => {
+          this.requiereCambioContrasena.set(false);
+          this.usuario.update(actual =>
+            actual
+              ? {
+                  ...actual,
+                  requiereCambioContrasena: false,
+                  debeCambiarPassword: false,
+                  passwordActualizadaEnUtc:
+                    res.passwordActualizadaEnUtc ?? actual.passwordActualizadaEnUtc,
+                }
+              : actual,
+          );
+        }),
+      );
+  }
 
   private limpiar(): void {
     this.token.set(null);
     this.usuario.set(null);
+    this.requiereCambioContrasena.set(false);
     this.alcanceSucursales.set(null);
     this.cargandoSucursales.set(false);
     this.limpiarSucursalActiva();

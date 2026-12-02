@@ -15,6 +15,10 @@ import { AuthService, CrearUsuarioErp, RolErp, UsuarioErp } from '../../../../co
 import { CatalogosService } from '../../../../core/services/compras/catalogos.service';
 import { UsuarioSucursalService } from '../../../../core/services/seguridad/usuario-sucursal.service';
 import { mensajeDeError } from '../../../../core/utils/mensaje-error';
+import {
+  evaluarPoliticaContrasena,
+  validarConfirmacionContrasena,
+} from '../../../../core/utils/politica-contrasena';
 
 const GRUPOS = [
   { nombre: 'Acceso de pruebas', codigos: [ROL_GENERAL_PRUEBAS] },
@@ -49,6 +53,12 @@ const ROLES_ALCANCE_GLOBAL = ['ADMIN_ERP', ROL_GENERAL_PRUEBAS];
 const ROLES_CONSULTA_GLOBAL = ['AUDITOR', 'GERENCIA'];
 
 export const MENSAJE_AUTOASIGNACION = 'No puedes modificar tus propias asignaciones de sucursal.';
+export const MENSAJE_AUTORESET = 'No puedes restablecer tu propia contraseña desde esta opción.';
+export const MENSAJE_USUARIO_INACTIVO_RESET =
+  'No se puede restablecer la contraseña de un usuario inactivo o deshabilitado.';
+export const MENSAJE_CONCURRENCIA_RESET =
+  'El usuario fue actualizado por otra operación. Se recargó la información; ingresa nuevamente la contraseña para continuar.';
+const MENSAJE_SIN_PERMISO_RESET = 'Solo el rol ADMIN_ERP puede restablecer contraseñas.';
 const MENSAJE_SIN_PERMISO_SUCURSALES = 'No tienes permiso para administrar sucursales.';
 export const MENSAJE_CONCURRENCIA_SUCURSALES =
   'Las asignaciones fueron modificadas por otro usuario. Vuelva a cargar e intente nuevamente.';
@@ -123,13 +133,30 @@ export class UsuariosSeguridad implements OnInit {
     });
   });
   readonly editando = signal<UsuarioErp | null>(null);
-  readonly modalAbierto = signal<'nuevo' | 'editar' | 'sucursales' | 'estado' | null>(null);
+  readonly modalAbierto = signal<
+    'nuevo' | 'editar' | 'sucursales' | 'estado' | 'restablecer' | null
+  >(null);
   readonly usuarioEstado = signal<UsuarioErp | null>(null);
   readonly rolesEdicion = signal<string[]>([]);
   readonly procesando = signal(false);
   readonly error = signal('');
   readonly mensaje = signal('');
   nuevo: CrearUsuarioErp = this.formularioVacio();
+
+  // Estado modal restablecer contraseña (nunca se persiste)
+  readonly usuarioRestablecer = signal<UsuarioErp | null>(null);
+  readonly nuevaContrasenaReset = signal('');
+  readonly confirmarContrasenaReset = signal('');
+  readonly mostrarNuevaReset = signal(false);
+  readonly mostrarConfirmarReset = signal(false);
+  readonly tocadoNuevaReset = signal(false);
+  readonly tocadoConfirmarReset = signal(false);
+  readonly debeCambiarContrasenaReset = signal(true);
+  readonly cerrarSesionesReset = signal(true);
+  readonly motivoReset = signal('');
+  readonly procesandoRestablecer = signal(false);
+  readonly errorRestablecerModal = signal('');
+  readonly requiereReingresarReset = signal(false);
 
   // Estado territorial por usuario (carga bajo demanda, sin N+1)
   readonly usuarioSeleccionadoSucursales = signal<UsuarioErp | null>(null);
@@ -149,6 +176,32 @@ export class UsuariosSeguridad implements OnInit {
   readonly puedeAdministrarSucursales = computed(
     () => this.auth.tieneRol?.(...ROLES_ADMIN_SUCURSALES) ?? false,
   );
+  readonly puedeRestablecerContrasena = computed(
+    () => this.auth.tieneRol?.('ADMIN_ERP') ?? false,
+  );
+  readonly evaluacionPoliticaReset = computed(() =>
+    evaluarPoliticaContrasena(this.nuevaContrasenaReset(), {
+      usuarioName: this.usuarioRestablecer()?.usuarioName,
+      correo: this.usuarioRestablecer()?.correo,
+    }),
+  );
+  readonly errorConfirmacionReset = computed(() =>
+    validarConfirmacionContrasena(
+      this.nuevaContrasenaReset(),
+      this.confirmarContrasenaReset(),
+    ),
+  );
+  readonly puedeEnviarRestablecer = computed(() => {
+    const usuario = this.usuarioRestablecer();
+    return (
+      this.modalAbierto() === 'restablecer' &&
+      Boolean(usuario) &&
+      !this.procesandoRestablecer() &&
+      this.puedeRestablecerUsuario(usuario!) &&
+      this.evaluacionPoliticaReset().esValida &&
+      this.errorConfirmacionReset() === null
+    );
+  });
   readonly usuarioAutenticadoId = computed(() => this.auth.usuario?.()?.usuarioId ?? null);
   readonly sucursalesAsignadasCount = computed(
     () => this.filasSucursales().filter(f => f.asignada && f.habilitado).length,
@@ -161,7 +214,19 @@ export class UsuariosSeguridad implements OnInit {
 
   cargar(): void {
     forkJoin({ usuarios: this.auth.usuarios(), roles: this.auth.roles() }).subscribe({
-      next: datos => { this.usuarios.set(datos.usuarios); this.roles.set(datos.roles); },
+      next: datos => {
+        this.usuarios.set(datos.usuarios);
+        this.roles.set(datos.roles);
+        const seleccionadoReset = this.usuarioRestablecer();
+        if (this.modalAbierto() === 'restablecer' && seleccionadoReset) {
+          const actualizado = datos.usuarios.find(
+            u => u.usuarioId === seleccionadoReset.usuarioId,
+          );
+          if (actualizado) {
+            this.usuarioRestablecer.set(actualizado);
+          }
+        }
+      },
       error: err => this.error.set(mensajeDeError(err, 'No se pudieron cargar los usuarios y roles.')),
     });
   }
@@ -210,12 +275,13 @@ export class UsuariosSeguridad implements OnInit {
   }
 
   cerrarModal(): void {
-    if (this.procesando() || this.guardandoSucursales()) return;
+    if (this.procesando() || this.guardandoSucursales() || this.procesandoRestablecer()) return;
     this.modalAbierto.set(null);
     this.editando.set(null);
     this.usuarioEstado.set(null);
     this.error.set('');
     this.limpiarEstadoModalSucursales();
+    this.limpiarEstadoModalRestablecer();
   }
 
   @HostListener('document:keydown.escape')
@@ -284,6 +350,200 @@ export class UsuariosSeguridad implements OnInit {
         this.procesando.set(false);
       },
     });
+  }
+
+  // ---------- Restablecimiento administrativo de contraseña (ADMIN_ERP) ----------
+
+  esUsuarioInactivoODeshabilitado(usuario: UsuarioErp): boolean {
+    return (
+      usuario.habilitado === false ||
+      (usuario.estado ?? '').trim().toUpperCase() !== 'ACTIVO'
+    );
+  }
+
+  puedeRestablecerUsuario(usuario: UsuarioErp): boolean {
+    return (
+      this.puedeRestablecerContrasena() &&
+      !this.esUsuarioAutenticado(usuario) &&
+      !this.esUsuarioInactivoODeshabilitado(usuario)
+    );
+  }
+
+  motivoBloqueoRestablecer(usuario: UsuarioErp): string {
+    if (this.esUsuarioAutenticado(usuario)) {
+      return MENSAJE_AUTORESET;
+    }
+    if (this.esUsuarioInactivoODeshabilitado(usuario)) {
+      return MENSAJE_USUARIO_INACTIVO_RESET;
+    }
+    return 'Restablecer contraseña';
+  }
+
+  abrirRestablecerContrasena(usuario: UsuarioErp): void {
+    if (this.procesando() || this.guardandoSucursales() || this.procesandoRestablecer()) return;
+    if (!this.puedeRestablecerContrasena()) {
+      this.error.set(MENSAJE_SIN_PERMISO_RESET);
+      return;
+    }
+    if (this.esUsuarioAutenticado(usuario)) {
+      this.error.set(MENSAJE_AUTORESET);
+      return;
+    }
+    if (this.esUsuarioInactivoODeshabilitado(usuario)) {
+      this.error.set(MENSAJE_USUARIO_INACTIVO_RESET);
+      return;
+    }
+
+    this.error.set('');
+    this.mensaje.set('');
+    this.limpiarEstadoModalRestablecer();
+    this.usuarioRestablecer.set(usuario);
+    this.modalAbierto.set('restablecer');
+  }
+
+  confirmarRestablecerContrasena(): void {
+    this.tocadoNuevaReset.set(true);
+    this.tocadoConfirmarReset.set(true);
+
+    const usuario = this.usuarioRestablecer();
+    if (!usuario || !this.puedeEnviarRestablecer()) {
+      return;
+    }
+
+    this.procesandoRestablecer.set(true);
+    this.errorRestablecerModal.set('');
+    this.requiereReingresarReset.set(false);
+    this.mensaje.set('');
+
+    const motivoLimpio = this.motivoReset().trim();
+    const rowVersionUsuario = usuario.rowVersion?.trim();
+
+    this.auth
+      .restablecerContrasenaUsuario(usuario.usuarioId, {
+        nuevaContrasena: this.nuevaContrasenaReset(),
+        confirmarContrasena: this.confirmarContrasenaReset(),
+        debeCambiarContrasena: this.debeCambiarContrasenaReset(),
+        cerrarSesiones: this.cerrarSesionesReset(),
+        ...(motivoLimpio ? { motivo: motivoLimpio } : {}),
+        ...(rowVersionUsuario ? { rowVersionUsuario } : {}),
+      })
+      .subscribe({
+        next: res => {
+          this.procesandoRestablecer.set(false);
+          this.usuarios.update(lista =>
+            lista.map(item =>
+              item.usuarioId === usuario.usuarioId
+                ? {
+                    ...item,
+                    requiereCambioContrasena: res.requiereCambioContrasena,
+                    debeCambiarPassword: res.debeCambiarPassword,
+                    passwordActualizadaEnUtc: res.passwordActualizadaEnUtc,
+                    rowVersion: res.rowVersionUsuario || item.rowVersion,
+                  }
+                : item,
+            ),
+          );
+
+          const mensajeConfirmacion =
+            res.mensaje?.trim() ||
+            (res.sesionesRevocadas > 0
+              ? `Contraseña restablecida correctamente (${res.sesionesRevocadas} sesión(es) cerrada(s)).`
+              : 'Contraseña restablecida correctamente.');
+
+          this.modalAbierto.set(null);
+          this.limpiarEstadoModalRestablecer();
+          this.mensaje.set(mensajeConfirmacion);
+        },
+        error: err => {
+          this.procesandoRestablecer.set(false);
+          this.manejarErrorRestablecer(err, usuario.usuarioId);
+        },
+      });
+  }
+
+  private manejarErrorRestablecer(err: unknown, usuarioId: number): void {
+    if (!(err instanceof HttpErrorResponse)) {
+      this.errorRestablecerModal.set('No se pudo restablecer la contraseña.');
+      return;
+    }
+
+    const crudo = mensajeDeError(err, 'No se pudo restablecer la contraseña.');
+    const normalizado = crudo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    if (err.status === 401) {
+      this.modalAbierto.set(null);
+      this.limpiarEstadoModalRestablecer();
+      this.error.set('Tu sesión expiró. Inicia sesión nuevamente.');
+      this.auth.cerrarSesionLocal?.();
+      void this.router.navigate(['/']);
+      return;
+    }
+
+    if (err.status === 404) {
+      this.modalAbierto.set(null);
+      this.limpiarEstadoModalRestablecer();
+      this.error.set('El usuario seleccionado ya no existe. Se actualizó la lista.');
+      this.cargar();
+      return;
+    }
+
+    if (err.status === 409) {
+      this.limpiarContrasenasModalRestablecer();
+      if (normalizado.includes('inactiv') || normalizado.includes('deshabilit')) {
+        this.errorRestablecerModal.set(crudo || MENSAJE_USUARIO_INACTIVO_RESET);
+        this.usuarios.update(lista =>
+          lista.map(u =>
+            u.usuarioId === usuarioId ? { ...u, estado: 'INACTIVO', habilitado: false } : u,
+          ),
+        );
+        this.usuarioRestablecer.update(actual =>
+          actual && actual.usuarioId === usuarioId
+            ? { ...actual, estado: 'INACTIVO', habilitado: false }
+            : actual,
+        );
+        this.cargar();
+        return;
+      }
+
+      this.requiereReingresarReset.set(true);
+      this.errorRestablecerModal.set(MENSAJE_CONCURRENCIA_RESET);
+      this.cargar();
+      return;
+    }
+
+    if (err.status === 403) {
+      this.errorRestablecerModal.set(
+        crudo || 'No tienes autorización ADMIN_ERP o intentaste restablecer tu propia cuenta.',
+      );
+      return;
+    }
+
+    if (err.status === 400 || err.status === 422) {
+      this.errorRestablecerModal.set(crudo);
+      return;
+    }
+
+    this.errorRestablecerModal.set(crudo);
+  }
+
+  private limpiarContrasenasModalRestablecer(): void {
+    this.nuevaContrasenaReset.set('');
+    this.confirmarContrasenaReset.set('');
+    this.mostrarNuevaReset.set(false);
+    this.mostrarConfirmarReset.set(false);
+    this.tocadoNuevaReset.set(false);
+    this.tocadoConfirmarReset.set(false);
+  }
+
+  private limpiarEstadoModalRestablecer(): void {
+    this.usuarioRestablecer.set(null);
+    this.limpiarContrasenasModalRestablecer();
+    this.debeCambiarContrasenaReset.set(true);
+    this.cerrarSesionesReset.set(true);
+    this.motivoReset.set('');
+    this.procesandoRestablecer.set(false);
+    this.errorRestablecerModal.set('');
+    this.requiereReingresarReset.set(false);
   }
 
   // ---------- Administración territorial (Sucursales por Usuario) ----------

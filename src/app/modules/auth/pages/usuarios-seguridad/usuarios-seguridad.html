@@ -63,7 +63,15 @@
         <tbody>
           @for (usuario of usuariosFiltrados(); track usuario.usuarioId) {
             <tr>
-              <td><strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong><small>{{ usuario.correo }}</small></td>
+              <td>
+                <strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong>
+                <small>{{ usuario.correo }}</small>
+                @if (esUsuarioInactivoODeshabilitado(usuario)) {
+                  <span class="etiqueta estado-inactivo">Inactivo</span>
+                } @else if (usuario.requiereCambioContrasena) {
+                  <span class="etiqueta cambio-pendiente">Cambio obligatorio pendiente</span>
+                }
+              </td>
               <td>
                 @if (usuario.roles.includes(rolGeneral)) {
                   <span class="etiqueta general">General de pruebas</span>
@@ -90,12 +98,25 @@
                       Asignar sucursales
                     </button>
                   }
+                  @if (puedeRestablecerContrasena()) {
+                    <button
+                      type="button"
+                      class="secundario btn-restablecer"
+                      [disabled]="!puedeRestablecerUsuario(usuario)"
+                      [title]="motivoBloqueoRestablecer(usuario)"
+                      [attr.aria-label]="'Restablecer contraseña de ' + usuario.nombre + ' ' + usuario.apellidos"
+                      (click)="abrirRestablecerContrasena(usuario)">
+                      Restablecer contraseña
+                    </button>
+                  }
                   <button type="button" class="secundario btn-estado" [disabled]="esUsuarioAutenticado(usuario)"
                     [attr.aria-label]="(usuario.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar') + ' a ' + usuario.nombre + ' ' + usuario.apellidos"
                     (click)="abrirEstado(usuario)">{{ usuario.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar' }}</button>
                 </div>
                 @if (puedeAdministrarSucursales() && esUsuarioAutenticado(usuario)) {
                   <small class="aviso-autoasignacion">{{ mensajeAutoasignacion }}</small>
+                } @else if (puedeRestablecerContrasena() && esUsuarioInactivoODeshabilitado(usuario)) {
+                  <small class="aviso-bloqueo-reset">No elegible para restablecer contraseña (cuenta inactiva).</small>
                 }
               </td>
             </tr>
@@ -415,6 +436,161 @@
           {{ guardandoSucursales() ? 'Guardando asignaciones…' : 'Guardar asignaciones' }}
         </button>
       </div>
+    </section>
+  </div>
+}
+
+@if (modalAbierto() === 'restablecer' && usuarioRestablecer(); as usuario) {
+  <div class="modal-capa">
+    <section
+      class="roles-modal restablecer-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-restablecer">
+      <div class="modal-cabecera">
+        <div>
+          <p class="sobretitulo">Seguridad de cuenta</p>
+          <h3 id="titulo-restablecer">Restablecer contraseña</h3>
+          <p class="correo">
+            <strong>{{ usuario.nombre }} {{ usuario.apellidos }}</strong> · {{ usuario.correo }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="cerrar-modal"
+          aria-label="Cerrar restablecimiento de contraseña"
+          [disabled]="procesandoRestablecer()"
+          (click)="cerrarModal()">
+          ×
+        </button>
+      </div>
+
+      <form class="modal-contenido form-restablecer" (ngSubmit)="confirmarRestablecerContrasena()" novalidate>
+        @if (errorRestablecerModal()) {
+          <div class="mensaje error" role="alert">
+            <span>{{ errorRestablecerModal() }}</span>
+          </div>
+        }
+
+        <div class="campo-reset">
+          <label for="reset-nueva-contrasena">Nueva contraseña</label>
+          <div class="input-password-wrap" [class.input-invalido]="tocadoNuevaReset() && !evaluacionPoliticaReset().esValida">
+            <input
+              id="reset-nueva-contrasena"
+              name="nuevaContrasenaReset"
+              [type]="mostrarNuevaReset() ? 'text' : 'password'"
+              [ngModel]="nuevaContrasenaReset()"
+              (ngModelChange)="nuevaContrasenaReset.set($event); errorRestablecerModal.set('')"
+              (blur)="tocadoNuevaReset.set(true)"
+              autocomplete="new-password"
+              placeholder="Mínimo 12 caracteres"
+              [disabled]="procesandoRestablecer() || !puedeRestablecerUsuario(usuario)"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-password-reset"
+              (click)="mostrarNuevaReset.set(!mostrarNuevaReset())"
+              [attr.aria-label]="mostrarNuevaReset() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+              {{ mostrarNuevaReset() ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+          @if (tocadoNuevaReset() && !evaluacionPoliticaReset().esValida) {
+            <small class="error-campo" role="alert">{{ evaluacionPoliticaReset().errores[0] }}</small>
+          }
+        </div>
+
+        <div class="campo-reset">
+          <label for="reset-confirmar-contrasena">Confirmar nueva contraseña</label>
+          <div class="input-password-wrap" [class.input-invalido]="tocadoConfirmarReset() && errorConfirmacionReset() !== null">
+            <input
+              id="reset-confirmar-contrasena"
+              name="confirmarContrasenaReset"
+              [type]="mostrarConfirmarReset() ? 'text' : 'password'"
+              [ngModel]="confirmarContrasenaReset()"
+              (ngModelChange)="confirmarContrasenaReset.set($event); errorRestablecerModal.set('')"
+              (blur)="tocadoConfirmarReset.set(true)"
+              autocomplete="new-password"
+              placeholder="Repite la nueva contraseña"
+              [disabled]="procesandoRestablecer() || !puedeRestablecerUsuario(usuario)"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-password-reset"
+              (click)="mostrarConfirmarReset.set(!mostrarConfirmarReset())"
+              [attr.aria-label]="mostrarConfirmarReset() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+              {{ mostrarConfirmarReset() ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+          @if (tocadoConfirmarReset() && errorConfirmacionReset(); as errConf) {
+            <small class="error-campo" role="alert">{{ errConf }}</small>
+          }
+        </div>
+
+        <div class="politica-reset" aria-label="Requisitos de contraseña">
+          <p class="politica-reset-titulo">Requisitos de contraseña:</p>
+          <ul class="politica-reset-lista">
+            @for (req of evaluacionPoliticaReset().requisitos; track req.clave) {
+              <li [class.cumple]="req.cumple">
+                <span aria-hidden="true">{{ req.cumple ? '✓' : '•' }}</span>
+                <span>{{ req.etiqueta }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <div class="opciones-reset">
+          <label class="opcion-check-reset">
+            <input
+              type="checkbox"
+              name="debeCambiarContrasenaReset"
+              [ngModel]="debeCambiarContrasenaReset()"
+              (ngModelChange)="debeCambiarContrasenaReset.set($event)"
+              [disabled]="procesandoRestablecer()"
+            />
+            <span>Solicitar cambio en el próximo inicio de sesión</span>
+          </label>
+
+          <label class="opcion-check-reset">
+            <input
+              type="checkbox"
+              name="cerrarSesionesReset"
+              [ngModel]="cerrarSesionesReset()"
+              (ngModelChange)="cerrarSesionesReset.set($event)"
+              [disabled]="procesandoRestablecer()"
+            />
+            <span>Cerrar las sesiones activas</span>
+          </label>
+        </div>
+
+        <div class="campo-reset">
+          <label for="reset-motivo">Motivo administrativo (opcional)</label>
+          <input
+            id="reset-motivo"
+            name="motivoReset"
+            type="text"
+            class="input-motivo-reset"
+            maxlength="250"
+            [ngModel]="motivoReset()"
+            (ngModelChange)="motivoReset.set($event)"
+            placeholder="Ej. Olvido de clave o bloqueo preventivo"
+            [disabled]="procesandoRestablecer()"
+          />
+        </div>
+
+        <div class="modal-acciones acciones-reset">
+          <button type="button" class="secundario" [disabled]="procesandoRestablecer()" (click)="cerrarModal()">
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="primario btn-confirmar-reset"
+            [disabled]="!puedeEnviarRestablecer()">
+            {{ procesandoRestablecer() ? 'Restableciendo…' : 'Restablecer contraseña' }}
+          </button>
+        </div>
+      </form>
     </section>
   </div>
 }

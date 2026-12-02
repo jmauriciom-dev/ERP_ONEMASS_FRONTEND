@@ -110,4 +110,16 @@ describe('RoleGuard - Control de Acceso y Roles Financieros', () => {
     expect(resultado).not.toBe(true);
     expect(router.parseUrl).toHaveBeenCalledWith('/acceso-denegado');
   });
+
+  it('8. RoleGuard bloquea módulos y redirige a /cambiar-contrasena-obligatorio cuando requiereCambioContrasena es true', async () => {
+    vi.spyOn(authService, 'verificar').mockReturnValue(
+      of({ ...crearUsuario(['ANALISTA_CXP']), requiereCambioContrasena: true }),
+    );
+
+    const snapshot = crearSnapshot(['ANALISTA_CXP']);
+    const resultado = await ejecutarGuard(snapshot);
+
+    expect(resultado).not.toBe(true);
+    expect(router.parseUrl).toHaveBeenCalledWith('/cambiar-contrasena-obligatorio');
+  });
 });

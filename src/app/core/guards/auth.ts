@@ -21,12 +21,29 @@ export const authGuard: CanActivateFn = route => {
   return auth.verificar().pipe(
     map(usuario => {
       if (!usuario) return router.parseUrl('/');
+      if (usuario.requiereCambioContrasena || auth.requiereCambioContrasena?.()) {
+        return router.parseUrl('/cambiar-contrasena-obligatorio');
+      }
       const bloqueoSucursal = validarQuerySucursalEnRuta(route, sucursalContext, router);
       if (bloqueoSucursal) return bloqueoSucursal;
       const permitidos = route.data['roles'] as string[] | undefined;
       return !permitidos || usuario.roles.some(rol => permitidos.includes(rol))
         ? true
         : router.parseUrl('/acceso-denegado');
+    }),
+  );
+};
+
+export const cambioContrasenaObligatorioGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.verificar().pipe(
+    map(usuario => {
+      if (!usuario) return router.parseUrl('/');
+      if (usuario.requiereCambioContrasena || auth.requiereCambioContrasena?.()) {
+        return true;
+      }
+      return router.parseUrl('/dashboard');
     }),
   );
 };

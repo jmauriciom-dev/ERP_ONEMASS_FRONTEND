@@ -31,14 +31,36 @@ td small { display: block; color: var(--texto-secundario); margin-top: 4px; }
 .etiqueta.sin-rol { background: #f1f2f5; color: #6b7280; }
 .etiqueta.habilitada { background: #e8f5e9; color: #22652d; }
 .etiqueta.estado-cuenta { background: #f3f4f6; color: #374151; }
-.fila-acciones { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: max-content; }
-.fila-acciones button { min-height: 38px; white-space: nowrap; }
+.etiqueta.estado-inactivo { background: #fdecec; color: #a62424; margin-top: 6px; }
+.etiqueta.cambio-pendiente { background: #fff4db; color: #8a5300; margin-top: 6px; }
+.fila-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fila-acciones button { min-height: 36px; white-space: nowrap; }
+.btn-restablecer { border-color: #403b96; color: #403b96; }
+.btn-restablecer:hover:not(:disabled) { background: #f5f3ff; }
 .btn-estado { border-color: #b45309; color: #92400e; }
 .btn-estado:hover:not(:disabled) { background: #fff7ed; }
 .peligro { background: #b42318; border: 1px solid #b42318; color: white; }
 .confirmacion-estado { width: min(480px, 100%); }
 .confirmacion-estado .modal-contenido { padding-top: 18px; line-height: 1.5; }
-.aviso-autoasignacion { color: #8a5300; font-size: 11px; margin-top: 6px; max-width: 230px; }
+.aviso-autoasignacion, .aviso-bloqueo-reset { color: #8a5300; font-size: 11px; margin-top: 6px; max-width: 260px; }
+.restablecer-modal { width: min(560px, 100%); }
+.form-restablecer { padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.campo-reset label { display: block; font-size: 12px; font-weight: 600; color: #3e4353; margin-bottom: 5px; }
+.input-password-wrap { display: flex; align-items: center; border: 1px solid var(--borde); border-radius: 7px; background: #fff; padding: 0 10px; min-height: 38px; }
+.input-password-wrap:focus-within { border-color: var(--color-identidad02); outline: 2px solid var(--color-identidad01); outline-offset: 1px; }
+.input-password-wrap.input-invalido { border-color: #b42318; }
+.input-password-wrap input { flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; padding: 6px 0; }
+.toggle-password-reset { border: 0; background: none; color: var(--color-identidad02); font-size: 12px; font-weight: 600; padding: 4px 6px; }
+.input-motivo-reset { width: 100%; box-sizing: border-box; min-height: 38px; padding: 7px 10px; border: 1px solid var(--borde); border-radius: 7px; font: inherit; font-size: 13px; background: #fff; }
+.politica-reset { background: var(--fondo01); border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; }
+.politica-reset-titulo { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--texto-primario); }
+.politica-reset-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 10px; font-size: 12px; color: var(--texto-secundario); }
+.politica-reset-lista li { display: flex; align-items: center; gap: 6px; }
+.politica-reset-lista li.cumple { color: #1d6b32; font-weight: 600; }
+.opciones-reset { display: flex; flex-direction: column; gap: 8px; }
+.opcion-check-reset { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--texto-primario); cursor: pointer; }
+.opcion-check-reset input { accent-color: var(--color-identidad02); }
+.acciones-reset { margin-top: 6px; padding-left: 0; padding-right: 0; }
 .editor-cabecera { justify-content: flex-start; padding-bottom: 20px; border-bottom: 1px solid var(--borde); }
 .editor-cabecera h3 { line-height: 1.2; }
 .avatar { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: #eeecfb; color: var(--color-identidad02); font-weight: 700; font-size: 18px; }

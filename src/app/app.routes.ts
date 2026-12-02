@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/guards/auth';
+import { authGuard, cambioContrasenaObligatorioGuard } from './core/guards/auth';
 import { ROLES_MODULO, ROL_GENERAL_PRUEBAS } from './core/config/acceso.config';
 import { SOLICITUDES_PERSONALES } from './core/config/solicitudes.config';
 import { SolicitudPedidoService } from './core/services/compras/solicitud-pedido.service';
@@ -13,6 +13,14 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./modules/auth/pages/login/login').then((m) => m.Login),
+  },
+  {
+    path: 'cambiar-contrasena-obligatorio',
+    canActivate: [cambioContrasenaObligatorioGuard],
+    loadComponent: () =>
+      import('./modules/auth/pages/cambiar-contrasena-obligatorio/cambiar-contrasena-obligatorio').then(
+        (m) => m.CambiarContrasenaObligatorio,
+      ),
   },
   {
     path: 'dashboard',
