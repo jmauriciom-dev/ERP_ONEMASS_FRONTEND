@@ -11,12 +11,14 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth';
+import { SucursalContextService } from '../services/sucursal-context.service';
 import { sesionInterceptor } from './jwt';
 
 describe('SesionInterceptor - Seguridad y JWT', () => {
   let http: HttpClient;
   let httpMock: HttpTestingController;
   let authService: AuthService;
+  let sucursalContext: SucursalContextService;
   let router: Router;
 
   const TOKEN_PRUEBA = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTYiLCJ1c2VySWQiOiIxMCJ9.signature';
@@ -36,6 +38,7 @@ describe('SesionInterceptor - Seguridad y JWT', () => {
     http = TestBed.inject(HttpClient);
     httpMock = TestBed.inject(HttpTestingController);
     authService = TestBed.inject(AuthService);
+    sucursalContext = TestBed.inject(SucursalContextService);
     router = TestBed.inject(Router);
 
     authService.token.set(TOKEN_PRUEBA);
@@ -143,5 +146,74 @@ describe('SesionInterceptor - Seguridad y JWT', () => {
       { status: 403, statusText: 'Forbidden' },
     );
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('5. HTTP 403 con cuerpo vacío en sucursal autorizada no activa falso error territorial', () => {
+    authService.aplicarAlcance({
+      usuarioId: 3,
+      alcanceGlobalConsulta: false,
+      alcanceGlobalOperacion: false,
+      puedeCambiarSucursal: false,
+      sucursalPrincipalId: 1,
+      sucursales: [
+        {
+          sucursalId: 1,
+          codigo: 'CEDI-CENTRAL',
+          nombre: 'CEDI Central',
+          tipoSucursal: 'CEDI',
+          esPrincipal: true,
+          puedeConsultar: true,
+          puedeOperar: true,
+        },
+      ],
+    });
+
+    http.get(`${environment.apiUrl}/ordenes-compra`, { params: { sucursalId: '1' } }).subscribe({
+      error: () => {},
+    });
+    httpMock
+      .expectOne(`${environment.apiUrl}/ordenes-compra?sucursalId=1`)
+      .flush(null, { status: 403, statusText: 'Forbidden' });
+
+    expect(sucursalContext.errorTerritorial()).toBeNull();
+  });
+
+  it('6. HTTP 403 con mensaje territorial explícito o sucursal no autorizada sí activa errorTerritorial', () => {
+    authService.aplicarAlcance({
+      usuarioId: 3,
+      alcanceGlobalConsulta: false,
+      alcanceGlobalOperacion: false,
+      puedeCambiarSucursal: false,
+      sucursalPrincipalId: 1,
+      sucursales: [
+        {
+          sucursalId: 1,
+          codigo: 'CEDI-CENTRAL',
+          nombre: 'CEDI Central',
+          tipoSucursal: 'CEDI',
+          esPrincipal: true,
+          puedeConsultar: true,
+          puedeOperar: true,
+        },
+      ],
+    });
+
+    http.get(`${environment.apiUrl}/ventas?sucursalId=99`).subscribe({ error: () => {} });
+    httpMock
+      .expectOne(`${environment.apiUrl}/ventas?sucursalId=99`)
+      .flush(null, { status: 403, statusText: 'Forbidden' });
+
+    expect(sucursalContext.errorTerritorial()).toContain('Alcance territorial insuficiente');
+
+    sucursalContext.limpiarErrorTerritorial();
+    http.get(`${environment.apiUrl}/ventas`).subscribe({ error: () => {} });
+    httpMock
+      .expectOne(`${environment.apiUrl}/ventas`)
+      .flush(
+        { mensaje: 'No tienes permiso para consultar la sucursal solicitada.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+    expect(sucursalContext.errorTerritorial()).toContain('No tienes permiso para consultar la sucursal');
   });
 });

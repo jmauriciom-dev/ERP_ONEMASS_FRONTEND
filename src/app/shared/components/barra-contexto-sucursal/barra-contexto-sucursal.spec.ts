@@ -115,4 +115,27 @@ describe('BarraContextoSucursal', () => {
       expect(nota).not.toMatch(/backend|\?sucursalid|sucursalid|get\s+\/api|pendiente/i);
     }
   });
+
+  it('limpia errorTerritorial previo al navegar entre pantallas y avisa si el usuario no tiene sucursal vigente', () => {
+    auth.aplicarAlcance({
+      usuarioId: 25,
+      alcanceGlobalConsulta: false,
+      alcanceGlobalOperacion: false,
+      puedeCambiarSucursal: false,
+      sucursalPrincipalId: null,
+      sucursales: [],
+    });
+    sucursalContext.notificarErrorTerritorial('Error residual de pantalla anterior');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.barra-sucursal__alerta')?.textContent).toContain('residual');
+
+    eventsSubject.next(new NavigationEnd(2, '/contabilidad/caja/cajas', '/contabilidad/caja/cajas'));
+    fixture.detectChanges();
+
+    expect(sucursalContext.errorTerritorial()).toBeNull();
+    expect(el.querySelector('.barra-sucursal__alerta')).toBeNull();
+    expect(el.textContent).toContain('Tu cuenta aún no tiene una sucursal vigente asignada');
+  });
 });

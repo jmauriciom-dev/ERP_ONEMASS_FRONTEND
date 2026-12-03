@@ -40,8 +40,10 @@ export class DashboardLogisticaComponent implements OnInit {
           this.dashboardService.obtenerKpis(sucursalId).pipe(
             catchError((err) => {
               console.error('Error al cargar KPIs del CEDI:', err);
+              const msgServidor =
+                typeof err?.error?.mensaje === 'string' ? err.error.mensaje.trim() : '';
               this.errorMensaje = err.status === 403
-                ? 'Alcance territorial insuficiente: tu rol o sucursal no tiene permiso para consultar estos indicadores.'
+                ? (msgServidor || 'No tienes permisos para consultar estos indicadores.')
                 : err.status === 0
                   ? 'No se pudo conectar con el servidor para obtener los indicadores.'
                   : 'No se pudieron cargar los indicadores. Inténtalo de nuevo más tarde.';

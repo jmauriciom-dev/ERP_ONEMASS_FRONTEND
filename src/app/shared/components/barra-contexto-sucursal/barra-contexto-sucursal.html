@@ -54,6 +54,12 @@
     <p class="barra-sucursal__nota">{{ nota }}</p>
   }
 
+  @if (mostrarAvisoSinSucursal() && !sucursalContext.errorTerritorial()) {
+    <p class="barra-sucursal__nota">
+      Tu cuenta aún no tiene una sucursal vigente asignada. Solicita al administrador la asignación de tu sucursal.
+    </p>
+  }
+
   @if (sucursalContext.errorTerritorial(); as errorMsg) {
     <div class="barra-sucursal__alerta" role="alert">
       <span>{{ errorMsg }}</span>

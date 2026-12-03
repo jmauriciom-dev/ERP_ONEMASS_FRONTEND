@@ -28,6 +28,8 @@ export class SucursalContextService {
 
   private secuencia = 0;
   private readonly protectores = new Set<ProtectorCambioSucursal>();
+  private ultimoUsuarioId: number | null = null;
+  private teniaToken = false;
 
   readonly modoConsolidado = signal<boolean>(false);
   readonly errorTerritorial = signal<string | null>(null);
@@ -105,17 +107,39 @@ export class SucursalContextService {
   constructor() {
     effect(() => {
       // Leemos todas las señales reactivas relevantes para detectar cambios externos (login, logout, AuthService directo)
+      const token = this.auth.token?.() ?? null;
+      const usuarioId =
+        this.auth.usuario?.()?.usuarioId ?? this.alcanceSucursales()?.usuarioId ?? null;
       const activeId = this.sucursalActivaId();
       const globalConsulta = this.tieneAlcanceGlobalConsulta();
       const globalOperacion = this.tieneAlcanceGlobalOperacion();
       const consolidado = this.modoConsolidado();
 
-      if (consolidado && !globalConsulta) {
+      const cerroSesion = this.teniaToken && !token;
+      const cambioUsuario =
+        this.ultimoUsuarioId !== null &&
+        usuarioId !== null &&
+        usuarioId !== this.ultimoUsuarioId;
+
+      if (cerroSesion || cambioUsuario) {
+        this.errorTerritorial.set(null);
+        this.modoConsolidado.set(false);
+      }
+
+      this.teniaToken = Boolean(token);
+      if (usuarioId !== null) {
+        this.ultimoUsuarioId = usuarioId;
+      } else if (!token) {
+        this.ultimoUsuarioId = null;
+      }
+
+      const consolidadoVigente = cerroSesion || cambioUsuario ? false : consolidado;
+      if (consolidadoVigente && !globalConsulta) {
         this.modoConsolidado.set(false);
       }
 
       const ultimo = this.estadoSubject.getValue();
-      const consolidadoEfectivo = consolidado && globalConsulta;
+      const consolidadoEfectivo = consolidadoVigente && globalConsulta;
       const sucursalEfectiva = consolidadoEfectivo ? null : activeId;
 
       if (

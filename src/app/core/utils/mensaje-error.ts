@@ -20,7 +20,8 @@ export function mensajeDeError(err: unknown, defecto: string): string {
         cuerpo403?.mensaje ||
         cuerpo403?.detail ||
         cuerpo403?.message ||
-        'Alcance territorial insuficiente: no tienes autorización para consultar u operar en esta sucursal.'
+        defecto ||
+        'No tienes permisos para realizar esta operación.'
       );
     }
 
