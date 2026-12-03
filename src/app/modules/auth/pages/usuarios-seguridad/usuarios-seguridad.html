@@ -303,9 +303,20 @@
 
           @if (filasSucursales().length > 0) {
             <div class="resumen-roles">
-              <span>{{ sucursalesAsignadasCount() }} sucursales asignadas</span>
+              <span>{{ sucursalesAsignadasCount() }} sucursales vigentes</span>
               <span>Define la sucursal principal, vigencia y permisos por sucursal.</span>
             </div>
+
+            @if (tieneAsignacionesVencidas() || tieneAsignacionesFuturas()) {
+              <div class="aviso-vigencia" role="alert">
+                <strong>Vigencia fuera de fecha actual</strong>
+                <p>
+                  El usuario no verá sucursales cuya fecha de fin ya venció o cuya fecha de inicio sea
+                  futura. Borra o amplía la fecha de fin (o ajusta la fecha de inicio) y guarda para
+                  habilitarlas.
+                </p>
+              </div>
+            }
 
             <div class="sucursales-grid" role="region" aria-label="Sucursales disponibles para asignar">
               <div class="sucursales-cabecera" aria-hidden="true">
@@ -321,7 +332,11 @@
               </div>
 
               @for (fila of filasSucursales(); track fila.sucursalId) {
-                <article class="sucursal-fila" [class.asignada]="fila.asignada" [class.error-fecha]="fechaFinInvalida(fila)">
+                <article
+                  class="sucursal-fila"
+                  [class.asignada]="fila.asignada"
+                  [class.vencida]="estaVencida(fila)"
+                  [class.error-fecha]="fechaFinInvalida(fila)">
                   <div class="celda-check">
                     <label [for]="'asig-' + fila.sucursalId">
                       <input
@@ -407,6 +422,8 @@
                     </label>
                     @if (fechaFinInvalida(fila)) {
                       <small class="error-campo">Fin no puede ser menor al inicio.</small>
+                    } @else if (estaVencida(fila)) {
+                      <small class="error-campo">Vigencia vencida: borra o amplía esta fecha para que el usuario vea la sucursal.</small>
                     }
                   </div>
 
@@ -414,7 +431,9 @@
                     <span class="etiqueta-movil">Estado</span>
                     <span
                       class="etiqueta"
-                      [class.habilitada]="fila.asignada && fila.habilitado"
+                      [class.habilitada]="fila.asignada && fila.habilitado && !estaVencida(fila) && !esFutura(fila)"
+                      [class.vencida]="estaVencida(fila)"
+                      [class.programada]="esFutura(fila)"
                       [class.sin-rol]="!fila.asignada">
                       {{ estadoFilaTexto(fila) }}
                     </span>

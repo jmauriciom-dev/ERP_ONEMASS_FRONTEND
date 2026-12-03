@@ -204,7 +204,16 @@ export class UsuariosSeguridad implements OnInit {
   });
   readonly usuarioAutenticadoId = computed(() => this.auth.usuario?.()?.usuarioId ?? null);
   readonly sucursalesAsignadasCount = computed(
-    () => this.filasSucursales().filter(f => f.asignada && f.habilitado).length,
+    () =>
+      this.filasSucursales().filter(
+        f => f.asignada && f.habilitado && !this.estaVencida(f) && !this.esFutura(f),
+      ).length,
+  );
+  readonly tieneAsignacionesVencidas = computed(() =>
+    this.filasSucursales().some(f => this.estaVencida(f)),
+  );
+  readonly tieneAsignacionesFuturas = computed(() =>
+    this.filasSucursales().some(f => this.esFutura(f)),
   );
   readonly tieneErroresFecha = computed(() =>
     this.filasSucursales().some(f => this.fechaFinInvalida(f)),
@@ -632,11 +641,13 @@ export class UsuariosSeguridad implements OnInit {
           };
         }
         reactivadaComoPrincipal = fila.esPrincipal;
+        const fechaFinVencida = Boolean(fila.fechaFin && fila.fechaFin < hoy);
         return {
           ...fila,
           asignada: true,
           habilitado: true,
           fechaInicio: fila.fechaInicio || hoy,
+          fechaFin: fechaFinVencida ? '' : fila.fechaFin,
         };
       }
       return {
@@ -738,8 +749,30 @@ export class UsuariosSeguridad implements OnInit {
     return !!fila.fechaFin && !!fila.fechaInicio && fila.fechaFin < fila.fechaInicio;
   }
 
+  estaVencida(fila: FilaAsignacionSucursal): boolean {
+    return (
+      fila.asignada &&
+      fila.habilitado &&
+      Boolean(fila.fechaFin) &&
+      fila.fechaFin < this.fechaHoyInput()
+    );
+  }
+
+  esFutura(fila: FilaAsignacionSucursal): boolean {
+    return (
+      fila.asignada &&
+      fila.habilitado &&
+      Boolean(fila.fechaInicio) &&
+      fila.fechaInicio > this.fechaHoyInput()
+    );
+  }
+
   estadoFilaTexto(fila: FilaAsignacionSucursal): string {
-    if (fila.asignada && fila.habilitado) return 'Habilitada';
+    if (fila.asignada && fila.habilitado) {
+      if (this.estaVencida(fila)) return 'Vencida';
+      if (this.esFutura(fila)) return 'Programada';
+      return 'Habilitada';
+    }
     if (fila.existiaEnBackend) return 'Deshabilitada';
     return 'No asignada';
   }
@@ -939,7 +972,7 @@ export class UsuariosSeguridad implements OnInit {
         puedeConsultar: fila.puedeConsultar,
         puedeOperar: habilitada ? fila.puedeOperar : false,
         fechaInicio: this.aFechaIso(fila.fechaInicio || this.fechaHoyInput()),
-        fechaFin: fila.fechaFin ? this.aFechaIso(fila.fechaFin) : null,
+        fechaFin: fila.fechaFin ? this.aFechaFinIso(fila.fechaFin) : null,
         habilitado: habilitada,
       });
     }
@@ -1024,10 +1057,18 @@ export class UsuariosSeguridad implements OnInit {
   }
 
   private actualizarConteoUsuario(admin: UsuarioSucursalesAdminDto): void {
-    const habilitadas = (admin.asignaciones ?? []).filter(a => a.habilitado).length;
+    const hoy = this.fechaHoyInput();
+    const vigentes = (admin.asignaciones ?? []).filter(a => {
+      if (!a.habilitado || !a.puedeConsultar) return false;
+      const inicio = this.aFechaInput(a.fechaInicio);
+      const fin = this.aFechaInput(a.fechaFin);
+      if (inicio && inicio > hoy) return false;
+      if (fin && fin < hoy) return false;
+      return true;
+    }).length;
     this.conteoSucursalesPorUsuario.update(actual => ({
       ...actual,
-      [admin.usuarioId]: habilitadas,
+      [admin.usuarioId]: vigentes,
     }));
   }
 
@@ -1063,6 +1104,10 @@ export class UsuariosSeguridad implements OnInit {
 
   private aFechaIso(fechaInput: string): string {
     return fechaInput.includes('T') ? fechaInput : `${fechaInput}T00:00:00Z`;
+  }
+
+  private aFechaFinIso(fechaInput: string): string {
+    return fechaInput.includes('T') ? fechaInput : `${fechaInput}T23:59:59Z`;
   }
 
   private normalizarTextoBusqueda(valor: string): string {

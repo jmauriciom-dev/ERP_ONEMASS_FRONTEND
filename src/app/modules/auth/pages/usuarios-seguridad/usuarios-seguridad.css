@@ -30,6 +30,8 @@ td small { display: block; color: var(--texto-secundario); margin-top: 4px; }
 .etiqueta.consulta-global { background: #e8f1ff; color: #1d4ed8; }
 .etiqueta.sin-rol { background: #f1f2f5; color: #6b7280; }
 .etiqueta.habilitada { background: #e8f5e9; color: #22652d; }
+.etiqueta.vencida { background: #fdecec; color: #a62424; }
+.etiqueta.programada { background: #e8f1ff; color: #1d4ed8; }
 .etiqueta.estado-cuenta { background: #f3f4f6; color: #374151; }
 .etiqueta.estado-inactivo { background: #fdecec; color: #a62424; margin-top: 6px; }
 .etiqueta.cambio-pendiente { background: #fff4db; color: #8a5300; margin-top: 6px; }
@@ -114,7 +116,11 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .sucursal-fila { border-bottom: 1px solid var(--borde); font-size: 12px; background: var(--fondo02); }
 .sucursal-fila:last-child { border-bottom: 0; }
 .sucursal-fila.asignada { background: #faf9fe; }
+.sucursal-fila.vencida { background: #fff8f8; }
 .sucursal-fila.error-fecha { background: #fff6f6; }
+.aviso-vigencia { background: #fdecec; border: 1px solid #f5bcbc; border-radius: 10px; padding: 12px 14px; margin: 12px 0; color: #7f1d1d; font-size: 12px; }
+.aviso-vigencia strong { display: block; font-size: 13px; margin-bottom: 4px; }
+.aviso-vigencia p { margin: 0; line-height: 1.4; }
 .celda-check label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; }
 .celda-sucursal strong { display: block; color: var(--texto-primario); }
 .celda-sucursal small { display: block; color: var(--texto-secundario); margin-top: 2px; }

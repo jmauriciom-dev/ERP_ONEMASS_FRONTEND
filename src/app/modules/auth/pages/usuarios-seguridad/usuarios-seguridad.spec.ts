@@ -1125,4 +1125,77 @@ describe('Administración de usuarios del ERP', () => {
     fixture.detectChanges();
     httpMock.verify();
   });
+
+  it('detecta asignaciones vencidas en el modal, limpia fechaFin vencida al reactivar y envía fechaFin al cierre del día (T23:59:59Z)', async () => {
+    const { fixture, httpMock, pagina } = await configurarConSucursales();
+    const el = fixture.nativeElement as HTMLElement;
+
+    pagina.abrirSucursales(OPERADOR_TIENDA);
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`).flush(
+      crearDetalleUsuario({
+        asignaciones: [
+          {
+            id: 11,
+            usuarioId: 1,
+            sucursalId: 1,
+            sucursalCodigo: 'CEDI-CENTRAL',
+            sucursalNombre: 'CEDI Central',
+            tipoSucursal: 'CEDI',
+            esPrincipal: true,
+            puedeConsultar: true,
+            puedeOperar: true,
+            fechaInicio: '2026-11-18T00:00:00Z',
+            fechaFin: '2026-11-23T00:00:00Z',
+            habilitado: true,
+            rowVersion: 'BASE64',
+          },
+          {
+            id: 12,
+            usuarioId: 1,
+            sucursalId: 2,
+            sucursalCodigo: 'TDA-CARQUIN-01',
+            sucursalNombre: 'Tienda Mass Carquín',
+            tipoSucursal: 'TIENDA',
+            esPrincipal: false,
+            puedeConsultar: true,
+            puedeOperar: false,
+            fechaInicio: '2026-11-18T00:00:00Z',
+            fechaFin: '2026-11-20T00:00:00Z',
+            habilitado: false,
+            rowVersion: 'BASE64',
+          },
+        ],
+      }),
+    );
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/catalogos/sucursales`).flush(CATALOGO_SUCURSALES);
+    fixture.detectChanges();
+
+    const filaCedi = pagina.filasSucursales().find(f => f.sucursalId === 1)!;
+    expect(pagina.estaVencida(filaCedi)).toBe(true);
+    expect(pagina.estadoFilaTexto(filaCedi)).toBe('Vencida');
+    expect(pagina.sucursalesAsignadasCount()).toBe(0);
+    expect(pagina.indicadorTerritorial(OPERADOR_TIENDA)).toBe('Sin asignaciones');
+    expect(el.querySelector('.aviso-vigencia')?.textContent).toContain('Vigencia fuera de fecha actual');
+
+    // Reactivar fila 2 cuya fechaFin estaba vencida limpia fechaFin automáticamente
+    pagina.cambiarAsignada(2, true);
+    const filaTienda = pagina.filasSucursales().find(f => f.sucursalId === 2)!;
+    expect(filaTienda.fechaFin).toBe('');
+
+    // Fijar fechaFin vigente para CEDI y guardar -> envía T23:59:59Z
+    pagina.cambiarFechaFin(1, '2026-12-31');
+    fixture.detectChanges();
+    expect(pagina.estaVencida(pagina.filasSucursales().find(f => f.sucursalId === 1)!)).toBe(false);
+
+    pagina.guardarSucursales();
+    const reqPut = httpMock.expectOne(
+      r => r.method === 'PUT' && r.url === `${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`,
+    );
+    const itemCedi = reqPut.request.body.asignaciones.find(
+      (a: { sucursalId: number }) => a.sucursalId === 1,
+    );
+    expect(itemCedi.fechaFin).toBe('2026-12-31T23:59:59Z');
+    reqPut.flush(crearDetalleUsuario());
+    httpMock.verify();
+  });
 });
