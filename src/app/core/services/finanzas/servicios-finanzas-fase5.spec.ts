@@ -161,4 +161,21 @@ describe('Servicios HTTP Finanzas Fases 5A–5E y Descargas', () => {
     expect(e422.status).toBe(422);
     expect(e422.mensaje).toContain('Período cerrado');
   });
+
+  it('5G: envía ?sucursalId en ActivosFijosContablesService.listarPendientesCapitalizacion cuando es válido', () => {
+    activosSrv.listarPendientesCapitalizacion(null, 2).subscribe();
+    const reqConSucursal = httpMock.expectOne(
+      (req) => req.url === `${environment.apiUrl}/contabilidad/activos-fijos/pendientes-capitalizacion`,
+    );
+    expect(reqConSucursal.request.params.get('sucursalId')).toBe('2');
+    expect(reqConSucursal.request.params.has('claseActivoId')).toBe(false);
+    reqConSucursal.flush([]);
+
+    activosSrv.listarPendientesCapitalizacion(null, null).subscribe();
+    const reqSinSucursal = httpMock.expectOne(
+      (req) => req.url === `${environment.apiUrl}/contabilidad/activos-fijos/pendientes-capitalizacion`,
+    );
+    expect(reqSinSucursal.request.params.has('sucursalId')).toBe(false);
+    reqSinSucursal.flush([]);
+  });
 });

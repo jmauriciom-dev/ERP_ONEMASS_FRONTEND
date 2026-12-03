@@ -29,7 +29,7 @@ export class FlujoDistribucion implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly sucursalContext = inject(SucursalContextService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly recargarLista$ = new Subject<void>();
+  private readonly recargarLista$ = new Subject<number | null>();
   puede(rol: string): boolean { return this.auth.tieneRol(rol, ROL_GENERAL_PRUEBAS); }
 
   pedidos: PedidoReposicionLista[] = [];
@@ -191,8 +191,8 @@ export class FlujoDistribucion implements OnInit {
           this.error = '';
           this.cd.markForCheck();
         }),
-        switchMap(() =>
-          this.api.listar().pipe(
+        switchMap((sucursalId) =>
+          this.api.listar(undefined, sucursalId).pipe(
             catchError((e) => {
               this.fallar(e, 'No se cargaron los pedidos.');
               return EMPTY;
@@ -209,7 +209,7 @@ export class FlujoDistribucion implements OnInit {
     this.sucursalContext
       .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refrescarLista());
+      .subscribe((ctx) => this.recargarLista$.next(ctx.sucursalId));
 
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = Number(params.get('id'));
@@ -218,7 +218,7 @@ export class FlujoDistribucion implements OnInit {
     });
   }
   refrescarLista(): void {
-    this.recargarLista$.next();
+    this.recargarLista$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
   seleccionar(id: number): void {
     const estado = this.pedidos.find(p => p.id === id)?.estado ?? '';

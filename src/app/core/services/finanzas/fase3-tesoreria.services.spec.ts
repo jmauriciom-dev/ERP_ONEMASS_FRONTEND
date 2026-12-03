@@ -182,4 +182,35 @@ describe('Servicios HTTP y Manejo de Errores - Fase 3', () => {
     expect(e500.mensaje).not.toContain('Password');
     expect(e500.mensaje).not.toContain('Bearer');
   });
+
+  it('envía ?sucursalId en movimientos, transferencias y comisiones bancarias solo cuando es válido', () => {
+    bancos.listarMovimientosBancarios({ sucursalId: 3 }).subscribe();
+    const reqMov = httpMock.expectOne(
+      (req) => req.url === `${API_CONFIG.baseUrl}/movimientos-bancarios`,
+    );
+    expect(reqMov.request.params.get('sucursalId')).toBe('3');
+    reqMov.flush([]);
+
+    bancos.listarTransferencias(3).subscribe();
+    const reqTrf = httpMock.expectOne(
+      (req) => req.url === `${API_CONFIG.baseUrl}/transferencias-bancarias`,
+    );
+    expect(reqTrf.request.params.get('sucursalId')).toBe('3');
+    reqTrf.flush([]);
+
+    bancos.listarComisiones(null, 3).subscribe();
+    const reqCom = httpMock.expectOne(
+      (req) => req.url === `${API_CONFIG.baseUrl}/comisiones-bancarias`,
+    );
+    expect(reqCom.request.params.get('sucursalId')).toBe('3');
+    expect(reqCom.request.params.has('cuentaBancariaId')).toBe(false);
+    reqCom.flush([]);
+
+    bancos.listarTransferencias(null).subscribe();
+    const reqSinSucursal = httpMock.expectOne(
+      (req) => req.url === `${API_CONFIG.baseUrl}/transferencias-bancarias`,
+    );
+    expect(reqSinSucursal.request.params.has('sucursalId')).toBe(false);
+    reqSinSucursal.flush([]);
+  });
 });

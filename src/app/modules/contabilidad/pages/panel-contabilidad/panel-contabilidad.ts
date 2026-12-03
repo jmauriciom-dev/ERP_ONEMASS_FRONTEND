@@ -169,8 +169,8 @@ export class PanelContabilidad implements OnInit {
       cajas: this.cajaFondoService.listarCajas(sucursalId).pipe(catchError(() => of([]))),
       fondos: this.cajaFondoService.listarFondosFijos(sucursalId).pipe(catchError(() => of([]))),
       rendiciones: this.cajaFondoService.listarRendiciones().pipe(catchError(() => of([]))),
-      transferencias: this.bancosService.listarTransferencias().pipe(catchError(() => of([]))),
-      comisiones: this.bancosService.listarComisiones().pipe(catchError(() => of([]))),
+      transferencias: this.bancosService.listarTransferencias(sucursalId).pipe(catchError(() => of([]))),
+      comisiones: this.bancosService.listarComisiones(null, sucursalId).pipe(catchError(() => of([]))),
     }).pipe(
       switchMap((datos) => {
         const sesionesObs =

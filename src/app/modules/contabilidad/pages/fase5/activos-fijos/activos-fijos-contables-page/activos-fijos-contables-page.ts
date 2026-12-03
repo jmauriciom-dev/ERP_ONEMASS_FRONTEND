@@ -309,7 +309,7 @@ export class ActivosFijosContablesPage implements OnInit {
         }),
         switchMap((sucursalId) =>
           this.activosContablesService
-            .listarPendientesCapitalizacion(this.filtroClasePendienteId)
+            .listarPendientesCapitalizacion(this.filtroClasePendienteId, sucursalId)
             .pipe(
               catchError((err) => {
                 this.manejarErrorHttp(err);
@@ -360,10 +360,10 @@ export class ActivosFijosContablesPage implements OnInit {
               .listarParametrizaciones(this.filtroClaseParamId, this.soloActivasParam)
               .pipe(catchError(() => of([]))),
             pendientes: this.activosContablesService
-              .listarPendientesCapitalizacion(this.filtroClasePendienteId)
+              .listarPendientesCapitalizacion(this.filtroClasePendienteId, sucursalId)
               .pipe(catchError(() => of([]))),
             activos: this.auth.tieneRol('CONTROL_PATRIMONIAL', 'ACCESO_GENERAL_PRUEBAS')
-              ? this.activoInventarioService.listar().pipe(catchError(() => of([])))
+              ? this.activoInventarioService.listar(sucursalId).pipe(catchError(() => of([])))
               : of([]),
             sucursalId: of(sucursalId),
           }).pipe(

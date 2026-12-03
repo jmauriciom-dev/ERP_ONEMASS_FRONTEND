@@ -91,4 +91,33 @@ describe('SolicitudPedidoService', () => {
     expect(req.request.method).toBe('GET');
     req.flush([respuesta]);
   });
+
+  it('envía ?sucursalId cuando se indica sucursal y lo omite en consulta consolidada', () => {
+    service.listar(undefined, 7).subscribe();
+    const reqSucursal = http.expectOne(
+      r =>
+        r.url === `${API_CONFIG.baseUrl}/solicitudes-pedido` &&
+        r.params.get('sucursalId') === '7' &&
+        !r.params.has('estado'),
+    );
+    expect(reqSucursal.request.method).toBe('GET');
+    reqSucursal.flush([]);
+
+    service.listar('PENDIENTE_AUTORIZACION', 7).subscribe();
+    const reqCombinado = http.expectOne(
+      r =>
+        r.url === `${API_CONFIG.baseUrl}/solicitudes-pedido` &&
+        r.params.get('estado') === 'PENDIENTE_AUTORIZACION' &&
+        r.params.get('sucursalId') === '7',
+    );
+    expect(reqCombinado.request.method).toBe('GET');
+    reqCombinado.flush([]);
+
+    service.listar(undefined, null).subscribe();
+    const reqConsolidado = http.expectOne(
+      r => r.url === `${API_CONFIG.baseUrl}/solicitudes-pedido` && !r.params.has('sucursalId'),
+    );
+    expect(reqConsolidado.request.method).toBe('GET');
+    reqConsolidado.flush([]);
+  });
 });

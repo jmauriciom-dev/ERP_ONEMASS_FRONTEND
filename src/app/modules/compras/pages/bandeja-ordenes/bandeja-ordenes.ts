@@ -22,7 +22,7 @@ export class BandejaOrdenes implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly sucursalContext = inject(SucursalContextService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly recargar$ = new Subject<void>();
+  private readonly recargar$ = new Subject<number | null>();
   readonly puedeGestionar = () => this.auth.tieneRol('ANALISTA_COMPRAS', ROL_GENERAL_PRUEBAS);
   readonly ordenes = signal<OrdenCompraLista[]>([]);
   readonly busqueda = signal('');
@@ -46,8 +46,8 @@ export class BandejaOrdenes implements OnInit {
           this.error.set('');
           this.ordenes.set([]);
         }),
-        switchMap(() =>
-          this.api.listar().pipe(
+        switchMap((sucursalId) =>
+          this.api.listar(sucursalId).pipe(
             catchError((e) => {
               this.error.set(mensajeDeError(e, 'No se pudieron cargar las órdenes de compra.'));
               this.cargando.set(false);
@@ -67,10 +67,10 @@ export class BandejaOrdenes implements OnInit {
     this.sucursalContext
       .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.recargar$.next());
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
   }
 
   cargar(): void {
-    this.recargar$.next();
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 }

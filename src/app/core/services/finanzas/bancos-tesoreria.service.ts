@@ -18,6 +18,7 @@ export interface FiltroMovimientosBancarios {
   cuentaBancariaId?: number | null;
   desde?: string | null;
   hasta?: string | null;
+  sucursalId?: number | null;
 }
 
 @Injectable({
@@ -39,6 +40,9 @@ export class BancosTesoreriaService {
     }
     if (filtros?.hasta) {
       params = params.set('hasta', filtros.hasta);
+    }
+    if (filtros?.sucursalId != null && Number.isInteger(filtros.sucursalId) && filtros.sucursalId > 0) {
+      params = params.set('sucursalId', String(filtros.sucursalId));
     }
     return this.http.get<MovimientoBancarioDto[]>(`${this.base}/movimientos-bancarios`, { params });
   }
@@ -65,8 +69,14 @@ export class BancosTesoreriaService {
     );
   }
 
-  listarTransferencias(): Observable<TransferenciaBancariaDto[]> {
-    return this.http.get<TransferenciaBancariaDto[]>(`${this.base}/transferencias-bancarias`);
+  listarTransferencias(sucursalId?: number | null): Observable<TransferenciaBancariaDto[]> {
+    let params = new HttpParams();
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
+    return this.http.get<TransferenciaBancariaDto[]>(`${this.base}/transferencias-bancarias`, {
+      params: params.keys().length ? params : undefined,
+    });
   }
 
   obtenerTransferenciaPorId(id: number): Observable<TransferenciaBancariaDto> {
@@ -97,10 +107,16 @@ export class BancosTesoreriaService {
     );
   }
 
-  listarComisiones(cuentaBancariaId?: number | null): Observable<ComisionBancariaDto[]> {
+  listarComisiones(
+    cuentaBancariaId?: number | null,
+    sucursalId?: number | null,
+  ): Observable<ComisionBancariaDto[]> {
     let params = new HttpParams();
     if (cuentaBancariaId && cuentaBancariaId > 0) {
       params = params.set('cuentaBancariaId', cuentaBancariaId);
+    }
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
     }
     return this.http.get<ComisionBancariaDto[]>(`${this.base}/comisiones-bancarias`, { params });
   }

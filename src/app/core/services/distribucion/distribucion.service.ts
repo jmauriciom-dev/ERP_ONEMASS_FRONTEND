@@ -13,9 +13,14 @@ export class DistribucionService {
   private readonly base = `${API_CONFIG.baseUrl}/pedidos-reposicion`;
   private url(id: number): string { return `${this.base}/${id}`; }
 
-  listar(estado?: string): Observable<PedidoReposicionLista[]> {
+  listar(estado?: string, sucursalId?: number | null): Observable<PedidoReposicionLista[]> {
+    let params = new HttpParams();
+    if (estado) params = params.set('estado', estado);
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
     return this.http.get<PedidoReposicionLista[]>(this.base, {
-      params: estado ? new HttpParams().set('estado', estado) : undefined,
+      params: params.keys().length ? params : undefined,
     });
   }
   obtener(id: number): Observable<PedidoReposicion> { return this.http.get<PedidoReposicion>(this.url(id)); }

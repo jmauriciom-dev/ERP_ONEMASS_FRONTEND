@@ -333,7 +333,11 @@ export class PanelInventario implements OnInit {
           this.listaActivosFijos = [];
           this.cdr.detectChanges();
         }),
-        switchMap(() => this.activoFijoService.listar().pipe(catchError(() => of([])))),
+        switchMap(() =>
+          this.activoFijoService
+            .listar(this.sucursalContext.sucursalActivaId())
+            .pipe(catchError(() => of([]))),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((datos) => {
@@ -399,7 +403,7 @@ export class PanelInventario implements OnInit {
                   kardex: this.inventarioService.listarKardex(almacenId).pipe(catchError(() => of([]))),
                   activos:
                     this.tabActivo === 4
-                      ? this.activoFijoService.listar().pipe(catchError(() => of([])))
+                      ? this.activoFijoService.listar(ctx.sucursalId).pipe(catchError(() => of([])))
                       : of(null as ActivoFijo[] | null),
                 });
               }),
@@ -2081,7 +2085,7 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
   // SUBMÓDULO DE ACTIVOS FIJOS (PESTAÑA 4)
   // =========================================================================
   inicializarRecepcionesActivosFijos(): void {
-    this.activoFijoService.listarPendientes().subscribe({
+    this.activoFijoService.listarPendientes(this.sucursalContext.sucursalActivaId()).subscribe({
       next: (ordenes: any[]) => {
         const candidatas: any[] = [];
         (ordenes || []).forEach(o => {

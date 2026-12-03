@@ -5,8 +5,10 @@ import { BandejaSolicitudes } from './bandeja-solicitudes';
 import { SolicitudPedidoService } from '../../../../core/services/compras/solicitud-pedido.service';
 import { SolicitudPedidoLista } from '../../../../core/models/compras/solicitud-pedido';
 import { AuthService } from '../../../../core/services/auth';
+import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 import { SucursalAutorizadaDto } from '../../../../core/models/seguridad/sucursal-contexto';
 import { signal } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 
 describe('Bandeja de solicitudes', () => {
   let component: BandejaSolicitudes;
@@ -125,5 +127,48 @@ describe('Bandeja de solicitudes', () => {
     component.solicitudes.update(datos => [{ ...datos[0], creadoPorUsuarioId: 42 }]);
     roles = ['ANALISTA_COMPRAS'];
     expect(component.puedeCorregirSolicitud(component.solicitudes()[0])).toBe(false);
+  });
+
+  it('envía sucursalId a SolicitudPedidoService al cambiar de sucursal o activar consolidado', async () => {
+    TestBed.resetTestingModule();
+    const listarSpy = vi.fn().mockReturnValue(of([]));
+    const alcance$ = new BehaviorSubject<{ sucursalId: number | null; esConsolidado: boolean }>({
+      sucursalId: 3,
+      esConsolidado: false,
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [BandejaSolicitudes],
+      providers: [
+        provideRouter([]),
+        { provide: SolicitudPedidoService, useValue: { listar: listarSpy } },
+        {
+          provide: AuthService,
+          useValue: {
+            tieneRol: () => true,
+            sucursales: () => sucursales(),
+            usuario: () => usuario(),
+          },
+        },
+        {
+          provide: SucursalContextService,
+          useValue: {
+            sucursalActivaId: () => alcance$.value.sucursalId,
+            sucursalConsultaEfectivaId: () => alcance$.value.sucursalId,
+            alcanceConsulta$: () => alcance$.asObservable(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const f = TestBed.createComponent(BandejaSolicitudes);
+    f.detectChanges();
+    expect(listarSpy).toHaveBeenCalledWith(undefined, 3);
+
+    alcance$.next({ sucursalId: 5, esConsolidado: false });
+    expect(listarSpy).toHaveBeenCalledWith(undefined, 5);
+
+    alcance$.next({ sucursalId: null, esConsolidado: true });
+    expect(listarSpy).toHaveBeenCalledWith(undefined, null);
   });
 });

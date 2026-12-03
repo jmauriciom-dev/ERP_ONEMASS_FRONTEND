@@ -123,7 +123,12 @@ export class RecepcionMercaderia implements OnInit {
         }),
         switchMap(() =>
           this.recepcionService
-            .listarBandeja('', this.bandejaFiltroTexto(), this.bandejaPagina())
+            .listarBandeja(
+              '',
+              this.bandejaFiltroTexto(),
+              this.bandejaPagina(),
+              this.sucursalContext.sucursalActivaId(),
+            )
             .pipe(
               catchError((err) => {
                 this.cargando.set(false);
@@ -153,10 +158,14 @@ export class RecepcionMercaderia implements OnInit {
         }),
         switchMap((sucursalId) =>
           forkJoin({
-            ordenes: this.recepcionService.listarOrdenesPendientes().pipe(catchError(() => of([]))),
-            almacenes: this.recepcionService.listarAlmacenes().pipe(catchError(() => of([]))),
+            ordenes: this.recepcionService
+              .listarOrdenesPendientes(sucursalId)
+              .pipe(catchError(() => of([]))),
+            almacenes: this.recepcionService
+              .listarAlmacenes(sucursalId)
+              .pipe(catchError(() => of([]))),
             bandeja: this.recepcionService
-              .listarBandeja('', this.bandejaFiltroTexto(), this.bandejaPagina())
+              .listarBandeja('', this.bandejaFiltroTexto(), this.bandejaPagina(), sucursalId)
               .pipe(
                 catchError((err) => {
                   this.manejarError(err, 'Error al cargar la bandeja de recepciones.');
@@ -237,13 +246,14 @@ export class RecepcionMercaderia implements OnInit {
   }
 
   cargarCatalogosIniciales(): void {
+    const sucId = this.sucursalContext.sucursalActivaId();
     // NUEVO: ya no se preselecciona la primera OC; el usuario la elige
-    this.recepcionService.listarOrdenesPendientes().subscribe({
+    this.recepcionService.listarOrdenesPendientes(sucId).subscribe({
       next: (lista) => this.ordenesPendientes.set(lista),
       error: (err) => this.manejarError(err, 'No se pudieron cargar las órdenes pendientes.'),
     });
 
-    this.recepcionService.listarAlmacenes().subscribe({
+    this.recepcionService.listarAlmacenes(sucId).subscribe({
       next: (lista) => {
         this.almacenes.set(lista);
 

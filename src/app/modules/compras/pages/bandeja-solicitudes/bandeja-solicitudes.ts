@@ -93,7 +93,7 @@ export class BandejaSolicitudes implements OnInit {
           this.pagina.set(1);
         }),
         switchMap((sucursalId) =>
-          this.servicio.listar().pipe(
+          this.servicio.listar(undefined, sucursalId).pipe(
             catchError((err) => {
               this.manejarError(err, 'No se pudieron cargar las solicitudes.');
               this.cargando.set(false);

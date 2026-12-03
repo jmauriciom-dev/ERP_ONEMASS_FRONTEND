@@ -232,4 +232,20 @@ describe('Servicios HTTP Financieros - Contrato, Rutas, Auditoría y Concurrenci
     expect(reqCont.request.body.rowVersion).toBe(ROW_VERSION_PRUEBA);
     reqCont.flush({ asientoContableId: 300, estado: 'CONTABILIZADO' });
   });
+
+  it('envía ?sucursalId en ProgramacionesPagoService.listar solo cuando es entero positivo', () => {
+    programacionesSvc.listar(4).subscribe();
+    const reqConSucursal = httpMock.expectOne(
+      (req) => req.url === `${environment.apiUrl}/programaciones-pago`,
+    );
+    expect(reqConSucursal.request.params.get('sucursalId')).toBe('4');
+    reqConSucursal.flush([]);
+
+    programacionesSvc.listar(null).subscribe();
+    const reqSinSucursal = httpMock.expectOne(
+      (req) => req.url === `${environment.apiUrl}/programaciones-pago`,
+    );
+    expect(reqSinSucursal.request.params.has('sucursalId')).toBe(false);
+    reqSinSucursal.flush([]);
+  });
 });
