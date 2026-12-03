@@ -260,4 +260,45 @@ describe('SucursalContextService - Contexto Único Reactivo y Seguridad Territor
     expect(resolverAlcancePantalla('/contabilidad/contable/asientos').alcance).toBe('LOCAL_O_CONSOLIDADA');
     expect(resolverAlcancePantalla('/contabilidad/contable/estado-situacion-financiera').alcance).toBe('LOCAL_O_CONSOLIDADA');
   });
+
+  it('limpia errorTerritorial y modoConsolidado al cerrar sesión o cambiar de usuario autenticado', () => {
+    auth.token.set('token-contador');
+    auth.usuario.set({
+      usuarioId: 3,
+      correo: 'contadorgeneral@tiendasmass.pe',
+      nombre: 'Contador',
+      apellidos: 'General',
+      estado: 'ACTIVO',
+      roles: ['CONTADOR_GENERAL'],
+    });
+    auth.aplicarAlcance(alcanceGlobal());
+    service.establecerModoConsolidado(true);
+    service.notificarErrorTerritorial('Error territorial previo');
+    TestBed.flushEffects();
+
+    expect(service.errorTerritorial()).toBe('Error territorial previo');
+    expect(service.modoConsolidado()).toBe(true);
+
+    // Cambio directo de usuario
+    auth.usuario.set({
+      usuarioId: 1,
+      correo: 'admin@tiendasmass.pe',
+      nombre: 'Admin',
+      apellidos: 'Principal',
+      estado: 'ACTIVO',
+      roles: ['ADMIN_ERP'],
+    });
+    TestBed.flushEffects();
+
+    expect(service.errorTerritorial()).toBeNull();
+    expect(service.modoConsolidado()).toBe(false);
+
+    // Cierre de sesión
+    service.notificarErrorTerritorial('Otro error');
+    auth.cerrarSesionLocal();
+    TestBed.flushEffects();
+
+    expect(service.errorTerritorial()).toBeNull();
+    expect(service.modoConsolidado()).toBe(false);
+  });
 });

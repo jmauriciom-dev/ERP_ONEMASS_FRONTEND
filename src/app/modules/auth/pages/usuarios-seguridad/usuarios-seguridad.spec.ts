@@ -1198,4 +1198,29 @@ describe('Administración de usuarios del ERP', () => {
     reqPut.flush(crearDetalleUsuario());
     httpMock.verify();
   });
+
+  it('al marcar Asignada en una sucursal nueva habilita operar y principal por defecto en roles operativos', async () => {
+    const { fixture, httpMock, pagina } = await configurarConSucursales();
+
+    pagina.abrirSucursales(OPERADOR_TIENDA);
+    httpMock
+      .expectOne(`${API_CONFIG.baseUrl}/seguridad/usuarios/1/sucursales`)
+      .flush(crearDetalleUsuario({ asignaciones: [] }));
+    httpMock.expectOne(`${API_CONFIG.baseUrl}/catalogos/sucursales`).flush(CATALOGO_SUCURSALES);
+    fixture.detectChanges();
+
+    pagina.cambiarAsignada(1, true);
+    const filaCedi = pagina.filasSucursales().find(f => f.sucursalId === 1)!;
+    expect(filaCedi.asignada).toBe(true);
+    expect(filaCedi.puedeConsultar).toBe(true);
+    expect(filaCedi.puedeOperar).toBe(true);
+    expect(filaCedi.esPrincipal).toBe(true);
+
+    // Al marcar una segunda sucursal nueva mantiene la primera como principal
+    pagina.cambiarAsignada(2, true);
+    const filaTienda = pagina.filasSucursales().find(f => f.sucursalId === 2)!;
+    expect(filaTienda.puedeOperar).toBe(true);
+    expect(filaTienda.esPrincipal).toBe(false);
+    httpMock.verify();
+  });
 });

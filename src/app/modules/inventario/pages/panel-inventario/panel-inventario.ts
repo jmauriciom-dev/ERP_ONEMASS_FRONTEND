@@ -4,8 +4,10 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } 
 import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { catchError, forkJoin, of, Subject, switchMap, tap } from 'rxjs';
+import { ROL_GENERAL_PRUEBAS } from '../../../../core/config/acceso.config';
 import { AlmacenDto } from '../../../../core/models/maestros/almacen';
 import { AlmacenService } from '../../../../core/services/maestros/almacen.service';
+import { AuthService } from '../../../../core/services/auth';
 import { SucursalContextService } from '../../../../core/services/sucursal-context.service';
 
 // Modelos del módulo de inventario
@@ -289,6 +291,7 @@ export class PanelInventario implements OnInit {
   almacenesSucursalActiva: AlmacenDto[] = [];
   private readonly sucursalContext = inject(SucursalContextService);
   private readonly almacenService = inject(AlmacenService);
+  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly recargarKardex$ = new Subject<number | null>();
   private readonly recargarOrdenes$ = new Subject<number | null>();
@@ -334,9 +337,11 @@ export class PanelInventario implements OnInit {
           this.cdr.detectChanges();
         }),
         switchMap(() =>
-          this.activoFijoService
-            .listar(this.sucursalContext.sucursalActivaId())
-            .pipe(catchError(() => of([]))),
+          this.puedeConsultarActivosFijos()
+            ? this.activoFijoService
+                .listar(this.sucursalContext.sucursalActivaId())
+                .pipe(catchError(() => of([])))
+            : of([]),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -402,7 +407,7 @@ export class PanelInventario implements OnInit {
                     .pipe(catchError(() => of([]))),
                   kardex: this.inventarioService.listarKardex(almacenId).pipe(catchError(() => of([]))),
                   activos:
-                    this.tabActivo === 4
+                    this.tabActivo === 4 && this.puedeConsultarActivosFijos()
                       ? this.activoFijoService.listar(ctx.sucursalId).pipe(catchError(() => of([])))
                       : of(null as ActivoFijo[] | null),
                 });
@@ -2084,7 +2089,19 @@ this.inventarioService.regularizarMerma(payload as any).subscribe({
   // =========================================================================
   // SUBMÓDULO DE ACTIVOS FIJOS (PESTAÑA 4)
   // =========================================================================
+  private puedeConsultarActivosFijos(): boolean {
+    const usr = this.auth.usuario?.();
+    if (!usr) return true;
+    return (usr.roles ?? []).some((r) =>
+      ['CONTROL_PATRIMONIAL', 'CONTROL_INVENTARIO', 'CONTADOR', 'ANALISTA_CXP', ROL_GENERAL_PRUEBAS].includes(r),
+    );
+  }
+
   inicializarRecepcionesActivosFijos(): void {
+    if (!this.puedeConsultarActivosFijos()) {
+      this.recepcionesCandidatasActivo = [];
+      return;
+    }
     this.activoFijoService.listarPendientes(this.sucursalContext.sucursalActivaId()).subscribe({
       next: (ordenes: any[]) => {
         const candidatas: any[] = [];

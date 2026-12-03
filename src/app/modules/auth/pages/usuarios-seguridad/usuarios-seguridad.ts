@@ -629,13 +629,19 @@ export class UsuariosSeguridad implements OnInit {
       if (fila.sucursalId !== sucursalId) return fila;
       if (asignada) {
         if (!fila.existiaEnBackend) {
+          const rolesObjetivo =
+            this.usuarioSucursales()?.roles ?? this.usuarioSeleccionadoSucursales()?.roles ?? [];
+          const esSoloConsulta = this.esCuentaConsultaGlobal(rolesObjetivo);
+          const yaTienePrincipalActiva = this.filasSucursales().some(
+            f => f.sucursalId !== sucursalId && f.asignada && f.habilitado && f.esPrincipal,
+          );
           return {
             ...fila,
             asignada: true,
             habilitado: true,
-            esPrincipal: false,
+            esPrincipal: !yaTienePrincipalActiva,
             puedeConsultar: true,
-            puedeOperar: false,
+            puedeOperar: !esSoloConsulta,
             fechaInicio: hoy,
             fechaFin: '',
           };

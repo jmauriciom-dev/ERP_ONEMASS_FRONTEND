@@ -138,6 +138,38 @@ export class ComprobantesProveedor implements OnInit {
     );
   }
 
+  get puedeLeerOrdenesCompra(): boolean {
+    return this.rolesUsuario.some((r) =>
+      [
+        'ANALISTA_CXP',
+        'OPERADOR_RECEPCION',
+        'CONTROL_INVENTARIO',
+        'CONTROL_PATRIMONIAL',
+        'JEFATURA_AREA',
+        'ANALISTA_COMPRAS',
+        'COMITE_COMPRAS',
+        ROL_GENERAL_PRUEBAS,
+      ].includes(r),
+    );
+  }
+
+  get puedeLeerRecepcionesPendientes(): boolean {
+    return this.rolesUsuario.some((r) =>
+      [
+        'ANALISTA_CXP',
+        'OPERADOR_RECEPCION',
+        'INSPECTOR_CALIDAD',
+        'CONTROL_INVENTARIO',
+        'CONTROL_PATRIMONIAL',
+        'CONTADOR',
+        'CONTADOR_GENERAL',
+        'AUDITOR',
+        'GERENCIA',
+        ROL_GENERAL_PRUEBAS,
+      ].includes(r),
+    );
+  }
+
   ngOnInit(): void {
     this.iniciado = true;
 
@@ -163,17 +195,21 @@ export class ComprobantesProveedor implements OnInit {
         switchMap((sucursalId) =>
           forkJoin({
             comprobantes: this.comprobantesService.listar(sucursalId),
-            recepciones: this.ingresoService
-              .listarRecepcionesPendientes({ sucursalId })
-              .pipe(catchError(() => of([] as RecepcionPendienteFacturacionDto[]))),
+            recepciones: this.puedeLeerRecepcionesPendientes
+              ? this.ingresoService
+                  .listarRecepcionesPendientes({ sucursalId })
+                  .pipe(catchError(() => of([] as RecepcionPendienteFacturacionDto[])))
+              : of([] as RecepcionPendienteFacturacionDto[]),
             cuentasPorPagar: this.puedeLeerCxp
               ? this.cuentasPorPagarService
                   .listar(sucursalId)
                   .pipe(catchError(() => of([] as CuentaPorPagarListaDto[])))
               : of([] as CuentaPorPagarListaDto[]),
-            ordenes: this.ordenCompraService
-              .listar(sucursalId)
-              .pipe(catchError(() => of([] as OrdenCompraLista[]))),
+            ordenes: this.puedeLeerOrdenesCompra
+              ? this.ordenCompraService
+                  .listar(sucursalId)
+                  .pipe(catchError(() => of([] as OrdenCompraLista[])))
+              : of([] as OrdenCompraLista[]),
             proveedores: this.proveedores.length > 0
               ? of(this.proveedores)
               : this.proveedorService

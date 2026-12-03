@@ -87,14 +87,12 @@ export class PanelContabilidad implements OnInit {
     effect(() => {
       const usr = this.auth.usuario();
       const id = usr?.usuarioId ?? null;
-      if (this.puedeVerIndicadoresTesoreria() && id !== this.ultimoUsuarioCargadoId) {
-        this.ultimoUsuarioCargadoId = id;
-        if (this.iniciado) {
+      if (this.puedeVerIndicadoresTesoreria()) {
+        if (this.iniciado && this.ultimoUsuarioCargadoId !== null && id !== null && id !== this.ultimoUsuarioCargadoId) {
           this.disparoUsuario$.next(this.sucursalContext.sucursalConsultaEfectivaId());
-        } else {
-          this.cargarIndicadoresReales(this.sucursalContext.sucursalConsultaEfectivaId());
         }
-      } else if (!this.puedeVerIndicadoresTesoreria()) {
+        this.ultimoUsuarioCargadoId = id;
+      } else {
         this.ultimoUsuarioCargadoId = null;
         this.indicadores = null;
       }

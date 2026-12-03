@@ -1002,4 +1002,49 @@ describe('Fase 5G — Ingreso Dual de Facturas de Proveedor (XML / Simulador / B
     expect(comp.mensajeExito).toContain('La cuenta por pagar ya existe');
     expect(fixture.nativeElement.textContent).toContain('Ver CxP');
   });
+
+  it('14. ComprobantesProveedor: CONTADOR_GENERAL no invoca GET /api/ordenes-compra sin permiso funcional', () => {
+    const scope$ = new BehaviorSubject<{ sucursalId: number | null; esConsolidado: boolean }>({
+      sucursalId: 1,
+      esConsolidado: false,
+    });
+    const listarOrdenesSpy = vi.fn().mockReturnValue(of([]));
+    const listarRecepcionesSpy = vi.fn().mockReturnValue(of([]));
+
+    TestBed.configureTestingModule({
+      imports: [ComprobantesProveedor],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: crearAuthMock(['CONTADOR_GENERAL']) },
+        {
+          provide: SucursalContextService,
+          useValue: {
+            sucursales: () => crearAuthMock(['CONTADOR_GENERAL']).sucursales(),
+            sucursalActivaId: () => 1,
+            alcanceConsulta$: () => scope$.asObservable(),
+            registrarProtectorCambios: vi.fn(),
+          },
+        },
+        { provide: ComprobantesProveedorService, useValue: { listar: () => of([]) } },
+        {
+          provide: IngresoFacturaProveedorService,
+          useValue: {
+            puedeUsarSimulador: () => false,
+            listarRecepcionesPendientes: listarRecepcionesSpy,
+          },
+        },
+        { provide: CuentasPorPagarService, useValue: { listar: () => of([]) } },
+        { provide: OrdenCompraService, useValue: { listar: listarOrdenesSpy } },
+        { provide: ProveedorService, useValue: { getProveedores: () => of([]) } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(ComprobantesProveedor);
+    fixture.detectChanges();
+
+    expect(listarOrdenesSpy).not.toHaveBeenCalled();
+    expect(listarRecepcionesSpy).toHaveBeenCalledWith({ sucursalId: 1 });
+  });
 });

@@ -1,6 +1,7 @@
 import {
   HttpErrorResponse,
-  HttpInterceptorFn
+  HttpInterceptorFn,
+  HttpRequest
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -54,6 +55,19 @@ function extraerMensajeErrorHttp(error: HttpErrorResponse): string {
     return String(obj['detail'] || obj['mensaje'] || obj['message'] || obj['title'] || '');
   }
   return '';
+}
+
+function extraerSucursalIdDeSolicitud(request: HttpRequest<unknown>): number | null {
+  let raw = request.params.get('sucursalId');
+  if (raw === null) {
+    const query = request.url.split('?')[1];
+    if (query) {
+      raw = new URLSearchParams(query).get('sucursalId');
+    }
+  }
+  if (raw === null || raw.trim() === '') return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 export const sesionInterceptor: HttpInterceptorFn = (request, next) => {
@@ -111,14 +125,30 @@ export const sesionInterceptor: HttpInterceptorFn = (request, next) => {
           return throwError(() => error);
         }
 
-        const msg = extraerMensajeErrorHttp(error);
+        const msg = extraerMensajeErrorHttp(error).trim();
         const texto = msg.toLowerCase();
-        if (
-          texto.includes('sucursal') ||
-          texto.includes('alcance') ||
-          texto.includes('territorial') ||
-          request.params.has('sucursalId')
-        ) {
+        const esSeparacionFunciones =
+          texto.includes('segregación') ||
+          texto.includes('segregacion') ||
+          texto.includes('separación') ||
+          texto.includes('separacion') ||
+          texto.includes('mismo usuario');
+        const esMensajeTerritorial =
+          msg.length > 0 &&
+          !esSeparacionFunciones &&
+          (texto.includes('sucursal') ||
+            texto.includes('alcance') ||
+            texto.includes('territorial') ||
+            texto.includes('almacén') ||
+            texto.includes('almacen'));
+        const sucursalIdSolicitada = extraerSucursalIdDeSolicitud(request);
+        const esSucursalNoAutorizadaEnCliente =
+          msg.length === 0 &&
+          sucursalIdSolicitada !== null &&
+          sucursalContext.alcanceSucursales() !== null &&
+          !sucursalContext.puedeConsultarSucursal(sucursalIdSolicitada);
+
+        if (esMensajeTerritorial || esSucursalNoAutorizadaEnCliente) {
           sucursalContext.notificarErrorTerritorial(
             msg ||
               'Alcance territorial insuficiente: no tienes autorización para consultar u operar registros de esta sucursal.',
