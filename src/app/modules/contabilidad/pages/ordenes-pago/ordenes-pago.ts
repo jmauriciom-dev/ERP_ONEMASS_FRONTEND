@@ -45,7 +45,7 @@ export class OrdenesPago implements OnInit {
   private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly recargar$ = new Subject<void>();
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
 
@@ -102,8 +102,8 @@ export class OrdenesPago implements OnInit {
           this.ejecucionResultado = null;
           this.cdr.detectChanges();
         }),
-        switchMap(() =>
-          this.programacionesService.listar().pipe(
+        switchMap((sucursalId) =>
+          this.programacionesService.listar(sucursalId).pipe(
             catchError((err) => {
               this.mensajeError = this.errorService.obtenerMensajeUsuario(err);
               return EMPTY;
@@ -126,13 +126,13 @@ export class OrdenesPago implements OnInit {
     this.sucursalContext
       .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.recargar$.next();
+      .subscribe((ctx) => {
+        this.recargar$.next(ctx.sucursalId);
       });
   }
 
   cargarDatos(): void {
-    this.recargar$.next();
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   seleccionarProgramacion(prog: ProgramacionPagoListaDto): void {

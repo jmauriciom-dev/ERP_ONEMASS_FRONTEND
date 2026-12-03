@@ -40,7 +40,7 @@ export class AutorizacionesPago implements OnInit {
   private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly recargar$ = new Subject<void>();
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly obtenerNombreAutorizador = obtenerNombreAutorizador;
   readonly claseBadge = obtenerClaseBadgeEstado;
@@ -82,8 +82,8 @@ export class AutorizacionesPago implements OnInit {
           this.confirmandoDecision = false;
           this.cdr.detectChanges();
         }),
-        switchMap(() =>
-          this.programacionService.listar().pipe(
+        switchMap((sucursalId) =>
+          this.programacionService.listar(sucursalId).pipe(
             catchError((error) => {
               this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
               return EMPTY;
@@ -104,13 +104,13 @@ export class AutorizacionesPago implements OnInit {
     this.sucursalContext
       .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.recargar$.next();
+      .subscribe((ctx) => {
+        this.recargar$.next(ctx.sucursalId);
       });
   }
 
   cargarBandeja(): void {
-    this.recargar$.next();
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   get programacionesFiltradas(): ProgramacionPagoListaDto[] {

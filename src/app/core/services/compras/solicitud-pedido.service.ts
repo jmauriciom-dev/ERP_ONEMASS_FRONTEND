@@ -15,9 +15,17 @@ export class SolicitudPedidoService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_CONFIG.baseUrl}/solicitudes-pedido`;
 
-  listar(estado?: string): Observable<SolicitudPedidoLista[]> {
-    const params = estado ? new HttpParams().set('estado', estado) : undefined;
-    return this.http.get<SolicitudPedidoLista[]>(this.url, { params });
+  listar(estado?: string, sucursalId?: number | null): Observable<SolicitudPedidoLista[]> {
+    let params = new HttpParams();
+    if (estado?.trim()) {
+      params = params.set('estado', estado.trim());
+    }
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
+    return this.http.get<SolicitudPedidoLista[]>(this.url, {
+      params: params.keys().length ? params : undefined,
+    });
   }
 
   obtener(id: number): Observable<SolicitudPedido> {

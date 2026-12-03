@@ -102,7 +102,9 @@ export class ComisionesBancarias implements OnInit {
         }),
         switchMap((sucursalId) =>
           forkJoin({
-            comisiones: this.bancosService.listarComisiones().pipe(catchError(() => of([]))),
+            comisiones: this.bancosService
+              .listarComisiones(this.filtroCuentaId, sucursalId)
+              .pipe(catchError(() => of([]))),
             cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
             categorias: this.tesoreriaService.listarCategoriasEgreso().pipe(catchError(() => of([]))),
             centros: this.centrosCostoService.listar().pipe(catchError(() => of([]))),

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -20,8 +20,14 @@ export class ProgramacionesPagoService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/programaciones-pago`;
 
-  listar(): Observable<ProgramacionPagoListaDto[]> {
-    return this.http.get<ProgramacionPagoListaDto[]>(this.url);
+  listar(sucursalId?: number | null): Observable<ProgramacionPagoListaDto[]> {
+    let params = new HttpParams();
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
+    return this.http.get<ProgramacionPagoListaDto[]>(this.url, {
+      params: params.keys().length ? params : undefined,
+    });
   }
 
   obtenerPorId(id: number): Observable<ProgramacionPagoDetalleRespuestaDto> {

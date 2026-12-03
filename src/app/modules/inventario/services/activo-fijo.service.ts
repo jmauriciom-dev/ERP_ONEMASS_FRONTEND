@@ -1,5 +1,5 @@
     import { Injectable, inject } from '@angular/core';
-    import { HttpClient } from '@angular/common/http';
+    import { HttpClient, HttpParams } from '@angular/common/http';
     import { Observable } from 'rxjs';
     import { API_CONFIG } from '../../../core/config/api.config';
     import { ActivoFijo, AltaActivoFijoRequest } from '../models/activo-fijo.model';
@@ -11,8 +11,24 @@
     private readonly http = inject(HttpClient);
     private readonly apiUrl = `${API_CONFIG.baseUrl}/activosfijos`;
 
-    listar(): Observable<ActivoFijo[]> {
-        return this.http.get<ActivoFijo[]>(this.apiUrl);
+    listar(
+        sucursalId?: number | null,
+        estado?: string | null,
+        almacenId?: number | null,
+    ): Observable<ActivoFijo[]> {
+        let params = new HttpParams();
+        if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+            params = params.set('sucursalId', String(sucursalId));
+        }
+        if (estado?.trim()) {
+            params = params.set('estado', estado.trim());
+        }
+        if (almacenId != null && Number.isInteger(almacenId) && almacenId > 0) {
+            params = params.set('almacenId', String(almacenId));
+        }
+        return this.http.get<ActivoFijo[]>(this.apiUrl, {
+            params: params.keys().length ? params : undefined,
+        });
     }
 
     obtenerPorId(id: number): Observable<ActivoFijo> {
@@ -58,7 +74,13 @@
         return this.http.post<any>(`${this.apiUrl}/${id}/descapitalizar`, {});
     }
 
-    listarPendientes(): Observable<any[]> {
-        return this.http.get<any[]>(`${this.apiUrl}/pendientes`);
+    listarPendientes(sucursalId?: number | null): Observable<any[]> {
+        let params = new HttpParams();
+        if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+            params = params.set('sucursalId', String(sucursalId));
+        }
+        return this.http.get<any[]>(`${this.apiUrl}/pendientes`, {
+            params: params.keys().length ? params : undefined,
+        });
     }
     }

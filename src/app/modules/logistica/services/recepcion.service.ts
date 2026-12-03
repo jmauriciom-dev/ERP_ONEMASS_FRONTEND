@@ -55,19 +55,30 @@ export class RecepcionService {
   private readonly requestTimeout = 30000;
 
   // --- ENDPOINT OPTIMIZADO PARA LA BANDEJA ---
-  listarBandeja(estado?: string, buscarTexto?: string, pagina: number = 1): Observable<PaginacionResult<RecepcionBandejaDto>> {
+  listarBandeja(
+    estado?: string,
+    buscarTexto?: string,
+    pagina: number = 1,
+    sucursalId?: number | null,
+  ): Observable<PaginacionResult<RecepcionBandejaDto>> {
     let params = new HttpParams().set('pagina', pagina.toString());
     if (estado) params = params.set('estado', estado);
     if (buscarTexto) params = params.set('buscarTexto', buscarTexto);
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
     return this.http
       .get<PaginacionResult<RecepcionBandejaDto>>(`${this.baseUrl}/bandeja`, { params })
       .pipe(timeout(this.requestTimeout));
   }
 
   // --- CONSULTAS GENERALES ---
-  listar(estado?: string): Observable<RecepcionDto[]> {
+  listar(estado?: string, sucursalId?: number | null): Observable<RecepcionDto[]> {
     let params = new HttpParams();
     if (estado) params = params.set('estado', estado);
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
     return this.http.get<RecepcionDto[]>(this.baseUrl, { params }).pipe(timeout(this.requestTimeout));
   }
 
@@ -75,12 +86,28 @@ export class RecepcionService {
     return this.http.get<RecepcionDto>(`${this.baseUrl}/${id}`).pipe(timeout(this.requestTimeout));
   }
 
-  listarOrdenesPendientes(): Observable<OrdenPendienteDto[]> {
-    return this.http.get<OrdenPendienteDto[]>(`${this.baseUrl}/ordenes-pendientes`).pipe(timeout(this.requestTimeout));
+  listarOrdenesPendientes(sucursalId?: number | null): Observable<OrdenPendienteDto[]> {
+    let params = new HttpParams();
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
+    return this.http
+      .get<OrdenPendienteDto[]>(`${this.baseUrl}/ordenes-pendientes`, {
+        params: params.keys().length ? params : undefined,
+      })
+      .pipe(timeout(this.requestTimeout));
   }
 
-  listarAlmacenes(): Observable<AlmacenOpcionDto[]> {
-    return this.http.get<AlmacenOpcionDto[]>(`${this.baseUrl}/almacenes`).pipe(timeout(this.requestTimeout));
+  listarAlmacenes(sucursalId?: number | null): Observable<AlmacenOpcionDto[]> {
+    let params = new HttpParams();
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
+    return this.http
+      .get<AlmacenOpcionDto[]>(`${this.baseUrl}/almacenes`, {
+        params: params.keys().length ? params : undefined,
+      })
+      .pipe(timeout(this.requestTimeout));
   }
 
   obtenerBitacora(id: number): Observable<BitacoraItemDto[]> {
@@ -92,8 +119,16 @@ export class RecepcionService {
   }
 
   // --- DASHBOARD KPIS Y GRÁFICOS (DINÁMICOS CEDI) ---
-  obtenerDashboardKpis(): Observable<DashboardKpisDto> {
-    return this.http.get<DashboardKpisDto>(`${this.baseUrl}/dashboard-kpis`).pipe(timeout(this.requestTimeout));
+  obtenerDashboardKpis(sucursalId?: number | null): Observable<DashboardKpisDto> {
+    let params = new HttpParams();
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
+    return this.http
+      .get<DashboardKpisDto>(`${this.baseUrl}/dashboard-kpis`, {
+        params: params.keys().length ? params : undefined,
+      })
+      .pipe(timeout(this.requestTimeout));
   }
 
   // --- PO.02.01 Validación Documental ---

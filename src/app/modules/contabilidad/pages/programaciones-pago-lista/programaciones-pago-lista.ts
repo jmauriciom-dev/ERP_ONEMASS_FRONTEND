@@ -32,7 +32,7 @@ export class ProgramacionesPagoLista implements OnInit {
   private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly recargar$ = new Subject<void>();
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
 
@@ -51,8 +51,8 @@ export class ProgramacionesPagoLista implements OnInit {
           this.programaciones = [];
           this.cdr.detectChanges();
         }),
-        switchMap(() =>
-          this.service.listar().pipe(
+        switchMap((sucursalId) =>
+          this.service.listar(sucursalId).pipe(
             catchError((error) => {
               this.mensajeError = this.errorService.obtenerMensajeUsuario(error);
               return EMPTY;
@@ -73,13 +73,13 @@ export class ProgramacionesPagoLista implements OnInit {
     this.sucursalContext
       .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.recargar$.next();
+      .subscribe((ctx) => {
+        this.recargar$.next(ctx.sucursalId);
       });
   }
 
   listar(): void {
-    this.recargar$.next();
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   get estados(): string[] {

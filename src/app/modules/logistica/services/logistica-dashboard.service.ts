@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_CONFIG } from '../../../core/config/api.config';
 
@@ -29,7 +29,13 @@ export class LogisticaDashboardService {
 
   constructor(private http: HttpClient) {}
 
-  obtenerKpis(): Observable<DashboardKpisDto> {
-    return this.http.get<DashboardKpisDto>(this.url);
+  obtenerKpis(sucursalId?: number | null): Observable<DashboardKpisDto> {
+    let params = new HttpParams();
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
+    }
+    return this.http.get<DashboardKpisDto>(this.url, {
+      params: params.keys().length ? params : undefined,
+    });
   }
 }

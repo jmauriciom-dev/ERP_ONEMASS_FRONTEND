@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { Subject } from 'rxjs';
+import { MATRIZ_ALCANCE_PANTALLAS } from '../../../core/config/alcance-pantallas.config';
 import { AlcanceSucursalUsuarioDto } from '../../../core/models/seguridad/sucursal-contexto';
 import { AuthService } from '../../../core/services/auth';
 import { SucursalContextService } from '../../../core/services/sucursal-context.service';
@@ -106,5 +107,12 @@ describe('BarraContextoSucursal', () => {
     sucursalContext.notificarErrorTerritorial('Alcance territorial insuficiente para sucursal #9');
     fixture.detectChanges();
     expect(el.querySelector('.barra-sucursal__alerta')?.textContent).toContain('sucursal #9');
+  });
+
+  it('ninguna pantalla expone notas técnicas internas (Backend, ?sucursalId, GET /api o pendiente)', () => {
+    for (const pantalla of MATRIZ_ALCANCE_PANTALLAS) {
+      const nota = pantalla.notaAlcance ?? '';
+      expect(nota).not.toMatch(/backend|\?sucursalid|sucursalid|get\s+\/api|pendiente/i);
+    }
   });
 });

@@ -16,7 +16,7 @@ import { LogisticaDashboardService, DashboardKpisDto } from '../../services/logi
 export class DashboardLogisticaComponent implements OnInit {
   private readonly sucursalContext = inject(SucursalContextService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly recargar$ = new Subject<void>();
+  private readonly recargar$ = new Subject<number | null>();
 
   kpis: DashboardKpisDto | null = null;
   cargando: boolean = true;
@@ -36,8 +36,8 @@ export class DashboardLogisticaComponent implements OnInit {
           this.errorMensaje = '';
           this.cdr.markForCheck();
         }),
-        switchMap(() =>
-          this.dashboardService.obtenerKpis().pipe(
+        switchMap((sucursalId) =>
+          this.dashboardService.obtenerKpis(sucursalId).pipe(
             catchError((err) => {
               console.error('Error al cargar KPIs del CEDI:', err);
               this.errorMensaje = err.status === 403
@@ -63,11 +63,11 @@ export class DashboardLogisticaComponent implements OnInit {
     this.sucursalContext
       .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.recargar$.next());
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
   }
 
   cargarDatosDashboard(): void {
-    this.recargar$.next();
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   // ===== Escala dinámica del gráfico =====

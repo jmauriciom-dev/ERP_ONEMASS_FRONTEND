@@ -34,7 +34,7 @@ export class MovimientosBancarios implements OnInit {
   private readonly sucursalContext = inject(SucursalContextService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly recargar$ = new Subject<void>();
+  private readonly recargar$ = new Subject<number | null>();
 
   readonly claseBadge = obtenerClaseBadgeEstado;
   readonly etiquetaCuenta = etiquetaCuentaBancaria;
@@ -68,12 +68,13 @@ export class MovimientosBancarios implements OnInit {
           this.pagina = 1;
           this.cdr.detectChanges();
         }),
-        switchMap(() =>
+        switchMap((sucursalId) =>
           forkJoin({
             movimientos: this.bancosService.listarMovimientosBancarios({
               cuentaBancariaId: this.filtros.cuentaBancariaId,
               desde: this.filtros.desde || null,
               hasta: this.filtros.hasta || null,
+              sucursalId,
             }),
             cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
             sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
@@ -101,7 +102,7 @@ export class MovimientosBancarios implements OnInit {
     this.sucursalContext
       .alcanceConsulta$('LOCAL_O_CONSOLIDADA')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.recargar$.next());
+      .subscribe((ctx) => this.recargar$.next(ctx.sucursalId));
   }
 
   get movimientosFiltrados(): MovimientoBancarioDto[] {
@@ -145,7 +146,7 @@ export class MovimientosBancarios implements OnInit {
   }
 
   cargarTodo(): void {
-    this.recargar$.next();
+    this.recargar$.next(this.sucursalContext.sucursalConsultaEfectivaId());
   }
 
   consultarMovimientos(): void {
@@ -157,6 +158,7 @@ export class MovimientosBancarios implements OnInit {
         cuentaBancariaId: this.filtros.cuentaBancariaId,
         desde: this.filtros.desde || null,
         hasta: this.filtros.hasta || null,
+        sucursalId: this.sucursalContext.sucursalConsultaEfectivaId(),
       })
       .pipe(
         finalize(() => {

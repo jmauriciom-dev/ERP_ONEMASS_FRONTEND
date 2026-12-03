@@ -66,10 +66,14 @@ export class ActivosFijosContablesService {
 
   listarPendientesCapitalizacion(
     claseActivoId?: number | null,
+    sucursalId?: number | null,
   ): Observable<ActivoPendienteCapitalizacionDto[]> {
     let params = new HttpParams();
     if (claseActivoId !== null && claseActivoId !== undefined && claseActivoId > 0) {
       params = params.set('claseActivoId', String(claseActivoId));
+    }
+    if (sucursalId != null && Number.isInteger(sucursalId) && sucursalId > 0) {
+      params = params.set('sucursalId', String(sucursalId));
     }
     return this.http.get<ActivoPendienteCapitalizacionDto[]>(
       `${this.url}/pendientes-capitalizacion`,

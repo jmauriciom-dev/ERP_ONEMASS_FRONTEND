@@ -192,7 +192,7 @@ describe('Integración Reactiva de Sucursal en Pantallas del ERP', () => {
     reqEstadoGlobal.flush({});
   });
 
-  it('ActivosFijosContablesPage limpia estado y filtra pendientes por sucursal sin enviar query param no soportado', () => {
+  it('ActivosFijosContablesPage limpia estado y filtra pendientes enviando ?sucursalId al backend', () => {
     const fixture = TestBed.createComponent(ActivosFijosContablesPage);
     fixture.detectChanges();
 
@@ -200,7 +200,7 @@ describe('Integración Reactiva de Sucursal en Pantallas del ERP', () => {
     httpMock.expectOne((r) => r.url.endsWith('/centros-costo')).flush([]);
     httpMock.expectOne((r) => r.url.endsWith('/activos-fijos/parametrizaciones')).flush([]);
     const reqPend1 = httpMock.expectOne((r) => r.url.endsWith('/activos-fijos/pendientes-capitalizacion'));
-    expect(reqPend1.request.params.has('sucursalId')).toBe(false);
+    expect(reqPend1.request.params.get('sucursalId')).toBe('1');
     reqPend1.flush([
       { activoFijoId: 1, codigoPatrimonial: 'AF-1', nombre: 'Equipo Suc 1', sucursalId: 1, claseActivoId: 1, fechaAdquisicion: '2026-01-01', valorAdquisicion: 1000, valorResidual: 0, estado: 'PENDIENTE', rowVersion: 'AA==' },
       { activoFijoId: 2, codigoPatrimonial: 'AF-2', nombre: 'Equipo Suc 2', sucursalId: 2, claseActivoId: 1, fechaAdquisicion: '2026-01-01', valorAdquisicion: 2000, valorResidual: 0, estado: 'PENDIENTE', rowVersion: 'AA==' },
@@ -213,7 +213,9 @@ describe('Integración Reactiva de Sucursal en Pantallas del ERP', () => {
     httpMock.expectOne((r) => r.url.endsWith('/cuentas-contables')).flush([]);
     httpMock.expectOne((r) => r.url.endsWith('/centros-costo')).flush([]);
     httpMock.expectOne((r) => r.url.endsWith('/activos-fijos/parametrizaciones')).flush([]);
-    httpMock.expectOne((r) => r.url.endsWith('/activos-fijos/pendientes-capitalizacion')).flush([
+    const reqPend2 = httpMock.expectOne((r) => r.url.endsWith('/activos-fijos/pendientes-capitalizacion'));
+    expect(reqPend2.request.params.get('sucursalId')).toBe('2');
+    reqPend2.flush([
       { activoFijoId: 1, codigoPatrimonial: 'AF-1', nombre: 'Equipo Suc 1', sucursalId: 1, claseActivoId: 1, fechaAdquisicion: '2026-01-01', valorAdquisicion: 1000, valorResidual: 0, estado: 'PENDIENTE', rowVersion: 'AA==' },
       { activoFijoId: 2, codigoPatrimonial: 'AF-2', nombre: 'Equipo Suc 2', sucursalId: 2, claseActivoId: 1, fechaAdquisicion: '2026-01-01', valorAdquisicion: 2000, valorResidual: 0, estado: 'PENDIENTE', rowVersion: 'AA==' },
     ]);

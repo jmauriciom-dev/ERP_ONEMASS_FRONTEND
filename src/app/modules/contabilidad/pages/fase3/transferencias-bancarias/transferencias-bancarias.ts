@@ -103,7 +103,7 @@ export class TransferenciasBancarias implements OnInit {
         }),
         switchMap((sucursalId) =>
           forkJoin({
-            transferencias: this.bancosService.listarTransferencias().pipe(catchError(() => of([]))),
+            transferencias: this.bancosService.listarTransferencias(sucursalId).pipe(catchError(() => of([]))),
             cuentas: this.cuentasService.listar().pipe(catchError(() => of([]))),
             sucursales: this.catalogosService.sucursales().pipe(catchError(() => of([]))),
             sucursalId: of(sucursalId),

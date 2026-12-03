@@ -97,8 +97,8 @@ export class AutorizacionSolicitudes implements OnInit {
           this.motivo.set('');
           this.error.set(null);
         }),
-        switchMap(() =>
-          this.servicio.listar('PENDIENTE_AUTORIZACION').pipe(
+        switchMap((sucursalId) =>
+          this.servicio.listar('PENDIENTE_AUTORIZACION', sucursalId).pipe(
             catchError((err) => {
               this.manejarError(err, 'No se pudieron cargar las solicitudes pendientes.');
               this.cargando.set(false);
